@@ -51,13 +51,13 @@ const CSS_CHART_PALETTE_VARS = {
 
 const CSS_CHART_PALETTE_DEFAULTS = {
   day: {
-    // Sky-blue sea, sage-green land; shallow water paler than the open sea.
+    // Sage-green land; Day water by depth (deepest → shallow) and contour colour.
     land: "#A2C895",
     intertidal: "#B7D8B8",
-    shallow: "#D4ECFD",
-    safety: "#ACDAFB",
-    deep: "#7DC4F9",
-    contour: "#3F7FAE",
+    shallow: "#aacdd6",
+    safety: "#7096a3",
+    deep: "#040c0c",
+    contour: "#9cdcf0",
     label: "#26342F",
     tss: "#B0359C",
     hazard: "#D97735",
@@ -2201,6 +2201,9 @@ export function applyDepthRecolor() {
   const paletteKey = normalizePaletteKey(State.palette);
   const pal = getChartThemeColors(paletteKey);
   const shallowThreshold = safetyDepth * 0.5;
+  // Deep contour for the "deep" vs "deepest" bands: 30 m, or 1.5 × safety depth if deeper.
+  // Only palettes that define mediumDeep (Day) use the extra band; Dusk/Night fall back to deep.
+  const deepContour = Math.max(30, safetyDepth * 1.5);
 
   // Local scenario DEPARE dynamic S-52 Safety Depth shading using css/styles.css palette variables:
   // --chart-intertidal (<= 0m), --chart-shallow (< 0.5*safetyDepth),
@@ -2221,6 +2224,12 @@ export function applyDepthRecolor() {
       safetyDepth,
     ],
     pal.safety,
+    [
+      "<",
+      ["to-number", ["coalesce", ["get", "DRVAL1"], safetyDepth]],
+      deepContour,
+    ],
+    pal.mediumDeep || pal.deep,
     pal.deep,
   ]);
   map.setPaintProperty("depth-areas-fill", "fill-opacity", 1);
@@ -2253,7 +2262,14 @@ export function applyDepthRecolor() {
     map.setPaintProperty("openfreemap-landcover", "fill-opacity", 1);
   }
   if (map.getLayer("openfreemap-water")) {
-    map.setPaintProperty("openfreemap-water", "fill-color", pal.oceanBg);
+    // Ocean = deepest water; lakes/rivers use inlandWater where a palette defines it (Day only)
+    map.setPaintProperty("openfreemap-water", "fill-color", [
+      "match",
+      ["get", "class"],
+      "ocean",
+      pal.oceanBg,
+      pal.inlandWater || pal.oceanBg,
+    ]);
     map.setPaintProperty("openfreemap-water", "fill-opacity", 1);
   }
   if (map.getLayer("openfreemap-waterway")) {

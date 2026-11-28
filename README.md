@@ -51,8 +51,18 @@ Open **Data & Library → JSON Library & Backups** in the left toolbar to:
 - The built-in Gibraltar and Marinduque charts use the **real coastline** from OpenStreetMap
   (via OpenFreeMap, © OpenStreetMap contributors, ODbL), simplified to about 10 m. Their shallow
   shelves follow that coast. The grounding check tests routes against the same coastline the map shows.
-- The Day palette uses sky-blue sea (`#7DC4F9`) and sage-green land (`#A2C895`) with a dark teal coastline, plus paper-chart (INT 1) symbols:
-  - shallow water inside the safety contour drawn paler than the open sea;
+- Day mode water follows the *MIST Daytime Nautical Chart – Water Color Specification*
+  (Dusk and Night keep their own palettes):
+
+  | Water | Depth band | Colour |
+  | :--- | :--- | :--- |
+  | Deepest | beyond the deep contour (30 m, or 1.5 × safety depth if deeper); open sea | `#040c0c` |
+  | Deep | safety depth to deep contour | `#3d4b53` |
+  | Medium | ½ safety depth to safety depth (also lakes and rivers) | `#7096a3` |
+  | Shallow | under ½ safety depth | `#aacdd6` |
+  | Depth contour lines | | `#9cdcf0` |
+
+  Land is sage green (`#A2C895`) with a dark teal coastline. Chart symbols follow paper-chart (INT 1) conventions:
   - magenta TSS lane limits with hollow traffic-direction arrows;
   - a tinted separation zone and magenta light flares.
 - When a scenario is loaded, the view is limited to the chart's data coverage, so the edge of
