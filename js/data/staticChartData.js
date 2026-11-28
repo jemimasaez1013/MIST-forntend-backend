@@ -6,24 +6,19 @@
 
 export const S52_PALETTES = {
   day: {
-    // Day map: sage-green land, dark teal coastline.
-    // Day water by depth (MIST Daytime Nautical Chart – Water Color Specification):
-    //   deepest #040c0c (beyond the deep contour; also open sea without depth data)
-    //   deep #3d4b53 (safety depth .. deep contour) · medium #7096a3 (½ safety depth .. safety depth)
-    //   shallow #aacdd6 (< ½ safety depth) · depth contour lines #9cdcf0
-    oceanBg: "#040c0c",
-    inlandWater: "#7096a3",
+    // Day map colours: sky-blue sea, sage-green land, dark teal coastline (user's reference map).
+    // Shallow water is drawn PALER than the open sea so it stands out on the blue.
+    oceanBg: "#7DC4F9",
     globalLand: "#A2C895",
     globalLandOutline: "#508072",
     land: "#A2C895",
     landOutline: "#508072",
     intertidal: "#B7D8B8",
-    veryShallow: "#aacdd6",
-    shallow: "#aacdd6",
-    safety: "#7096a3",
-    mediumDeep: "#3d4b53",
-    deep: "#040c0c",
-    contour: "#9cdcf0",
+    veryShallow: "#D4ECFD",
+    shallow: "#D4ECFD",
+    safety: "#ACDAFB",
+    deep: "#7DC4F9",
+    contour: "#3F7FAE",
     label: "#26342F",
     waterLabel: "#4E6A80",
     sounding: "#163550",
