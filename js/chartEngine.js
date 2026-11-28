@@ -911,6 +911,55 @@ export function refreshTssArrows() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Temporary chart preview (scenario creator): shows another chart and hides the loaded
+// exercise's overlays, without touching State. previewChartData(null) puts everything back.
+// ---------------------------------------------------------------------------
+const PREVIEW_HIDDEN_SOURCES = new Set([
+  "scenario-vessel-source",
+  "scenario-bounds-source",
+  "route-corridors-source",
+  "route-legs-source",
+  "route-hazards-source",
+  "route-selection-source",
+  "route-waypoints-source",
+  "insert-preview-source",
+  "plotting-line-source",
+  "measure-source",
+  "nogo-source",
+  "nav-markers-source",
+  "pi-lines-source",
+  "pi-preview-source",
+]);
+let previewHidden = null; // layer id -> visibility before the preview
+
+export function previewChartData(fc) {
+  if (!map || !map.getSource("chart-source")) return;
+  if (fc) {
+    const data = normalizeChartGeoJson(JSON.parse(JSON.stringify(fc)));
+    map.getSource("chart-source").setData(data);
+    map.getSource("tss-arrows-source")?.setData(computeTssArrowFeatures(data));
+    map.getSource("depth-contours-source")?.setData(computeDepthContourLines(data));
+    if (!previewHidden) {
+      previewHidden = new Map();
+      for (const layer of map.getStyle().layers) {
+        if (!PREVIEW_HIDDEN_SOURCES.has(layer.source)) continue;
+        previewHidden.set(layer.id, map.getLayoutProperty(layer.id, "visibility") || "visible");
+        map.setLayoutProperty(layer.id, "visibility", "none");
+      }
+    }
+    return;
+  }
+  // end of preview: back to the loaded exercise
+  map.getSource("chart-source").setData(State.chartData);
+  lastArrowChartData = null;
+  refreshTssArrows();
+  if (previewHidden) {
+    for (const [id, vis] of previewHidden) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
+    previewHidden = null;
+  }
+}
+
 export function setupChartSourcesAndLayers() {
   const dayPal = getChartThemeColors("day");
   State.chartData = normalizeChartGeoJson(State.chartData);

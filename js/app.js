@@ -55,7 +55,8 @@ import {
   clearPiPreview,
   setZoomButtonHandlers,
   applyScenarioMapConstraints,
-  resetMapConstraints
+  resetMapConstraints,
+  previewChartData
 } from './chartEngine.js';
 
 import {
@@ -998,6 +999,7 @@ function wireWelcomeScreen() {
     previewChart: (chart) => {
       const map = getMap();
       if (!map || !chart?.features?.length) return;
+      previewChartData(chart); // show the chosen chart instead of the loaded exercise
       map.setMaxBounds(null);
       map.setMinZoom(3);
       const [w, s, e, n] = turf.bbox(chart);
@@ -1005,6 +1007,7 @@ function wireWelcomeScreen() {
     },
     save: (pkg, fileName) => libraryApi.create('scenarios', pkg, fileName),
     onClose: async ({ savedId }) => {
+      previewChartData(null);
       restoreScenarioView();
       await refreshExercises(savedId ? `lib:${savedId}` : null);
     }
