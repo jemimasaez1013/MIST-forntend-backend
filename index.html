@@ -939,8 +939,29 @@
               <div class="welcome-error" id="welcomeError" role="alert" hidden></div>
 
               <div class="welcome-actions">
+                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="Remove trainees or delete scenarios">
+                  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                  Manage trainees &amp; scenarios
+                </button>
                 <button type="button" class="btn btn-primary btn-lg welcome-enter" id="welcomeEnterBtn">Enter</button>
               </div>
+             </div>
+
+             <!-- Manage: remove trainees / delete scenarios (kept apart from the sign-in lists) -->
+             <div id="welcomeManageView" class="welcome-view manage-view" hidden>
+              <div class="create-head">
+                <button type="button" class="link-btn" id="manageBackBtn">&larr; Back</button>
+                <h2 class="welcome-title">Manage</h2>
+                <span class="create-for">Instructor</span>
+              </div>
+              <div class="manage-tabs" role="tablist" aria-label="What to manage">
+                <button type="button" role="tab" class="manage-tab" data-tab="trainees" aria-selected="true">Trainees <span class="manage-count" id="manageTraineeCount"></span></button>
+                <button type="button" role="tab" class="manage-tab" data-tab="scenarios" aria-selected="false">Scenarios <span class="manage-count" id="manageScenarioCount"></span></button>
+              </div>
+              <input type="search" id="manageSearch" class="form-input welcome-input" autocomplete="off" placeholder="Search…" aria-controls="manageList" />
+              <ul id="manageList" class="welcome-list manage-list" aria-live="polite"></ul>
+              <p class="manage-note" id="manageNote"></p>
+              <div class="welcome-error" id="manageError" role="alert" hidden></div>
              </div>
 
              <!-- Instructor: create a scenario (saved to the JSON Library) -->
