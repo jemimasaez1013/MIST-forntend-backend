@@ -147,6 +147,7 @@ function revealMainWindow() {
   const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt));
   setTimeout(() => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.maximize(); // open filling the screen (F11 / View > Toggle Full Screen for full screen)
     mainWindow.show();
     mainWindow.focus();
     closeSplash();
