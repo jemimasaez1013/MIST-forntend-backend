@@ -2803,7 +2803,7 @@ table.passage-table tr.passage-empty-row td {
 /* ===== Map zoom control (bottom-right, above the scale bar) ===== */
 .maplibregl-ctrl.mist-zoom-ctrl {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   margin: 0 0 8px 0;
   border-radius: 8px;
   overflow: hidden;
@@ -2825,7 +2825,7 @@ table.passage-table tr.passage-empty-row td {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 .mist-zoom-ctrl button + button {
-  border-top: 1px solid var(--border-color);
+  border-left: 1px solid var(--border-color);
 }
 .mist-zoom-ctrl button:hover:not(:disabled) {
   background-color: var(--accent-bg);

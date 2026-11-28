@@ -164,18 +164,20 @@ class ZoomButtonsControl {
     this._map = mapInstance;
     const el = document.createElement("div");
     el.className = "maplibregl-ctrl mist-zoom-ctrl";
+    // Horizontal: [ − | + ]
     el.innerHTML = `
-      <button type="button" id="mapZoomInBtn" title="Zoom in (+)" aria-label="Zoom in">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-          <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      </button>
       <button type="button" id="mapZoomOutBtn" title="Zoom out (-)" aria-label="Zoom out">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
+      </button>
+      <button type="button" id="mapZoomInBtn" title="Zoom in (+)" aria-label="Zoom in">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
       </button>`;
-    const [inBtn, outBtn] = el.querySelectorAll("button");
+    const inBtn = el.querySelector("#mapZoomInBtn");
+    const outBtn = el.querySelector("#mapZoomOutBtn");
     inBtn.addEventListener("click", () => {
       if (typeof zoomButtonHandlers.onZoomIn === "function") zoomButtonHandlers.onZoomIn();
       else mapInstance.zoomIn({ duration: 220 });
