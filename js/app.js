@@ -850,10 +850,12 @@ function deleteWelcomeTrainee({ name, id }) {
   const hidden = new Set(getSetting('hiddenTrainees') || []);
   hidden.add(key);
   setSetting('hiddenTrainees', [...hidden].slice(-1000));
-  // Signed in as this trainee and nothing started yet: sign them out
-  if (traineeKey(State.candidate?.traineeName, State.candidate?.studentId) === key && !State.session?.startedAtMs && !isRouteLocked(State)) {
+  // Signed in as this trainee: sign them out and save it, so a reload doesn't bring them back.
+  // A submitted attempt keeps its trainee (the results belong to them).
+  if (traineeKey(State.candidate?.traineeName, State.candidate?.studentId) === key && !isRouteLocked(State)) {
     State.candidate.traineeName = '';
     State.candidate.studentId = '';
+    saveActiveSession(State);
     populateScenarioModal(State.currentScenario);
   }
 }
@@ -904,8 +906,9 @@ function getWelcomeCurrent() {
     const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
     attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Enter to resume.`;
   }
+  const removed = (getSetting('hiddenTrainees') || []).includes(traineeKey(State.candidate?.traineeName, State.candidate?.studentId));
   return {
-    trainee: { name: State.candidate?.traineeName || '', id: State.candidate?.studentId || '' },
+    trainee: removed ? { name: '', id: '' } : { name: State.candidate?.traineeName || '', id: State.candidate?.studentId || '' },
     scenarioId: cur?.isLoaded ? cur.scenarioId : null,
     attemptText
   };
