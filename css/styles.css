@@ -2780,62 +2780,40 @@ table.passage-table tr.passage-empty-row td {
   align-items: flex-end;
 }
 
-/* ===== Toolbar Route / Measure toggle ===== */
-.tool-set-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  margin: 0 2px 2px;
-  border-radius: 8px;
+/* ===== Toolbar Route / Measure switch: one button whose icon shows the current set ===== */
+.tool-btn.tool-set-switch {
   background-color: var(--bg-panel-subtle);
-  border: 1px solid var(--border-color);
-}
-.tool-set-tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 4px 6px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-.tool-set-tab .tool-icon {
-  width: 18px;
-  height: 18px;
-}
-.tool-set-tab:hover:not(.active) {
-  color: var(--text-primary);
-}
-.tool-set-tab.active {
-  background-color: var(--bg-panel);
+  border-color: var(--border-color);
   color: var(--accent);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
-.tool-set-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.tool-btn.tool-set-switch:hover {
+  border-color: var(--accent);
+  background-color: var(--accent-bg);
 }
-.tool-set[hidden] {
+.tool-set-switch .tool-label {
+  font-weight: 600;
+}
+.tool-set-switch-icon {
+  display: inline-flex;
+}
+.tool-set-switch[data-set="route"] .tool-set-switch-icon[data-for="measure"],
+.tool-set-switch[data-set="measure"] .tool-set-switch-icon[data-for="route"] {
   display: none;
 }
-/* Collapsed sidebar: the toggle stacks vertically as two icon buttons */
-#left-toolbar.collapsed .tool-set-toggle {
-  grid-template-columns: 1fr;
-  margin: 0 auto 2px;
-  width: 40px;
+/* small ⇄ badge: this button switches tool sets */
+.tool-set-switch-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent);
+  color: #ffffff;
 }
-#left-toolbar.collapsed .tool-set-tab {
-  padding: 4px 0;
-}
-#left-toolbar.collapsed .tool-set-tab-label {
+.tool-set[hidden] {
   display: none;
 }

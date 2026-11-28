@@ -129,19 +129,23 @@ export function setActiveToolButton(toolName) {
 
 const TOOL_SET_KEY = 'toolSet';
 
+const TOOL_SET_LABELS = { route: 'Route tools', measure: 'Measure tools' };
+
+/** Shows one tool set and updates the single switch button's icon, label and tooltip. */
 export function setToolSet(name, { remember = true } = {}) {
-  if (typeof document === 'undefined') return;
-  const tabs = [...document.querySelectorAll('.tool-set-tab')];
-  if (!tabs.some((t) => t.dataset.set === name)) return;
-  tabs.forEach((tab) => {
-    const on = tab.dataset.set === name;
-    tab.setAttribute('aria-selected', on ? 'true' : 'false');
-    tab.tabIndex = on ? 0 : -1;
-    tab.classList.toggle('active', on);
-  });
+  if (typeof document === 'undefined' || !TOOL_SET_LABELS[name]) return;
+  const other = name === 'route' ? 'measure' : 'route';
   document.querySelectorAll('.tool-set').forEach((panel) => {
     panel.hidden = panel.dataset.set !== name;
   });
+  const btn = document.getElementById('toolSetToggleBtn');
+  if (btn) {
+    btn.dataset.set = name;
+    btn.dataset.tooltip = `${TOOL_SET_LABELS[name]} · click for ${TOOL_SET_LABELS[other]}`;
+    btn.setAttribute('aria-label', `${TOOL_SET_LABELS[name]} shown. Switch to ${TOOL_SET_LABELS[other]}`);
+    const label = document.getElementById('toolSetToggleLabel');
+    if (label) label.textContent = TOOL_SET_LABELS[name];
+  }
   hideSidebarFloatingTooltip();
   if (remember) setSetting(TOOL_SET_KEY, name);
 }
@@ -153,19 +157,11 @@ function syncToolSetToActiveTool() {
 }
 
 function wireToolSetToggle() {
-  const tabs = [...document.querySelectorAll('.tool-set-tab')];
-  if (tabs.length === 0) return;
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => setToolSet(tab.dataset.set));
-    tab.addEventListener('mouseenter', () => showFloatingTooltipForBtn(tab));
-    tab.addEventListener('mouseleave', hideSidebarFloatingTooltip);
-    tab.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-      e.preventDefault();
-      const next = tabs[(i + 1) % tabs.length];
-      setToolSet(next.dataset.set);
-      next.focus();
-    });
+  const btn = document.getElementById('toolSetToggleBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    setToolSet(btn.dataset.set === 'route' ? 'measure' : 'route');
+    if (btn.matches(':hover')) showFloatingTooltipForBtn(btn);
   });
   const saved = getSetting(TOOL_SET_KEY);
   setToolSet(saved === 'measure' ? 'measure' : 'route', { remember: false });
