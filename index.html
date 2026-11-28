@@ -26,7 +26,7 @@
     <!-- Application Styles & Day/Dusk/Night S-52 Themes -->
     <link rel="stylesheet" href="css/styles.css" />
   </head>
-  <body class="theme-day">
+  <body class="theme-day welcome-open">
     <div id="app-container">
       <!-- 1. TOP MIST COMMAND BAR -->
       <header id="top-bar">
@@ -894,7 +894,7 @@
 
 
       <!-- WELCOME SCREEN: trainee + exercise, with a live chart preview on the right -->
-      <div id="welcomeScreen" class="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
+      <div id="welcomeScreen" class="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
         <div class="welcome-side">
           <div class="welcome-frame">
             <button type="button" class="welcome-close" id="welcomeCloseBtn" title="Close" aria-label="Close welcome screen">&times;</button>
@@ -919,7 +919,7 @@
               <section class="welcome-section">
                 <label class="welcome-label" for="welcomeNameInput"><span class="welcome-step" aria-hidden="true">1</span> Enter your name</label>
                 <input type="text" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Type or pick your name" aria-controls="welcomeUserList" />
-                <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-label="Trainees"></ul>
+                <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-label="Trainees"><li class="welcome-list-empty">Loading…</li></ul>
                 <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>
                 <button type="button" class="welcome-newuser" id="welcomeNewUserBtn" aria-expanded="false" aria-controls="welcomeNewUserFields">I am a new user…</button>
                 <div class="welcome-newuser-fields" id="welcomeNewUserFields" hidden>
@@ -933,7 +933,7 @@
                   <span><span class="welcome-step" aria-hidden="true">2</span> Choose an exercise</span>
                   <button type="button" class="welcome-create-btn" id="welcomeCreateBtn" title="For instructors: build a new scenario and save it to the JSON Library">+ Create scenario</button>
                 </div>
-                <ul id="welcomeExerciseList" class="welcome-list welcome-exercises" role="listbox" aria-label="Exercises"></ul>
+                <ul id="welcomeExerciseList" class="welcome-list welcome-exercises" role="listbox" aria-label="Exercises"><li class="welcome-list-empty">Loading…</li></ul>
               </section>
 
               <div class="welcome-error" id="welcomeError" role="alert" hidden></div>
