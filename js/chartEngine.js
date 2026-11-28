@@ -10,6 +10,12 @@ import {
 } from "./data/staticChartData.js";
 
 import { maplibregl, turf, State, formatMaritimeCoord } from "./state.js";
+import {
+  computeTssArrowFeatures,
+  computeDepthContourLines,
+  registerChartIcons,
+  CHART_ICON_IDS,
+} from "./chartSymbols.js";
 
 /**
  * Authoritative logical layer group to MapLibre layer ID mapping.
@@ -19,10 +25,10 @@ export const CHART_LAYER_GROUPS = {
   depthAreas: ["depth-areas-fill"],
   depthContours: ["depth-areas-outline", "depth-areas-labels"],
   soundings: ["soundings-labels"],
-  atons: ["atons-circles"],
+  atons: ["atons-circles", "lights-flare"],
   hazards: ["hazards-wrecks-circles"],
   land: ["land-areas-fill", "land-areas-outline"],
-  tss: ["tss-lanes-fill", "tss-lanes-outline", "tss-separation-outline"],
+  tss: ["tss-lanes-fill", "tss-lanes-outline", "tss-precaution-outline", "tss-separation-outline", "tss-arrows"],
 };
 
 // CSS S-52 CHART PALETTE RESOLUTION (synced with css/styles.css Day, Dusk, Night)
@@ -45,14 +51,15 @@ const CSS_CHART_PALETTE_VARS = {
 
 const CSS_CHART_PALETTE_DEFAULTS = {
   day: {
-    land: "#F3F0E6",
-    intertidal: "#E2DFC8",
-    shallow: "#B9DCEB",
-    safety: "#CCE5F0",
-    deep: "#DCECF2",
-    contour: "#78A9C4",
-    label: "#263D50",
-    tss: "#A63A9E",
+    // Paper-chart look: white deep water, blue tints only inside the safety contour, buff land.
+    land: "#F2EACB",
+    intertidal: "#C9D9A6",
+    shallow: "#A9D2E6",
+    safety: "#D3EAF5",
+    deep: "#FFFFFF",
+    contour: "#8A9DA8",
+    label: "#1F2A33",
+    tss: "#B0359C",
     hazard: "#D97735",
     route: "#C82333",
     corridor: "rgba(217, 119, 53, 0.14)",
@@ -280,14 +287,15 @@ export function initMap(onReady) {
           type: "line",
           source: "openmaptiles",
           "source-layer": "water",
+          filter: ["==", ["get", "class"], "ocean"],
           layout: {
-            visibility: "none",
+            visibility: "visible",
             "line-cap": "round",
             "line-join": "round",
           },
           paint: {
             "line-color": S52_PALETTES.day.globalLandOutline,
-            "line-width": 1.1,
+            "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.6, 12, 1.0],
           },
         },
         {
@@ -507,6 +515,10 @@ export function initMap(onReady) {
     hideBaseMapAdminAndMaritimeBorders();
   });
 
+  map.on("sourcedata", (e) => {
+    if (e.sourceId === "chart-source") refreshTssArrows();
+  });
+
   map.on("load", () => {
     hideBaseMapAdminAndMaritimeBorders();
     setupChartSourcesAndLayers();
@@ -634,9 +646,11 @@ export function applyScenarioMapConstraints(constraints) {
     : 15;
   const normalizedMin = Math.min(minZoom, maxZoom);
   const normalizedMax = Math.max(minZoom, maxZoom);
-  const maxBounds = Array.isArray(constraints.maxBounds)
-    ? constraints.maxBounds
-    : null;
+  // Never let the view extend past the chart's data coverage: beyond it the chart would
+  // show an artificial "cut-off" edge. Scenario bounds are intersected with the coverage.
+  const maxBounds = clampBoundsToChartCoverage(
+    Array.isArray(constraints.maxBounds) ? constraints.maxBounds : null,
+  );
 
   State.activeMapConstraints = {
     minZoom: normalizedMin,
@@ -659,6 +673,30 @@ export function applyScenarioMapConstraints(constraints) {
   }
 
   updateZoomLimitIndicator();
+}
+
+/** [[west, south], [east, north]] of the active chart's features, or null. */
+export function getChartCoverageBounds(chartData = State.chartData) {
+  if (!chartData?.features?.length) return null;
+  try {
+    const [w, s, e, n] = turf.bbox(chartData);
+    return [w, s, e, n].every(Number.isFinite) && w < e && s < n ? [[w, s], [e, n]] : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Intersects bounds with the chart coverage (or returns the coverage when bounds are null). */
+export function clampBoundsToChartCoverage(bounds, chartData = State.chartData) {
+  const cov = getChartCoverageBounds(chartData);
+  if (!cov) return bounds;
+  if (!bounds) return cov;
+  const w = Math.max(bounds[0][0], cov[0][0]);
+  const s = Math.max(bounds[0][1], cov[0][1]);
+  const e = Math.min(bounds[1][0], cov[1][0]);
+  const n = Math.min(bounds[1][1], cov[1][1]);
+  // Scenario area outside this chart (e.g. no chart loaded for it yet): keep the scenario bounds.
+  return w < e && s < n ? [[w, s], [e, n]] : bounds;
 }
 
 export function resetMapConstraints() {
@@ -796,6 +834,19 @@ export function normalizeChartGeoJson(fc) {
   };
 }
 
+let lastArrowChartData = null;
+
+/** Recomputes TSS direction arrows when the chart data object changes. */
+export function refreshTssArrows() {
+  if (!map || !map.getSource("tss-arrows-source")) return;
+  if (lastArrowChartData === State.chartData) return;
+  lastArrowChartData = State.chartData;
+  map.getSource("tss-arrows-source").setData(computeTssArrowFeatures(State.chartData));
+  if (map.getSource("depth-contours-source")) {
+    map.getSource("depth-contours-source").setData(computeDepthContourLines(State.chartData));
+  }
+}
+
 export function setupChartSourcesAndLayers() {
   const dayPal = getChartThemeColors("day");
   State.chartData = normalizeChartGeoJson(State.chartData);
@@ -810,20 +861,30 @@ export function setupChartSourcesAndLayers() {
     type: "fill",
     source: "chart-source",
     filter: ["==", ["get", "S57_CLASS"], "DEPARE"],
+    // Shallower areas always draw above deeper ones (higher key = on top), so a deep-water
+    // polygon can never paint over a coastal shallow band.
+    layout: {
+      "fill-sort-key": ["-", 0, ["to-number", ["coalesce", ["get", "DRVAL1"], 0]]],
+    },
     paint: {
       "fill-color": dayPal.deep,
       "fill-opacity": 0.9,
+      "fill-antialias": false, // no hairline where a deep area's edge crosses a shallow band
     },
   });
 
+  // Contours: shallow/coastal depth-area limits without the chart-coverage edge (no cut-off lines)
+  map.addSource("depth-contours-source", {
+    type: "geojson",
+    data: computeDepthContourLines(State.chartData),
+  });
   map.addLayer({
     id: "depth-areas-outline",
     type: "line",
-    source: "chart-source",
-    filter: ["in", ["get", "S57_CLASS"], ["literal", ["DEPARE", "DEPCNT"]]],
+    source: "depth-contours-source",
     paint: {
       "line-color": dayPal.contour,
-      "line-width": 1.2,
+      "line-width": 0.8,
     },
   });
 
@@ -846,7 +907,9 @@ export function setupChartSourcesAndLayers() {
     filter: ["==", ["get", "S57_CLASS"], "LNDARE"],
     paint: {
       "line-color": dayPal.landOutline,
-      "line-width": 1.5,
+      // 0: polygon edges along the chart-coverage limit would show as a fake straight coast.
+      // The continuous coastline comes from the base map ("openfreemap-coastline", moved above).
+      "line-width": 0,
     },
   });
 
@@ -862,14 +925,9 @@ export function setupChartSourcesAndLayers() {
     ],
     paint: {
       "fill-color": dayPal.tss,
-      "fill-opacity": [
-        "case",
-        ["==", ["get", "S57_CLASS"], "TSEZNE"],
-        0.28,
-        ["==", ["get", "S57_CLASS"], "PRCARE"],
-        0.12,
-        0.16,
-      ],
+      // Paper-chart style: only the separation zone is tinted; lanes and
+      // precautionary areas are shown by their limits and direction arrows.
+      "fill-opacity": ["case", ["==", ["get", "S57_CLASS"], "TSEZNE"], 0.22, 0],
     },
   });
 
@@ -877,10 +935,22 @@ export function setupChartSourcesAndLayers() {
     id: "tss-lanes-outline",
     type: "line",
     source: "chart-source",
-    filter: ["in", ["get", "S57_CLASS"], ["literal", ["TSSLPT", "PRCARE"]]],
+    filter: ["==", ["get", "S57_CLASS"], "TSSLPT"],
     paint: {
       "line-color": dayPal.tss,
-      "line-width": 1.8,
+      "line-width": 1.1,
+    },
+  });
+
+  map.addLayer({
+    id: "tss-precaution-outline",
+    type: "line",
+    source: "chart-source",
+    filter: ["==", ["get", "S57_CLASS"], "PRCARE"],
+    paint: {
+      "line-color": dayPal.tss,
+      "line-width": 1.1,
+      "line-dasharray": [5, 3],
     },
   });
 
@@ -891,8 +961,28 @@ export function setupChartSourcesAndLayers() {
     filter: ["==", ["get", "S57_CLASS"], "TSEZNE"],
     paint: {
       "line-color": dayPal.tss,
-      "line-width": 1.8,
-      "line-dasharray": [4, 4],
+      "line-width": 1.0,
+    },
+  });
+
+  // Hollow traffic-direction arrows along each lane centreline (computed from TSSLPT polygons)
+  registerChartIcons(map, dayPal);
+  map.addSource("tss-arrows-source", {
+    type: "geojson",
+    data: computeTssArrowFeatures(State.chartData),
+  });
+  lastArrowChartData = State.chartData;
+  map.addLayer({
+    id: "tss-arrows",
+    type: "symbol",
+    source: "tss-arrows-source",
+    layout: {
+      "icon-image": CHART_ICON_IDS.tssArrow,
+      "icon-rotate": ["get", "rotation"],
+      "icon-rotation-alignment": "map",
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.45, 11, 0.8, 14, 1.15],
+      "icon-allow-overlap": false,
+      "icon-padding": 24,
     },
   });
 
@@ -920,10 +1010,10 @@ export function setupChartSourcesAndLayers() {
     filter: [
       "in",
       ["get", "S57_CLASS"],
-      ["literal", ["BOYSAW", "BOYLAT", "BOYCAR", "PILBOP", "LIGHT"]],
+      ["literal", ["BOYSAW", "BOYLAT", "BOYCAR", "PILBOP"]],
     ],
     paint: {
-      "circle-radius": 7,
+      "circle-radius": 6,
       "circle-color": [
         "case",
         ["==", ["get", "S57_CLASS"], "BOYSAW"],
@@ -938,6 +1028,22 @@ export function setupChartSourcesAndLayers() {
       ],
       "circle-stroke-width": 2,
       "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  // Lights: magenta flare from the light position (paper-chart symbol) with a small dot
+  map.addLayer({
+    id: "lights-flare",
+    type: "symbol",
+    source: "chart-source",
+    filter: ["==", ["get", "S57_CLASS"], "LIGHT"],
+    layout: {
+      "icon-image": CHART_ICON_IDS.lightFlare,
+      "icon-anchor": "top-left",
+      "icon-offset": [-2, -2],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 13, 0.95],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
     },
   });
 
@@ -1002,15 +1108,15 @@ export function setupChartSourcesAndLayers() {
         ],
       ],
       "text-font": ["Noto Sans Regular"],
-      "text-size": 11,
+      "text-size": 10.5,
       "text-anchor": "center",
       "text-padding": 6,
       "text-allow-overlap": false,
     },
     paint: {
-      "text-color": dayPal.label,
-      "text-halo-color": "rgba(255, 255, 255, 0.90)",
-      "text-halo-width": 1.6,
+      "text-color": dayPal.sounding || dayPal.label,
+      "text-halo-color": "rgba(255, 255, 255, 0.85)",
+      "text-halo-width": 1.0,
     },
   });
 
@@ -1100,7 +1206,13 @@ export function setupChartSourcesAndLayers() {
     id: "depth-areas-labels",
     type: "symbol",
     source: "chart-source",
-    filter: ["all", ["==", ["get", "S57_CLASS"], "DEPARE"], ["has", "DRVAL1"]],
+    minzoom: 11.5, // avoid repeating the value on every piece of a coastal band at overview scales
+    filter: [
+      "all",
+      ["==", ["get", "S57_CLASS"], "DEPARE"],
+      ["has", "DRVAL1"],
+      ["<", ["to-number", ["get", "DRVAL1"]], 50],
+    ],
     layout: {
       visibility:
         State.layerVisibility?.depthContours !== false ? "visible" : "none",
@@ -2049,7 +2161,7 @@ export function applyDepthRecolor() {
     pal.safety,
     pal.deep,
   ]);
-  map.setPaintProperty("depth-areas-fill", "fill-opacity", 0.9);
+  map.setPaintProperty("depth-areas-fill", "fill-opacity", 1);
   if (map.getLayer("depth-areas-outline")) {
     map.setPaintProperty("depth-areas-outline", "line-color", pal.contour);
     // Heavier line on shallower-than-safety-depth contours so the safety contour stands out
@@ -2063,10 +2175,14 @@ export function applyDepthRecolor() {
         ],
         safetyDepth,
       ],
-      1.8,
-      1.0,
+      1.4,
+      0.7,
     ]);
   }
+  refreshTssArrows();
+  registerChartIcons(map, pal);
+  if (map.getLayer("soundings-labels"))
+    map.setPaintProperty("soundings-labels", "text-color", pal.sounding || pal.label);
 
   // Unified Light Nautical Chart Vector Base + Global Land Mask
   map.setPaintProperty("background", "background-color", pal.globalLand);
@@ -2139,7 +2255,10 @@ export function applyDepthRecolor() {
   }
 
   // Local Scenario Land Polygons (LNDARE)
-  map.setPaintProperty("land-areas-fill", "fill-color", pal.land);
+  map.setPaintProperty("land-areas-fill", "fill-color", pal.globalLand);
+  if (map.getLayer("openfreemap-coastline") && map.getLayer("tss-lanes-fill")) {
+    map.moveLayer("openfreemap-coastline", "tss-lanes-fill");
+  }
   map.setPaintProperty("land-areas-fill", "fill-opacity", 1);
   if (map.getLayer("land-areas-outline")) {
     map.setPaintProperty("land-areas-outline", "line-color", pal.landOutline);
@@ -2150,6 +2269,8 @@ export function applyDepthRecolor() {
     map.setPaintProperty("tss-lanes-outline", "line-color", pal.tss);
   if (map.getLayer("tss-separation-outline"))
     map.setPaintProperty("tss-separation-outline", "line-color", pal.tss);
+  if (map.getLayer("tss-precaution-outline"))
+    map.setPaintProperty("tss-precaution-outline", "line-color", pal.tss);
   if (map.getLayer("hazards-wrecks-circles"))
     map.setPaintProperty("hazards-wrecks-circles", "circle-color", pal.hazard);
   if (map.getLayer("route-legs-line"))
@@ -2306,7 +2427,9 @@ export function applyDepthRecolor() {
 
 export function syncChartLabelsFilter() {
   if (!map || !map.getLayer("chart-labels")) return;
-  const hiddenClasses = ["DEPARE", "SOUNDG"];
+  // Paper-chart style: lane/separation-zone/land names are not printed on the chart
+  // (direction arrows and base-map place names do that job); they stay in the inspector.
+  const hiddenClasses = ["DEPARE", "SOUNDG", "TSS_LABEL", "TSSLPT", "TSEZNE", "LNDARE"];
   if (State.layerVisibility?.land === false) {
     hiddenClasses.push("LNDARE");
   }
@@ -2400,7 +2523,11 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     "scenario-vessel-source",
     "country-border-source",
     "country-outline-source",
+    "depth-contours-source",
+    "tss-arrows-source",
   ]);
+  // Base-map lines that MIST draws on purpose (the real coastline replaces traced land outlines).
+  const keepBaseLayers = new Set(["openfreemap-coastline"]);
   const hiddenBasePattern =
     /boundary|admin|border|maritime|country|state|province|rail|road|bridge|aeroway|waterway/i;
 
@@ -2409,6 +2536,7 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     style.layers.forEach((layer) => {
       if (!layer || !layer.id) return;
       if (localProtectedSources.has(layer.source)) return;
+      if (keepBaseLayers.has(layer.id)) return;
       const layerId = String(layer.id || "");
       const sourceLayer = String(layer["source-layer"] || "");
       if (

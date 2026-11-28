@@ -29,14 +29,14 @@
   --banner-badge-text: #b45309;
 
   /* S-52 Chart Colors (Light Nautical Chart Theme) */
-  --chart-land: #F3F0E6;
-  --chart-intertidal: #E2DFC8;
-  --chart-shallow: #B9DCEB;
-  --chart-safety: #CCE5F0;
-  --chart-deep: #DCECF2;
-  --chart-contour: #78A9C4;
-  --chart-label: #263D50;
-  --chart-tss: #A63A9E;
+  --chart-land: #F2EACB;
+  --chart-intertidal: #C9D9A6;
+  --chart-shallow: #A9D2E6;
+  --chart-safety: #D3EAF5;
+  --chart-deep: #FFFFFF;
+  --chart-contour: #8A9DA8;
+  --chart-label: #1F2A33;
+  --chart-tss: #B0359C;
   --chart-hazard: #D97735;
   --chart-route: #C82333;
   --chart-corridor: rgba(217, 119, 53, 0.14);
@@ -2251,3 +2251,264 @@ body.route-locked #selectedWpInfoPanel input:read-only {
   color: var(--text-secondary);
 }
 .library-table th { color: var(--text-muted); font-weight: 600; }
+
+/* ===== Assessment tab (trainee → scenario → briefing & start) ===== */
+.assess-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.assess-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-panel);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.assess-step-dot {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1.5px solid var(--border-color);
+  color: var(--text-muted);
+  background-color: var(--bg-panel);
+}
+.assess-step.current {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+.assess-step.current .assess-step-dot {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.assess-step.done {
+  color: var(--text-secondary);
+}
+.assess-step.done .assess-step-dot {
+  background-color: var(--success);
+  border-color: var(--success);
+  color: #ffffff;
+  font-size: 0;
+}
+.assess-step.done .assess-step-dot::after {
+  content: "✓";
+  font-size: 11px;
+}
+
+.assess-card {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 12px;
+  background-color: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.assess-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assess-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.assess-card-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.assess-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+.assess-subhead {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.assess-note {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.assess-alt-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.assess-alt-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.field-required {
+  color: var(--danger);
+}
+.form-input[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+.field-error {
+  font-size: 11px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.scenario-dropzone-title {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.scenario-dropzone:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.briefing-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+.briefing-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.briefing-facts > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-color);
+  min-width: 0;
+}
+.briefing-facts > div:nth-child(odd):not(.briefing-facts-wide) {
+  border-right: 1px solid var(--border-color);
+}
+.briefing-facts > .briefing-facts-wide {
+  grid-column: 1 / -1;
+  border-bottom: none;
+  background-color: var(--bg-panel-subtle);
+}
+.briefing-facts dt {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.briefing-facts dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.briefing-facts dd.accent {
+  color: var(--accent);
+}
+
+.btn-lg {
+  padding: 9px 14px;
+  font-size: 12.5px;
+  border-radius: 6px;
+}
+.btn-block {
+  width: 100%;
+}
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn:focus-visible,
+.link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.link-btn-danger {
+  color: var(--danger);
+}
+.link-btn:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.advanced-chart-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.advanced-chart-meta {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.assess-card.is-loaded .scenario-dropzone {
+  flex-direction: row;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-width: 1px;
+  border-color: var(--border-color);
+}
+.assess-card.is-loaded .scenario-dropzone > svg {
+  display: none;
+}
+.assess-card.is-loaded .scenario-dropzone:hover {
+  border-color: var(--accent);
+}

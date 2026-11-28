@@ -143,12 +143,12 @@ export function populateBriefingFields(scen) {
   setText('briefingVesselSpeed', `${s.vesselParticulars.serviceSpeed.toFixed(1)} kts`);
   setText('briefingDepartureTime', `${s.departureTime || '08:00'}H`);
   const durMins = Math.max(1, Math.round(Number(s.examDurationMinutes) || 60));
-  setText('briefingDuration', `${durMins} mins`);
+  setText('briefingDuration', `${durMins} min`);
 
   const startBtn = document.getElementById('briefingStartTimerBtn');
+  const locked = isRouteLocked(State);
+  const inProg = !locked && State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
   if (startBtn) {
-    const locked = isRouteLocked(State);
-    const inProg = !locked && State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
     startBtn.disabled = locked;
     if (locked) {
       startBtn.textContent = 'Assessment Submitted (Locked)';
@@ -158,8 +158,76 @@ export function populateBriefingFields(scen) {
       startBtn.textContent = 'Start Assessment & Plot Route →';
     }
   }
+  setText(
+    'briefingStartNote',
+    locked
+      ? 'This attempt is submitted and locked. Results are in Submit & Export.'
+      : inProg
+        ? 'Assessment in progress: the countdown is running in the top bar.'
+        : `The ${durMins}-minute countdown starts immediately and can’t be paused.`
+  );
+  syncAssessStepper();
 
   renderInstructionBullets(document.getElementById('briefingScenarioInstructions'), s.instructions);
+}
+
+/** Updates the Trainee → Scenario → Start progress indicator in the Assessment tab. */
+export function syncAssessStepper() {
+  if (typeof document === 'undefined') return;
+  const stepper = document.getElementById('assessStepper');
+  if (!stepper) return;
+  const traineeDone = Boolean(State.candidate?.traineeName?.trim() && State.candidate?.studentId?.trim());
+  const scenarioDone = Boolean(State.currentScenario?.isLoaded);
+  const startDone = isRouteLocked(State) ||
+    (State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs));
+  const states = { trainee: traineeDone, scenario: scenarioDone, start: startDone };
+  let currentAssigned = false;
+  stepper.querySelectorAll('.assess-step').forEach((li) => {
+    const done = Boolean(states[li.dataset.step]);
+    li.classList.toggle('done', done);
+    const isCurrent = !done && !currentAssigned;
+    li.classList.toggle('current', isCurrent);
+    if (isCurrent) currentAssigned = true;
+    li.setAttribute('aria-current', isCurrent ? 'step' : 'false');
+  });
+}
+
+function clearTraineeFieldError(input) {
+  if (input) input.removeAttribute('aria-invalid');
+  const name = document.getElementById('scenTraineeNameInput');
+  const id = document.getElementById('scenStudentIdInput');
+  if (!name?.getAttribute('aria-invalid') && !id?.getAttribute('aria-invalid')) {
+    const err = document.getElementById('traineeFieldError');
+    if (err) { err.hidden = true; err.textContent = ''; }
+  }
+}
+
+/**
+ * Checks trainee name and student ID before a timed assessment starts. Shows an inline
+ * message and focuses the first empty field. Returns true when both are filled in.
+ */
+export function validateTraineeDetails() {
+  if (typeof document === 'undefined') return true;
+  const name = document.getElementById('scenTraineeNameInput');
+  const id = document.getElementById('scenStudentIdInput');
+  const missing = [];
+  if (!State.candidate?.traineeName?.trim()) missing.push(name);
+  if (!State.candidate?.studentId?.trim()) missing.push(id);
+  [name, id].forEach((el) => el && el.removeAttribute('aria-invalid'));
+  const err = document.getElementById('traineeFieldError');
+  if (missing.length === 0) {
+    if (err) { err.hidden = true; err.textContent = ''; }
+    return true;
+  }
+  missing.forEach((el) => el && el.setAttribute('aria-invalid', 'true'));
+  if (err) {
+    err.hidden = false;
+    err.textContent = missing.length === 2
+      ? 'Enter the trainee’s full name and student ID before starting.'
+      : missing[0] === name ? 'Enter the trainee’s full name before starting.' : 'Enter the student ID before starting.';
+  }
+  missing[0]?.focus();
+  return false;
 }
 
 export function populateScenarioModal(scen) {
@@ -182,12 +250,20 @@ export function populateScenarioModal(scen) {
   const statusBadge = document.getElementById('scenLoadedStatusBadge');
   if (statusBadge) {
     if (locked) {
-      statusBadge.textContent = 'SUBMITTED';
+      statusBadge.textContent = 'Submitted';
       statusBadge.className = 'scenario-status-pill loaded';
     } else {
-      statusBadge.textContent = isLoaded ? 'LOADED' : 'NO SCENARIO';
+      statusBadge.textContent = isLoaded ? 'Loaded' : 'Not loaded';
       statusBadge.className = isLoaded ? 'scenario-status-pill loaded' : 'scenario-status-pill';
     }
+  }
+  const clearBtn = document.getElementById('clearScenarioBtn');
+  if (clearBtn) clearBtn.disabled = !isLoaded;
+  // Once a scenario is loaded the upload area shrinks to a one-line "load a different one" row
+  document.getElementById('assessScenarioCard')?.classList.toggle('is-loaded', isLoaded);
+  const dzTitle = document.getElementById('scenarioDropzoneTitle');
+  if (dzTitle) {
+    dzTitle.innerHTML = isLoaded ? 'Load a different scenario' : 'Drop a scenario <code>.json</code> here';
   }
 
   populateBriefingFields(s);
@@ -937,7 +1013,9 @@ export function deriveScenarioMapConstraints(scenario, chartGeoJson) {
 
   let maxBounds = null;
   if (bbox) {
-    const pad = 0.45;
+    // Chart data: exactly its coverage (no padding, so the chart edge never shows).
+    // Passage points only: pad so the area around the route is visible.
+    const pad = chartGeoJson?.features?.length ? 0 : 0.45;
     const west = Math.max(-180, Number((bbox[0] - pad).toFixed(4)));
     const south = Math.max(-85, Number((bbox[1] - pad).toFixed(4)));
     const east = Math.min(180, Number((bbox[2] + pad).toFixed(4)));
@@ -1273,6 +1351,8 @@ export function wireScenarioAndChartEvents(actions = {}) {
         return;
       }
       State.candidate.traineeName = e.target.value;
+      clearTraineeFieldError(e.target);
+      syncAssessStepper();
     });
     traineeInput.addEventListener('change', () => {
       if (!isRouteLocked(State)) saveActiveSession(State);
@@ -1285,6 +1365,8 @@ export function wireScenarioAndChartEvents(actions = {}) {
         return;
       }
       State.candidate.studentId = e.target.value;
+      clearTraineeFieldError(e.target);
+      syncAssessStepper();
     });
     studentIdInput.addEventListener('change', () => {
       if (!isRouteLocked(State)) saveActiveSession(State);
@@ -1364,6 +1446,14 @@ export function wireScenarioAndChartEvents(actions = {}) {
   }
   const clearScenarioBtn = document.getElementById('clearScenarioBtn');
   if (clearScenarioBtn) {
-    clearScenarioBtn.addEventListener('click', clearScenario);
+    clearScenarioBtn.addEventListener('click', () => {
+      const inProgress = State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
+      const hasWork = State.waypoints.length > 0 || inProgress;
+      if (hasWork && !isRouteLocked(State) &&
+          !window.confirm('Clear this scenario and return to free-plot mode?\n\nYour saved attempt is kept and comes back if you load the scenario again.')) {
+        return;
+      }
+      clearScenario();
+    });
   }
 }

@@ -4,7 +4,7 @@ dist/
 .DS_Store
 
 # Runtime data: JSON library, SQLite backup (created and seeded on first run)
-data/
+/data/
 *.db
 *.db-shm
 *.db-wal

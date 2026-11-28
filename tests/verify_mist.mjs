@@ -54,7 +54,9 @@ import {
   computePassage
 } from '../js/scheduleManager.js';
 
-import { runAutomatedSafetyCheck } from '../js/validationEngine.js';
+import { runAutomatedSafetyCheck, computeSpatialValidation } from '../js/validationEngine.js';
+import { computeTssArrowFeatures, computeDepthContourLines } from '../js/chartSymbols.js';
+import { clampBoundsToChartCoverage } from '../js/chartEngine.js';
 import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
 import {
   setAssessmentToolResetHandler,
@@ -534,6 +536,50 @@ runTest('8. Chart locked during exam & after submit; re-scoring blocked on a swa
   State.chartData = JSON.parse(gradedChartJson);
   assert.equal(applyRubric(STCW_DEFAULT_RUBRIC).ok, true);
   assert.equal(State.assessmentResult.mode, 'deduction');
+});
+
+// 9. Real coastline drives grounding checks; paper-chart symbology helpers; no chart-edge cut-off
+runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view never show the chart edge', () => {
+  const chart = GIBRALTAR_CHART_GEOJSON;
+  const landCheck = (wps) => computeSpatialValidation({
+    waypoints: wps.map(([lat, lon], i) => ({ id: `t${i}`, name: `T${i}`, lat, lon, speed: 10, xtePort: 0.05, xteStbd: 0.05 })),
+    scenario: EMPTY_SCENARIO, rubric: null, chartData: chart, noGoAreas: [],
+    safetyConfig: getAuthoritativeSafetyConfig(State)
+  }).validationSummary.find((c) => c.id === 'land_intersection');
+
+  // Across Tarifa town (real land, and the old traced box was elsewhere) → grounding
+  assert.equal(landCheck([[36.020, -5.640], [36.012, -5.570]]).status, 'FAILED');
+  // Down the middle of the strait → clear
+  assert.equal(landCheck([[35.965, -5.700], [35.985, -5.450]]).status, 'PASSED');
+  // No hand-traced "Isla de Tarifa" box any more
+  assert.ok(!chart.features.some((f) => f.properties.OBJNAM === 'Isla de Tarifa'));
+
+  // Hollow TSS arrows: westbound lane points ~W, eastbound ~E
+  const arrows = computeTssArrowFeatures(chart).features;
+  assert.ok(arrows.length >= 6);
+  const west = arrows.filter((a) => /Westbound/.test(a.properties.lane));
+  const east = arrows.filter((a) => /Eastbound/.test(a.properties.lane));
+  assert.ok(west.length > 0 && west.every((a) => a.properties.bearing > 225 && a.properties.bearing < 315));
+  assert.ok(east.length > 0 && east.every((a) => a.properties.bearing > 45 && a.properties.bearing < 135));
+
+  // Depth contours never run along the chart-coverage boundary
+  const [minX, minY, maxX, maxY] = turf.bbox(chart);
+  const tol = 1e-6;
+  for (const f of computeDepthContourLines(chart).features) {
+    const lines = f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates];
+    for (const line of lines) for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      const alongEdge = (Math.abs(a[0] - minX) < tol && Math.abs(b[0] - minX) < tol) || (Math.abs(a[0] - maxX) < tol && Math.abs(b[0] - maxX) < tol)
+        || (Math.abs(a[1] - minY) < tol && Math.abs(b[1] - minY) < tol) || (Math.abs(a[1] - maxY) < tol && Math.abs(b[1] - maxY) < tol);
+      assert.equal(alongEdge, false);
+    }
+  }
+
+  // View limits are clamped to the chart coverage (old wider scenario bounds included)
+  const clamped = clampBoundsToChartCoverage([[-6.15, 35.65], [-4.95, 36.32]], chart);
+  assert.deepEqual(clamped, [[minX, minY], [maxX, maxY]]);
+  // A scenario elsewhere (no overlap) keeps its own bounds
+  assert.deepEqual(clampBoundsToChartCoverage([[120, 10], [121, 11]], chart), [[120, 10], [121, 11]]);
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

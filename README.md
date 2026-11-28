@@ -47,9 +47,21 @@ Open **Data & Library → JSON Library & Backups** in the left toolbar to:
 - export all sessions to a `.json` file, or import them back;
 - view and download the server backups.
 
+## Charts
+- The built-in Gibraltar and Marinduque charts use the **real coastline** from OpenStreetMap
+  (via OpenFreeMap, © OpenStreetMap contributors, ODbL), simplified to about 10 m. Their shallow
+  shelves follow that coast. The grounding check tests routes against the same coastline the map shows.
+- The Day palette follows paper-chart (INT 1) conventions:
+  - white deep water, with blue only inside the safety contour;
+  - buff land;
+  - magenta TSS lane limits with hollow traffic-direction arrows;
+  - a tinted separation zone and magenta light flares.
+- When a scenario is loaded, the view is limited to the chart's data coverage, so the edge of
+  the chart data never shows on screen.
+
 ## Tests
 ```
-npm test        # app logic (8 suites) + server, library, backup and storage (9 suites)
+npm test        # app logic (9 suites) + server, library, backup and storage (9 suites)
 npm run lint    # syntax-checks every source file
 ```
 

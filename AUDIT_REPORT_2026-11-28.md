@@ -76,4 +76,16 @@ The FNV-1a checksums in `persistenceManager.js` catch corruption, not tampering:
 - **Server SQLite backup** (`server/backupStore.js`, `js/storage/serverBackupBridge.js`), using Node's built-in `node:sqlite`. If browser data is cleared, sessions are restored on the next start.
 - **Electron desktop app** (`electron/main.cjs`): Electron 45; sandboxed renderer with no Node integration; permissions denied; navigation and pop-ups blocked; NSIS installer via `npm run dist`.
 - **UI font: Montserrat** (`@fontsource/montserrat`, bundled locally) replaces Space Grotesk. JetBrains Mono stays for coordinates and numbers.
+- **Charts:**
+  - The hand-traced land (including the boxed "Isla de Tarifa") and the straight-edged shallow shelves in both built-in charts were replaced with the real OpenStreetMap coastline and coast-following shelves. Grounding checks now use the real coast.
+  - Paper-chart styling for the Day palette.
+  - The view is clamped to the chart's coverage, so no cut-off edges show.
+  - Regression test: `tests/verify_mist.mjs` suite 9.
+- **Assessment tab redesign:**
+  - Trainee → Scenario → Start stepper.
+  - Required trainee details, with inline validation before a timed start.
+  - Compact upload area once a scenario is loaded; JSON Library shortcuts; a labelled template download.
+  - Confirmation before clearing work in progress.
+  - Removed the redundant per-tab title banners.
+- **Repo fix:** the `.gitignore` rule `data/` also matched `js/data/`, so `js/data/staticChartData.js` was missing from the first push. The rule is now `/data/`.
 - **Verified:** in headless Edge (library load, chart lock, IndexedDB reload, migration, server restore after wiping browser storage), and in both the dev and packaged Electron app (no console errors).

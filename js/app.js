@@ -186,7 +186,9 @@ import {
   wireScenarioAndChartEvents,
   applyLocalScenarioPackage,
   applyCustomChart,
-  buildLocalScenarioPackage
+  buildLocalScenarioPackage,
+  validateTraineeDetails,
+  syncAssessStepper
 } from './scenarioManager.js';
 
 import {
@@ -756,8 +758,17 @@ export function startPlanningTimerAndPlot() {
     return;
   }
 
+  const alreadyRunning = State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
+  if (!alreadyRunning && !validateTraineeDetails()) {
+    switchDrawerTab('briefing');
+    showToast('Enter the trainee name and student ID first.', 'warning', 3000);
+    return;
+  }
+
   startAssessmentTimer({ forceStart: true });
   startCountdownTimer();
+  populateScenarioModal(State.currentScenario);
+  syncAssessStepper();
   switchDrawerTab('schedule');
   setTool('create-route');
   showToast('Timer started. Left-click chart to plot waypoints (Right-click or Esc to exit).', 'success', 3200);
@@ -947,6 +958,10 @@ window.addEventListener('DOMContentLoaded', () => {
       setSetting('displayCategory', btn.dataset.cat);
     });
   });
+
+  // Assessment tab shortcuts into the JSON Library
+  document.getElementById('openLibraryScenariosBtn')?.addEventListener('click', () => openLibraryModal('scenarios'));
+  document.getElementById('openLibraryChartsBtn')?.addEventListener('click', () => openLibraryModal('charts'));
 
   // JSON Library & Backups modal
   wireLibraryEvents({
