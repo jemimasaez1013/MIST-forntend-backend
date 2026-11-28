@@ -22,8 +22,13 @@ let mainWindow = null;
 let serverHandle = null;
 let quitting = false;
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
+// Only one MIST window at a time. A second launch must stop here: app.quit() is asynchronous,
+// so without the early exit below it would still run startup, try to start a second server on
+// the same port, and show a misleading "MIST could not start" error. Instead the running
+// instance receives "second-instance" and brings its window to the front.
+const hasInstanceLock = app.requestSingleInstanceLock();
+if (!hasInstanceLock) {
+  app.exit(0);
 }
 
 function dataDirectory() {
@@ -132,50 +137,54 @@ function createWindow() {
   mainWindow.loadURL(serverHandle.url);
 }
 
-app.on("second-instance", () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
-});
+if (hasInstanceLock) registerAppLifecycle();
 
-app.whenReady().then(async () => {
-  // MIST needs no camera, microphone, location, notifications, etc.
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-
-  try {
-    serverHandle = await startServer();
-  } catch (err) {
-    const busy = err && err.code === "EADDRINUSE";
-    dialog.showErrorBox(
-      "MIST could not start",
-      busy
-        ? `Port ${DESKTOP_PORT} is already in use on this computer.\nClose the other program, or set MIST_DESKTOP_PORT to a free port.`
-        : `The built-in MIST server failed to start:\n${err?.message || err}`
-    );
-    app.exit(1);
-    return;
-  }
-
-  buildMenu();
-  createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+function registerAppLifecycle() {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
-});
 
-app.on("window-all-closed", () => {
-  // Give the page's final backup request (sent on pagehide) a moment to reach the server.
-  setTimeout(() => app.quit(), 400);
-});
+  app.whenReady().then(async () => {
+    // MIST needs no camera, microphone, location, notifications, etc.
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
 
-app.on("before-quit", (event) => {
-  if (quitting || !serverHandle) return;
-  quitting = true;
-  event.preventDefault();
-  serverHandle
-    .close()
-    .catch(() => {})
-    .finally(() => app.quit());
-});
+    try {
+      serverHandle = await startServer();
+    } catch (err) {
+      const busy = err && err.code === "EADDRINUSE";
+      dialog.showErrorBox(
+        "MIST could not start",
+        busy
+          ? `Port ${DESKTOP_PORT} is already in use on this computer.\nClose the other program, or set MIST_DESKTOP_PORT to a free port.`
+          : `The built-in MIST server failed to start:\n${err?.message || err}`
+      );
+      app.exit(1);
+      return;
+    }
+
+    buildMenu();
+    createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    // Give the page's final backup request (sent on pagehide) a moment to reach the server.
+    setTimeout(() => app.quit(), 400);
+  });
+
+  app.on("before-quit", (event) => {
+    if (quitting || !serverHandle) return;
+    quitting = true;
+    event.preventDefault();
+    serverHandle
+      .close()
+      .catch(() => {})
+      .finally(() => app.quit());
+  });
+}

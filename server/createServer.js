@@ -258,7 +258,12 @@ export async function startMistServer({
     const s = ctx.app.listen(port, host, () => resolve(s));
     s.once("error", reject);
   });
-  const actualPort = server.address().port;
+  const address = server.address();
+  if (!address || typeof address !== "object") {
+    server.close();
+    throw new Error(`Could not listen on ${host}:${port}.`);
+  }
+  const actualPort = address.port;
   const displayHost = host.includes(":") ? `[${host}]` : host;
   return {
     ...ctx,
