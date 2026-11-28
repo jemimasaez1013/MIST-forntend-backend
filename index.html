@@ -912,12 +912,17 @@
             </div>
 
             <div class="welcome-card">
-             <div id="welcomeMainView" class="welcome-view">
+             <div id="welcomeMainView" class="welcome-view" data-stage="user">
               <h1 class="welcome-title" id="welcomeTitle">Welcome to MIST</h1>
+              <ol class="welcome-progress" aria-label="Sign-in steps">
+                <li data-stage="user"><span class="welcome-step" aria-hidden="true">1</span> Trainee</li>
+                <li data-stage="exercise"><span class="welcome-step" aria-hidden="true">2</span> Exercise</li>
+              </ol>
               <div class="welcome-attempt" id="welcomeAttempt" hidden></div>
 
-              <section class="welcome-section">
-                <label class="welcome-label" for="welcomeNameInput"><span class="welcome-step" aria-hidden="true">1</span> Enter your name</label>
+              <!-- Step 1: choose or create the trainee -->
+              <section class="welcome-section welcome-stage-user">
+                <label class="welcome-label" for="welcomeNameInput">Who is training?</label>
                 <input type="text" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Type or pick your name" aria-controls="welcomeUserList" />
                 <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-label="Trainees"><li class="welcome-list-empty">Loading…</li></ul>
                 <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>
@@ -928,9 +933,15 @@
                 </div>
               </section>
 
-              <section class="welcome-section">
+              <!-- Step 2: choose the exercise -->
+              <section class="welcome-section welcome-stage-exercise">
+                <div class="welcome-who">
+                  <span class="welcome-who-label">Trainee</span>
+                  <span class="welcome-who-name" id="welcomeWhoName"></span>
+                  <button type="button" class="link-btn" id="welcomeChangeUserBtn">Change</button>
+                </div>
                 <div class="welcome-label welcome-label-row">
-                  <span><span class="welcome-step" aria-hidden="true">2</span> Choose an exercise</span>
+                  <span>Choose an exercise</span>
                   <button type="button" class="welcome-create-btn" id="welcomeCreateBtn" title="For instructors: build a new scenario and save it to the JSON Library">+ Create scenario</button>
                 </div>
                 <ul id="welcomeExerciseList" class="welcome-list welcome-exercises" role="listbox" aria-label="Exercises"><li class="welcome-list-empty">Loading…</li></ul>
@@ -939,11 +950,13 @@
               <div class="welcome-error" id="welcomeError" role="alert" hidden></div>
 
               <div class="welcome-actions">
-                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="Remove trainees or delete scenarios">
+                <button type="button" class="link-btn welcome-manage-link welcome-stage-user" id="welcomeManageBtn" title="Remove trainees or delete scenarios">
                   <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
                   Manage trainees &amp; scenarios
                 </button>
-                <button type="button" class="btn btn-primary btn-lg welcome-enter" id="welcomeEnterBtn">Enter</button>
+                <button type="button" class="link-btn welcome-stage-exercise" id="welcomeBackBtn">&larr; Back</button>
+                <button type="button" class="btn btn-primary btn-lg welcome-enter welcome-stage-user" id="welcomeNextBtn">Next &rarr;</button>
+                <button type="button" class="btn btn-primary btn-lg welcome-enter welcome-stage-exercise" id="welcomeEnterBtn">Enter</button>
               </div>
              </div>
 

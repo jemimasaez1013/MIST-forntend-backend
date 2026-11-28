@@ -14,6 +14,8 @@ let selectedUser = null; // { name, id }
 let selectedExercise = null; // key
 let isNewUser = false;
 let previewToken = 0;
+let trainee = null; // { name, id } confirmed in step 1
+
 // Manage view state
 let manageTab = "trainees"; // 'trainees' | 'scenarios'
 let confirming = null; // key of the row waiting for delete confirmation
@@ -256,7 +258,19 @@ async function closeManage() {
 // Enter
 // ---------------------------------------------------------------------------
 
-async function enter() {
+function setStage(stage) {
+  $("welcomeMainView").dataset.stage = stage;
+  setError("");
+  if (stage === "exercise") {
+    $("welcomeWhoName").textContent = trainee ? `${trainee.name} · ${trainee.id}` : "";
+    setTimeout(() => $("welcomeExerciseList").querySelector(".selected")?.focus({ preventScroll: true }) ?? $("welcomeEnterBtn").focus(), 0);
+  } else {
+    setTimeout(() => $("welcomeNameInput").focus(), 0);
+  }
+}
+
+/** Step 1 -> 2: check the name (+ ID for a new trainee) and move on to the exercise. */
+function confirmTrainee() {
   const name = $("welcomeNameInput").value.trim();
   let id = "";
   if (isNewUser) {
@@ -279,12 +293,18 @@ async function enter() {
     $("welcomeIdInput").focus();
     return;
   }
+  trainee = { name, id };
+  setStage("exercise");
+}
+
+async function enter() {
+  if (!trainee) return setStage("user");
   if (!selectedExercise) {
     setError("Choose an exercise.");
     return;
   }
   setError("");
-  await cb.onEnter?.({ name, id, exerciseKey: selectedExercise });
+  await cb.onEnter?.({ name: trainee.name, id: trainee.id, exerciseKey: selectedExercise });
   hideWelcome();
 }
 
@@ -317,6 +337,8 @@ export async function showWelcome() {
   if (!el) return;
   setError("");
   confirming = null;
+  trainee = null;
+  $("welcomeMainView").dataset.stage = "user";
   if ($("welcomeManageView")) $("welcomeManageView").hidden = true;
   if ($("welcomeCreateView")?.hidden !== false) $("welcomeMainView").hidden = false;
   document.body.classList.add("welcome-open");
@@ -391,13 +413,13 @@ export function wireWelcome(callbacks = {}) {
       $("welcomeUserList").querySelector(".welcome-list-item")?.focus();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      enter();
+      confirmTrainee();
     }
   });
   $("welcomeIdInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      enter();
+      confirmTrainee();
     }
   });
 
@@ -420,9 +442,14 @@ export function wireWelcome(callbacks = {}) {
   };
   listKeys($("welcomeUserList"), (li) => {
     const u = users[Number(li.dataset.index)];
-    if (u) selectUser(u);
+    if (!u) return;
+    selectUser(u);
+    confirmTrainee(); // picking a known trainee goes straight to the exercise step
   });
   listKeys($("welcomeExerciseList"), (li) => selectExercise(li.dataset.key));
+  $("welcomeNextBtn").addEventListener("click", confirmTrainee);
+  $("welcomeBackBtn").addEventListener("click", () => setStage("user"));
+  $("welcomeChangeUserBtn").addEventListener("click", () => setStage("user"));
 
   // Manage view
   $("welcomeManageBtn").addEventListener("click", openManage);
