@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  electron/splash.html: start-up splash shown by electron/main.cjs while the built-in
+  server starts and the app window loads (kept on screen for at least 2 seconds).
+  Static page: no scripts, CSS-only animation.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src file:" />
+    <title>MIST</title>
+    <style>
+      @font-face {
+        font-family: "Montserrat";
+        font-weight: 600;
+        src: url("../node_modules/@fontsource/montserrat/files/montserrat-latin-600-normal.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Montserrat";
+        font-weight: 700;
+        src: url("../node_modules/@fontsource/montserrat/files/montserrat-latin-700-normal.woff2") format("woff2");
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+        user-select: none;
+        cursor: default;
+        overflow: hidden;
+      }
+      .card {
+        position: absolute;
+        inset: 10px;
+        border-radius: 18px;
+        background: linear-gradient(160deg, #ffffff 0%, #eef6fd 55%, #d9ecfb 100%);
+        border: 3px solid #0b77c2;
+        box-shadow: 0 10px 28px rgba(8, 40, 75, 0.28);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        overflow: hidden;
+        -webkit-app-region: drag; /* the splash can be moved */
+      }
+      /* faint chart grid + slow swell */
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: -40px;
+        background:
+          repeating-linear-gradient(0deg, rgba(11, 119, 194, 0.06) 0 1px, transparent 1px 34px),
+          repeating-linear-gradient(90deg, rgba(11, 119, 194, 0.06) 0 1px, transparent 1px 34px);
+        animation: drift 6s linear infinite;
+      }
+      @keyframes drift { to { transform: translate(34px, 34px); } }
+
+      .compass {
+        position: relative;
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #2a8ad6, #0b5fa5 70%, #08467c);
+        box-shadow: 0 6px 16px rgba(8, 70, 124, 0.35), inset 0 0 0 4px rgba(255, 255, 255, 0.18);
+      }
+      .compass svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .ring { animation: pulse 2s ease-in-out infinite; transform-origin: 50% 50%; }
+      @keyframes pulse { 50% { opacity: 0.55; } }
+      .needle {
+        transform-origin: 50% 50%;
+        animation: swing 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+      }
+      /* searches, then settles on north each turn */
+      @keyframes swing {
+        0% { transform: rotate(0deg); }
+        35% { transform: rotate(250deg); }
+        55% { transform: rotate(345deg); }
+        70% { transform: rotate(372deg); }
+        85%, 100% { transform: rotate(360deg); }
+      }
+
+      .brand { position: relative; text-align: center; line-height: 1.1; }
+      .brand-name { font-size: 34px; font-weight: 700; letter-spacing: 0.04em; color: #0b5fa5; }
+      .brand-sub { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #36506a; }
+
+      .loader { position: relative; width: 220px; }
+      .bar {
+        height: 5px;
+        border-radius: 999px;
+        background: rgba(11, 119, 194, 0.15);
+        overflow: hidden;
+      }
+      .bar span {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #4aa8ec, #0b77c2);
+        animation: slide 1.3s ease-in-out infinite;
+      }
+      @keyframes slide {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(250%); }
+      }
+      .status {
+        margin-top: 9px;
+        text-align: center;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        color: #5a7189;
+      }
+      .status::after {
+        content: "";
+        animation: dots 1.2s steps(4, end) infinite;
+      }
+      @keyframes dots {
+        0% { content: ""; }
+        25% { content: "."; }
+        50% { content: ".."; }
+        75% { content: "..."; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .card::before, .needle, .ring, .bar span, .status::after { animation: none; }
+        .bar span { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card" role="status" aria-label="MIST is loading">
+      <div class="compass" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle class="ring" cx="50" cy="50" r="34" fill="none" stroke="#ffffff" stroke-width="4" />
+          <g stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.8">
+            <line x1="50" y1="9" x2="50" y2="15" />
+            <line x1="50" y1="85" x2="50" y2="91" />
+            <line x1="9" y1="50" x2="15" y2="50" />
+            <line x1="85" y1="50" x2="91" y2="50" />
+          </g>
+          <g class="needle">
+            <polygon points="50,22 57,50 50,47 43,50" fill="#ffffff" />
+            <polygon points="50,78 43,50 50,53 57,50" fill="#9fcdf2" />
+            <circle cx="50" cy="50" r="4" fill="#0b5fa5" stroke="#ffffff" stroke-width="2" />
+          </g>
+        </svg>
+      </div>
+      <div class="brand">
+        <div class="brand-name">MIST</div>
+        <div class="brand-sub">Voyage Planning System</div>
+      </div>
+      <div class="loader">
+        <div class="bar"><span></span></div>
+        <div class="status">Loading charts</div>
+      </div>
+    </div>
+  </body>
+</html>

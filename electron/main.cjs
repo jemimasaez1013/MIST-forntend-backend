@@ -9,6 +9,9 @@
  * Data folder (override with MIST_DATA_DIR):
  *   development (npm run desktop):  <project>/data   (shared with `npm start`)
  *   installed app:                  %APPDATA%/MIST/data
+ *
+ * Start-up: a small splash window (electron/splash.html) appears at once and stays for at least
+ * SPLASH_MIN_MS while the server starts and the app window loads behind it.
  */
 
 const { app, BrowserWindow, Menu, dialog, session, shell } = require("electron");
@@ -18,7 +21,12 @@ const { pathToFileURL } = require("node:url");
 const DESKTOP_PORT = Number(process.env.MIST_DESKTOP_PORT) || 47821;
 const ROOT_DIR = path.join(__dirname, "..");
 
+const SPLASH_MIN_MS = 2000; // the splash stays at least this long
+const MAIN_WINDOW_TIMEOUT_MS = 20000; // show the app anyway if it never reports ready
+
 let mainWindow = null;
+let splashWindow = null;
+let splashShownAt = 0;
 let serverHandle = null;
 let quitting = false;
 
@@ -94,6 +102,57 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+function createSplash() {
+  splashShownAt = Date.now();
+  splashWindow = new BrowserWindow({
+    width: 440,
+    height: 340,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    center: true,
+    show: false,
+    title: "MIST",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+    },
+  });
+  splashWindow.once("ready-to-show", () => {
+    splashShownAt = Date.now();
+    splashWindow?.show();
+  });
+  splashWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  splashWindow.webContents.on("will-navigate", (event) => event.preventDefault());
+  splashWindow.on("closed", () => {
+    splashWindow = null;
+  });
+  splashWindow.loadFile(path.join(__dirname, "splash.html"));
+}
+
+function closeSplash() {
+  if (splashWindow && !splashWindow.isDestroyed()) splashWindow.destroy();
+  splashWindow = null;
+}
+
+/** Shows the app window once it is ready and the splash has been up for SPLASH_MIN_MS. */
+function revealMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return;
+  const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt));
+  setTimeout(() => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.show();
+    mainWindow.focus();
+    closeSplash();
+  }, wait);
+}
+
 function createWindow() {
   const appOrigin = new URL(serverHandle.url).origin;
 
@@ -115,7 +174,8 @@ function createWindow() {
     },
   });
 
-  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.once("ready-to-show", revealMainWindow);
+  setTimeout(revealMainWindow, MAIN_WINDOW_TIMEOUT_MS);
 
   // Never open new windows inside the app; send https links to the system browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -141,7 +201,9 @@ if (hasInstanceLock) registerAppLifecycle();
 
 function registerAppLifecycle() {
   app.on("second-instance", () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isVisible()) {
+      splashWindow?.focus(); // still starting up
+    } else if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
@@ -150,10 +212,12 @@ function registerAppLifecycle() {
   app.whenReady().then(async () => {
     // MIST needs no camera, microphone, location, notifications, etc.
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    createSplash();
 
     try {
       serverHandle = await startServer();
     } catch (err) {
+      closeSplash();
       const busy = err && err.code === "EADDRINUSE";
       dialog.showErrorBox(
         "MIST could not start",
