@@ -913,7 +913,12 @@ function wireWelcomeScreen() {
     onPreviewExercise: previewWelcomeExercise,
     onEnter: enterFromWelcome,
     onOpen: () => setWelcomeMapPadding(true),
-    onClose: () => setWelcomeMapPadding(false)
+    onClose: () => {
+      setWelcomeMapPadding(false);
+      // Keep the exercise on screen after a reload, even when the welcome screen was closed
+      // with × / Esc instead of Enter (otherwise the previous session comes back on restart).
+      if (State.currentScenario?.isLoaded && !isRouteLocked(State)) saveActiveSession(State);
+    }
   });
 
   const builtinCharts = [

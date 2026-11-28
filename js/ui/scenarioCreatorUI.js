@@ -33,6 +33,7 @@ let points = { start: null, dest: null }; // { lat, lon }
 const markers = { start: null, dest: null };
 let charts = [];
 let rubrics = [];
+let chartBox = null; // [west, south, east, north] of the chosen chart (points must be inside)
 
 const $ = (id) => document.getElementById(id);
 const val = (id) => ($(id)?.value || "").trim();
@@ -159,10 +160,39 @@ function placeMarker(which) {
       points[which] = { lat: ll.lat, lon: ll.lng };
       updateRouteLine();
     });
-    markers[which].on("dragend", () => refresh());
+    markers[which].on("dragstart", () => {
+      markers[which]._mistLast = points[which];
+    });
+    markers[which].on("dragend", () => {
+      if (!onChart(points[which])) {
+        setStatus(offChartMsg());
+        setPoint(which, markers[which]._mistLast); // snap back to the last position on the chart
+        return;
+      }
+      setStatus("");
+      refresh();
+    });
   }
   markers[which].setLngLat([p.lon, p.lat]).addTo(map);
 }
+
+/** Bounding box of a chart FeatureCollection, padded slightly so points on its edge still count. */
+function bboxOf(chart) {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  const walk = (c) => {
+    if (typeof c?.[0] === "number") {
+      w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]);
+    } else if (Array.isArray(c)) c.forEach(walk);
+  };
+  (chart?.features || []).forEach((f) => walk(f?.geometry?.coordinates));
+  if (!Number.isFinite(w)) return null;
+  const px = Math.max(0.02, (e - w) * 0.03), py = Math.max(0.02, (n - s) * 0.03);
+  return [w - px, s - py, e + px, n + py];
+}
+
+const onChart = (p) => !chartBox || (p.lon >= chartBox[0] && p.lon <= chartBox[2] && p.lat >= chartBox[1] && p.lat <= chartBox[3]);
+const chartName = () => charts.find((c) => c.value === val("createChart"))?.label?.replace(/ \(built-in\)$/, "") || "chosen";
+const offChartMsg = () => `That spot is outside the ${chartName()} chart. Click inside the chart frame.`;
 
 function setPoint(which, p) {
   points[which] = p;
@@ -190,8 +220,14 @@ function stopPicking() {
 function onMapClick(e) {
   if (!pickTarget || $("welcomeCreateView")?.hidden || step !== 2) return;
   const which = pickTarget;
+  const p = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+  if (!onChart(p)) {
+    setStatus(offChartMsg()); // keep picking
+    return;
+  }
+  setStatus("");
   stopPicking();
-  setPoint(which, { lat: e.lngLat.lat, lon: e.lngLat.lng });
+  setPoint(which, p);
   // guided flow: after the start, go straight to the destination
   if (which === "start" && !points.dest) startPicking("dest");
   else refresh();
@@ -202,6 +238,8 @@ function parseTyped(which) {
   const lat = parseCoordinateComponent(val(`${prefix}Lat`), true);
   const lon = parseCoordinateComponent(val(`${prefix}Lon`), false);
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    if (!onChart({ lat, lon })) return setStatus(`That position is outside the ${chartName()} chart.`);
+    setStatus("");
     setPoint(which, { lat, lon });
   } else {
     setStatus("That position wasn't recognised. Use e.g. 36° 05.6' N and 005° 12.0' W, or decimals.");
@@ -269,6 +307,8 @@ function stepProblem(n) {
   if (n === 2) {
     if (!points.start) return "Place the start on the chart";
     if (!points.dest) return "Place the destination on the chart";
+    if (!onChart(points.start)) return "The start is outside the chart: move it";
+    if (!onChart(points.dest)) return "The destination is outside the chart: move it";
   }
   if (n === 3) {
     if (!val("createVesselName")) return "Enter the vessel name";
@@ -350,6 +390,7 @@ function goTo(n) {
   step = Math.min(STEPS, Math.max(1, n));
   setStatus("");
   if (step !== 2) stopPicking();
+  if (step === 2) previewChart(val("createChart"));
   if (step === 2 && !points.start) startPicking("start");
   else if (step === 2 && !points.dest) startPicking("dest");
   if (step === 4) {
@@ -428,6 +469,7 @@ async function save() {
 
 function resetForm() {
   step = 1;
+  chartBox = null;
   points = { start: null, dest: null };
   markers.start?.remove();
   markers.dest?.remove();
@@ -468,7 +510,10 @@ export async function openCreator() {
 
 async function previewChart(value) {
   const chart = await cb.getChart?.(value);
-  if (chart) cb.previewChart?.(chart);
+  if (!chart) return;
+  chartBox = bboxOf(chart);
+  cb.previewChart?.(chart);
+  refresh();
 }
 
 export function closeCreator({ savedId = null, savedTitle = "" } = {}) {
