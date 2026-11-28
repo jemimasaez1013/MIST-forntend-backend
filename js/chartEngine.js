@@ -51,20 +51,20 @@ const CSS_CHART_PALETTE_VARS = {
 
 const CSS_CHART_PALETTE_DEFAULTS = {
   day: {
-    // Sky-blue sea, sage-green land; shallow water paler than the open sea.
+    // Four-band depth shading (dark deep water → pale shallows), sage-green land.
     land: "#A2C895",
     intertidal: "#B7D8B8",
-    shallow: "#D4ECFD",
-    safety: "#ACDAFB",
-    deep: "#7DC4F9",
-    contour: "#3F7FAE",
+    shallow: "#aacdd6",
+    safety: "#7096a3",
+    deep: "#040c0c",
+    contour: "#9cdcf0",
     label: "#26342F",
-    tss: "#B0359C",
+    tss: "#D65DC7",
     hazard: "#D97735",
     route: "#C82333",
-    corridor: "rgba(217, 119, 53, 0.14)",
+    corridor: "rgba(245, 158, 11, 0.26)",
     corridorBorder: "#D97735",
-    nogo: "rgba(217, 119, 53, 0.22)",
+    nogo: "rgba(239, 68, 68, 0.30)",
     nogoBorder: "#D97735",
   },
   dusk: {
@@ -907,6 +907,19 @@ export function refreshTssArrows() {
   if (map.getSource("depth-contours-source")) {
     map.getSource("depth-contours-source").setData(computeDepthContourLines(State.chartData));
   }
+}
+
+/** True for colours dark enough that text on them should be light (relative luminance < 0.25). */
+function isDarkColor(color) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(color || "").trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lin = (v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return L < 0.25;
 }
 
 export function setupChartSourcesAndLayers() {
@@ -2201,6 +2214,8 @@ export function applyDepthRecolor() {
   const paletteKey = normalizePaletteKey(State.palette);
   const pal = getChartThemeColors(paletteKey);
   const shallowThreshold = safetyDepth * 0.5;
+  // S-52 style deep contour: 30 m, or 1.5 × safety depth when the safety depth is deeper
+  const deepContour = Math.max(30, safetyDepth * 1.5);
 
   // Local scenario DEPARE dynamic S-52 Safety Depth shading using css/styles.css palette variables:
   // --chart-intertidal (<= 0m), --chart-shallow (< 0.5*safetyDepth),
@@ -2221,6 +2236,12 @@ export function applyDepthRecolor() {
       safetyDepth,
     ],
     pal.safety,
+    [
+      "<",
+      ["to-number", ["coalesce", ["get", "DRVAL1"], safetyDepth]],
+      deepContour,
+    ],
+    pal.mediumDeep || pal.deep,
     pal.deep,
   ]);
   map.setPaintProperty("depth-areas-fill", "fill-opacity", 1);
@@ -2253,7 +2274,14 @@ export function applyDepthRecolor() {
     map.setPaintProperty("openfreemap-landcover", "fill-opacity", 1);
   }
   if (map.getLayer("openfreemap-water")) {
-    map.setPaintProperty("openfreemap-water", "fill-color", pal.oceanBg);
+    // Ocean uses the deep-water colour; lakes and rivers get their own (lighter) water tone.
+    map.setPaintProperty("openfreemap-water", "fill-color", [
+      "match",
+      ["get", "class"],
+      "ocean",
+      pal.oceanBg,
+      pal.inlandWater || pal.oceanBg,
+    ]);
     map.setPaintProperty("openfreemap-water", "fill-opacity", 1);
   }
   if (map.getLayer("openfreemap-waterway")) {
@@ -2300,7 +2328,7 @@ export function applyDepthRecolor() {
     map.setPaintProperty(
       "openfreemap-water-labels",
       "text-halo-color",
-      baseLabelHalo,
+      State.palette === "day" ? pal.waterLabelHalo || baseLabelHalo : baseLabelHalo,
     );
   }
   if (map.getLayer("openfreemap-place-labels")) {
@@ -2366,8 +2394,9 @@ export function applyDepthRecolor() {
     map.setPaintProperty("nogo-labels", "text-halo-color", baseLabelHalo);
   }
   if (map.getLayer("nav-markers-text")) {
-    map.setPaintProperty("nav-markers-text", "text-color", pal.label);
-    map.setPaintProperty("nav-markers-text", "text-halo-color", baseLabelHalo);
+    const markerOnDarkSea = State.palette === "day" && isDarkColor(pal.deep);
+    map.setPaintProperty("nav-markers-text", "text-color", markerOnDarkSea ? "#e3eef1" : pal.label);
+    map.setPaintProperty("nav-markers-text", "text-halo-color", markerOnDarkSea ? "rgba(4, 12, 12, 0.9)" : baseLabelHalo);
   }
   if (map.getLayer("scenario-vessel-heading-line")) {
     map.setPaintProperty(
@@ -2383,14 +2412,19 @@ export function applyDepthRecolor() {
       State.palette === "night" ? "#38bdf8" : "#0369a1",
     );
   }
+  // Labels that sit on the water follow the sea colour: light text + dark halo on a dark sea.
+  const darkSea = State.palette !== "day" || isDarkColor(pal.deep);
   const labelHalo =
     State.palette === "night"
       ? "#080c14"
       : State.palette === "dusk"
         ? "#18202d"
-        : "#ffffff";
+        : darkSea
+          ? "rgba(4, 12, 12, 0.9)"
+          : "#ffffff";
+  const seaLabelColor = darkSea && State.palette === "day" ? "#e3eef1" : pal.label;
   if (map.getLayer("chart-labels")) {
-    const isDarkText = State.palette === "night" || State.palette === "dusk";
+    const isDarkText = darkSea;
     map.setPaintProperty("chart-labels", "text-color", [
       "case",
       [
@@ -2401,7 +2435,7 @@ export function applyDepthRecolor() {
       isDarkText ? "#e879f9" : "#8B2D84",
       ["in", ["get", "S57_CLASS"], ["literal", ["WRECKS", "UWTROC", "OBSTRN"]]],
       isDarkText ? "#fb923c" : "#B85418",
-      pal.label,
+      seaLabelColor,
     ]);
     map.setPaintProperty("chart-labels", "text-halo-color", labelHalo);
   }
@@ -2409,19 +2443,19 @@ export function applyDepthRecolor() {
     map.setPaintProperty(
       "depth-areas-labels",
       "text-color",
-      State.palette === "day" ? pal.label : "#bae6fd",
+      State.palette === "day" ? seaLabelColor : "#bae6fd",
     );
     map.setPaintProperty("depth-areas-labels", "text-halo-color", labelHalo);
   }
   if (map.getLayer("soundings-labels")) {
     const isDay = State.palette === "day";
     const safeSoundingColor = isDay
-      ? pal.label
+      ? pal.sounding || pal.label
       : State.palette === "dusk"
         ? "#cbd5e1"
         : "#94a3b8";
-    const shallowSoundingColor = isDay ? pal.label : "#60a5fa";
-    const soundingHalo = isDay ? "rgba(255, 255, 255, 0.90)" : labelHalo;
+    const shallowSoundingColor = isDay ? pal.soundingShallow || pal.label : "#60a5fa";
+    const soundingHalo = isDay ? pal.soundingHalo || "rgba(255, 255, 255, 0.90)" : labelHalo;
 
     map.setPaintProperty("soundings-labels", "text-color", [
       "case",
