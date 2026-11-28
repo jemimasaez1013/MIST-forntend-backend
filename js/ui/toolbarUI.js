@@ -66,6 +66,7 @@ export function showFloatingTooltipForBtn(btn) {
   const sidebar = document.getElementById('left-toolbar');
   const tip = document.getElementById('sidebar-floating-tooltip');
   if (!sidebar || !sidebar.classList.contains('collapsed') || !tip) return;
+  if (btn.closest('.tool-flyout') || btn.getAttribute('aria-expanded') === 'true') return;
   const text = btn.dataset.tooltip || btn.querySelector('.tool-label')?.textContent?.trim();
   if (!text || typeof btn.getBoundingClientRect !== 'function') return;
   const rect = btn.getBoundingClientRect();
@@ -116,6 +117,104 @@ export function setActiveToolButton(toolName) {
   document.querySelectorAll('.tool-btn[data-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mode === toolName);
   });
+  syncFlyoutTriggers();
+}
+
+// ---------------------------------------------------------------------------
+// Pop-out tool groups: one toolbar button per group opens a menu of its tools.
+// The group button lights up and shows the icon of its active tool (or its first tool).
+// ---------------------------------------------------------------------------
+
+let openFlyout = null;
+
+function flyoutParts(group) {
+  return {
+    trigger: group.querySelector('.tool-flyout-trigger'),
+    menu: group.querySelector('.tool-flyout'),
+    items: [...group.querySelectorAll('.tool-flyout .tool-btn')]
+  };
+}
+
+export function syncFlyoutTriggers() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('.tool-flyout-group').forEach((group) => {
+    const { trigger, items } = flyoutParts(group);
+    if (!trigger || items.length === 0) return;
+    const active = items.find((b) => b.classList.contains('active'));
+    trigger.classList.toggle('active', Boolean(active));
+    const shown = active || items.find((b) => b.dataset.mode) || items[0];
+    const icon = shown.querySelector('.tool-icon');
+    const slot = trigger.querySelector('.tool-flyout-icon');
+    if (icon && slot && slot.dataset.from !== shown.id) {
+      slot.innerHTML = icon.outerHTML;
+      slot.dataset.from = shown.id;
+    }
+    const groupTitle = trigger.querySelector('.tool-label')?.textContent?.trim() || '';
+    trigger.dataset.tooltip = active
+      ? `${groupTitle}: ${active.querySelector('.tool-label')?.textContent?.trim() || ''}`
+      : groupTitle;
+  });
+}
+
+export function closeToolFlyout() {
+  if (!openFlyout) return;
+  const { trigger, menu } = flyoutParts(openFlyout);
+  if (menu) menu.hidden = true;
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  openFlyout = null;
+}
+
+function openToolFlyout(group) {
+  const { trigger, menu, items } = flyoutParts(group);
+  if (!trigger || !menu) return;
+  closeToolFlyout();
+  hideSidebarFloatingTooltip();
+  menu.hidden = false;
+  const r = trigger.getBoundingClientRect();
+  const sidebar = document.getElementById('left-toolbar')?.getBoundingClientRect();
+  const left = Math.round((sidebar ? sidebar.right : r.right) + 8);
+  const top = Math.max(56, Math.min(Math.round(r.top), window.innerHeight - menu.offsetHeight - 12));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  trigger.setAttribute('aria-expanded', 'true');
+  openFlyout = group;
+  (items.find((b) => b.classList.contains('active') && !b.disabled) || items.find((b) => !b.disabled))?.focus();
+}
+
+function wireToolFlyouts() {
+  document.querySelectorAll('.tool-flyout-group').forEach((group) => {
+    const { trigger, menu, items } = flyoutParts(group);
+    if (!trigger || !menu) return;
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (openFlyout === group) closeToolFlyout();
+      else openToolFlyout(group);
+    });
+    // Picking a tool runs its normal handler (wired via data-mode / id) and closes the menu
+    items.forEach((btn) => btn.addEventListener('click', () => setTimeout(closeToolFlyout, 0)));
+    menu.addEventListener('keydown', (e) => {
+      const enabled = items.filter((b) => !b.disabled);
+      const idx = enabled.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const next = enabled[(idx + (e.key === 'ArrowDown' ? 1 : enabled.length - 1)) % enabled.length];
+        next?.focus();
+      } else if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeToolFlyout();
+        trigger.focus();
+      }
+    });
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (openFlyout && !openFlyout.contains(e.target)) closeToolFlyout();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeToolFlyout();
+  });
+  window.addEventListener('resize', closeToolFlyout);
+  document.querySelector('.left-toolbar-scroll')?.addEventListener('scroll', closeToolFlyout, { passive: true });
+  syncFlyoutTriggers();
 }
 
 export function syncSidebarPanelIndicators({
@@ -172,6 +271,8 @@ export function wireToolbarEvents({
     hideSidebarFloatingTooltip,
     { passive: true }
   );
+
+  wireToolFlyouts();
 
   document.querySelectorAll('.tool-btn[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
