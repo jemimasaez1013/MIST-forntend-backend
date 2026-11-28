@@ -31,17 +31,17 @@
   /* S-52 Chart Colors (Light Nautical Chart Theme) */
   --chart-land: #A2C895;
   --chart-intertidal: #B7D8B8;
-  --chart-shallow: #aacdd6;
-  --chart-safety: #7096a3;
-  --chart-deep: #040c0c;
-  --chart-contour: #9cdcf0;
+  --chart-shallow: #D4ECFD;
+  --chart-safety: #ACDAFB;
+  --chart-deep: #7DC4F9;
+  --chart-contour: #3F7FAE;
   --chart-label: #26342F;
-  --chart-tss: #D65DC7;
+  --chart-tss: #B0359C;
   --chart-hazard: #D97735;
   --chart-route: #C82333;
-  --chart-corridor: rgba(245, 158, 11, 0.26);
+  --chart-corridor: rgba(217, 119, 53, 0.14);
   --chart-corridor-border: #D97735;
-  --chart-nogo: rgba(239, 68, 68, 0.30);
+  --chart-nogo: rgba(217, 119, 53, 0.22);
   --chart-nogo-border: #D97735;
 
   /* Top Command Bar Glassmorphism (Day) */
