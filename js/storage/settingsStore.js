@@ -14,6 +14,11 @@ const ALLOWED = {
   palette: (v) => ["day", "dusk", "night"].includes(v),
   displayCategory: (v) => ["base", "standard", "all"].includes(v),
   lastScenarioId: (v) => typeof v === "string" && v.length > 0 && v.length <= 200,
+  // Floating workspace panel position/size in px ({ left, top, width, height }; any may be null)
+  panelRect: (v) =>
+    v !== null &&
+    typeof v === "object" &&
+    ["left", "top", "width", "height"].every((k) => v[k] === null || v[k] === undefined || Number.isFinite(v[k])),
 };
 
 let memoryFallback = {};

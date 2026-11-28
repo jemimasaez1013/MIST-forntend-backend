@@ -64,6 +64,7 @@ import {
   closeLibraryModal,
   wireLibraryEvents
 } from './ui/libraryUI.js';
+import { initFloatingPanel } from './ui/floatingPanel.js';
 
 import {
   setSafetyCheckHandler,
@@ -1010,6 +1011,9 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onResizeMap: getMapResizeCallback()
   });
+
+  // Workspace panel floats over the map: drag, resize, dock, minimise (position remembered)
+  initFloatingPanel();
 
   // Tactical Marker Modal
   document.getElementById('markerCloseBtn')?.addEventListener('click', cancelNavMarker);

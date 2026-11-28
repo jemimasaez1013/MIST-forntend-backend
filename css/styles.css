@@ -952,34 +952,102 @@ body.theme-day .ukc-mode-tag {
 }
 
 /* 4. RIGHT COLLAPSIBLE WORKSPACE DRAWER */
+/* Workspace panel: a floating card over the map (drag by its bar, resize from the corner) */
 #right-drawer {
   position: absolute;
-  top: 48px;
-  right: 0;
-  width: 456px;
-  max-width: 48vw;
-  height: calc(100vh - 48px);
+  top: 60px;
+  right: 12px;
+  width: 430px;
+  max-width: calc(100vw - 24px);
+  /* default height stops above the bottom-right zoom control and scale bar */
+  height: min(760px, calc(100vh - 160px));
+  min-width: 340px;
+  min-height: 300px;
+  max-height: calc(100vh - 72px);
   background-color: var(--bg-panel);
-  border-left: 1px solid var(--border-color);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
   z-index: 22;
-  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+  resize: both;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+}
+
+#right-drawer.is-moved {
+  right: auto;
+}
+
+#right-drawer.is-dragging {
+  transition: none;
+  user-select: none;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
 #right-drawer.collapsed {
-  transform: translateX(100%);
+  transform: translateY(-6px) scale(0.98);
   opacity: 0;
   pointer-events: none;
   box-shadow: none;
 }
 
+.drawer-dragbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 10px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  background-color: var(--bg-panel-subtle);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+.drawer-dragbar:active {
+  cursor: grabbing;
+}
+.drawer-dragbar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.drawer-grip {
+  color: var(--text-muted);
+}
+.drawer-dragbar-title {
+  flex: 1;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.drawer-dragbar-btn {
+  width: 26px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.drawer-dragbar-btn:hover {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+}
+.drawer-dragbar-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 #drawer-toggle-btn {
   position: absolute;
   top: 60px;
-  right: calc(min(456px, 48vw) + 12px);
+  right: 12px;
   z-index: 23;
   width: 32px;
   height: 32px;
@@ -995,18 +1063,12 @@ body.theme-day .ukc-mode-tag {
   transition: right 0.22s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-#center-stage.drawer-collapsed #drawer-toggle-btn,
-#center-stage:has(#right-drawer.collapsed) #drawer-toggle-btn {
-  right: 12px;
+/* The floating panel has its own minimise button; this one only reopens it */
+#center-stage:has(#right-drawer:not(.collapsed)) #drawer-toggle-btn {
+  display: none;
 }
 
 #map-viewport .maplibregl-ctrl-bottom-right {
-  right: calc(min(456px, 48vw) + 8px);
-  transition: right 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-#center-stage.drawer-collapsed #map-viewport .maplibregl-ctrl-bottom-right,
-#center-stage:has(#right-drawer.collapsed) #map-viewport .maplibregl-ctrl-bottom-right {
   right: 8px;
 }
 
