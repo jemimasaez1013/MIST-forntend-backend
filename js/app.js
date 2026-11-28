@@ -883,8 +883,11 @@ async function getWelcomeExercises() {
   } catch {
     // library unavailable (e.g. opened without the server): built-in exercises only
   }
+  // An exercise that is loaded but no longer in the list (e.g. its scenario was deleted from the
+  // library) is offered only while there is an attempt to resume or review; otherwise it is dropped.
   const cur = State.currentScenario;
-  if (cur?.isLoaded && !list.some((e) => e.scenarioId === cur.scenarioId)) {
+  const hasAttempt = Boolean(State.session?.startedAtMs || State.waypoints?.length || isRouteLocked(State));
+  if (cur?.isLoaded && hasAttempt && !list.some((e) => e.scenarioId === cur.scenarioId)) {
     list.unshift({ key: 'current', scenarioId: cur.scenarioId, title: cur.title, subtitle: 'Currently loaded' });
   }
   list.push({ key: 'free', scenarioId: null, title: 'Free plotting', subtitle: 'No scenario · no timer · base chart' });
