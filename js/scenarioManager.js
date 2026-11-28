@@ -167,68 +167,13 @@ export function populateBriefingFields(scen) {
         ? 'Assessment in progress: the countdown is running in the top bar.'
         : `The ${durMins}-minute countdown starts immediately and can’t be paused.`
   );
-  syncAssessStepper();
 
   renderInstructionBullets(document.getElementById('briefingScenarioInstructions'), s.instructions);
 }
 
-/** Updates the Trainee → Scenario → Start progress indicator in the Assessment tab. */
-export function syncAssessStepper() {
-  if (typeof document === 'undefined') return;
-  const stepper = document.getElementById('assessStepper');
-  if (!stepper) return;
-  const traineeDone = Boolean(State.candidate?.traineeName?.trim() && State.candidate?.studentId?.trim());
-  const scenarioDone = Boolean(State.currentScenario?.isLoaded);
-  const startDone = isRouteLocked(State) ||
-    (State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs));
-  const states = { trainee: traineeDone, scenario: scenarioDone, start: startDone };
-  let currentAssigned = false;
-  stepper.querySelectorAll('.assess-step').forEach((li) => {
-    const done = Boolean(states[li.dataset.step]);
-    li.classList.toggle('done', done);
-    const isCurrent = !done && !currentAssigned;
-    li.classList.toggle('current', isCurrent);
-    if (isCurrent) currentAssigned = true;
-    li.setAttribute('aria-current', isCurrent ? 'step' : 'false');
-  });
-}
-
-function clearTraineeFieldError(input) {
-  if (input) input.removeAttribute('aria-invalid');
-  const name = document.getElementById('scenTraineeNameInput');
-  const id = document.getElementById('scenStudentIdInput');
-  if (!name?.getAttribute('aria-invalid') && !id?.getAttribute('aria-invalid')) {
-    const err = document.getElementById('traineeFieldError');
-    if (err) { err.hidden = true; err.textContent = ''; }
-  }
-}
-
-/**
- * Checks trainee name and student ID before a timed assessment starts. Shows an inline
- * message and focuses the first empty field. Returns true when both are filled in.
- */
+/** True when the trainee's name and student ID are set (chosen on the welcome screen). */
 export function validateTraineeDetails() {
-  if (typeof document === 'undefined') return true;
-  const name = document.getElementById('scenTraineeNameInput');
-  const id = document.getElementById('scenStudentIdInput');
-  const missing = [];
-  if (!State.candidate?.traineeName?.trim()) missing.push(name);
-  if (!State.candidate?.studentId?.trim()) missing.push(id);
-  [name, id].forEach((el) => el && el.removeAttribute('aria-invalid'));
-  const err = document.getElementById('traineeFieldError');
-  if (missing.length === 0) {
-    if (err) { err.hidden = true; err.textContent = ''; }
-    return true;
-  }
-  missing.forEach((el) => el && el.setAttribute('aria-invalid', 'true'));
-  if (err) {
-    err.hidden = false;
-    err.textContent = missing.length === 2
-      ? 'Enter the trainee’s full name and student ID before starting.'
-      : missing[0] === name ? 'Enter the trainee’s full name before starting.' : 'Enter the student ID before starting.';
-  }
-  missing[0]?.focus();
-  return false;
+  return Boolean(State.candidate?.traineeName?.trim() && State.candidate?.studentId?.trim());
 }
 
 export function populateScenarioModal(scen) {
@@ -237,16 +182,15 @@ export function populateScenarioModal(scen) {
   const isLoaded = !!s.isLoaded;
   const locked = isRouteLocked(State);
 
-  const traineeNameInput = document.getElementById('scenTraineeNameInput');
-  const studentIdInput = document.getElementById('scenStudentIdInput');
-  if (traineeNameInput) {
-    traineeNameInput.value = State.candidate?.traineeName || '';
-    traineeNameInput.disabled = locked;
+  const traineeVal = document.getElementById('sessionTraineeVal');
+  if (traineeVal) {
+    const name = State.candidate?.traineeName?.trim();
+    const id = State.candidate?.studentId?.trim();
+    traineeVal.textContent = name ? `${name}${id ? ` · ${id}` : ''}` : 'Not set';
+    traineeVal.classList.toggle('is-missing', !name);
   }
-  if (studentIdInput) {
-    studentIdInput.value = State.candidate?.studentId || '';
-    studentIdInput.disabled = locked;
-  }
+  const exerciseVal = document.getElementById('sessionExerciseVal');
+  if (exerciseVal) exerciseVal.textContent = isLoaded ? (s.title || s.scenarioId) : 'Free plotting';
 
   const statusBadge = document.getElementById('scenLoadedStatusBadge');
   if (statusBadge) {
@@ -257,14 +201,6 @@ export function populateScenarioModal(scen) {
       statusBadge.textContent = isLoaded ? 'Loaded' : 'Not loaded';
       statusBadge.className = isLoaded ? 'scenario-status-pill loaded' : 'scenario-status-pill';
     }
-  }
-  const clearBtn = document.getElementById('clearScenarioBtn');
-  if (clearBtn) clearBtn.disabled = !isLoaded;
-  // Once a scenario is loaded the upload area shrinks to a one-line "load a different one" row
-  document.getElementById('assessScenarioCard')?.classList.toggle('is-loaded', isLoaded);
-  const dzTitle = document.getElementById('scenarioDropzoneTitle');
-  if (dzTitle) {
-    dzTitle.innerHTML = isLoaded ? 'Load a different scenario' : 'Drop a scenario <code>.json</code> here';
   }
 
   populateBriefingFields(s);
@@ -1207,29 +1143,6 @@ function rejectOversizedFile(file) {
   return false;
 }
 
-export function handleLocalScenarioFile(file) {
-  if (!file || rejectOversizedFile(file)) return;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    let parsed;
-    try {
-      parsed = JSON.parse(event.target.result);
-    } catch (parseErr) {
-      const errMsg = `Corrupted JSON file "${file.name}": Unable to parse JSON (${parseErr.message}).`;
-      setLocalScenarioFeedback(errMsg, 'error');
-      showToast(errMsg, 'danger', 5500);
-      return;
-    }
-    applyLocalScenarioPackage(parsed, file.name);
-  };
-  reader.onerror = () => {
-    const errMsg = `Failed to read file "${file.name}" from disk.`;
-    setLocalScenarioFeedback(errMsg, 'error');
-    showToast(errMsg, 'danger', 5000);
-  };
-  reader.readAsText(file);
-}
-
 export function restoreDefaultBaseChart() {
   if (!ensureChartEditable('restore the base chart')) return false;
   clearActiveChart();
@@ -1321,99 +1234,7 @@ export function wireScenarioAndChartEvents(actions = {}) {
     });
   }
 
-  // Trainee Name & Student ID live state sync + session persistence
-  const traineeInput = document.getElementById('scenTraineeNameInput');
-  const studentIdInput = document.getElementById('scenStudentIdInput');
-  if (traineeInput) {
-    traineeInput.addEventListener('input', (e) => {
-      if (isRouteLocked(State)) {
-        e.target.value = State.candidate.traineeName || '';
-        return;
-      }
-      State.candidate.traineeName = e.target.value;
-      clearTraineeFieldError(e.target);
-      syncAssessStepper();
-    });
-    traineeInput.addEventListener('change', () => {
-      if (!isRouteLocked(State)) saveActiveSession(State);
-    });
-  }
-  if (studentIdInput) {
-    studentIdInput.addEventListener('input', (e) => {
-      if (isRouteLocked(State)) {
-        e.target.value = State.candidate.studentId || '';
-        return;
-      }
-      State.candidate.studentId = e.target.value;
-      clearTraineeFieldError(e.target);
-      syncAssessStepper();
-    });
-    studentIdInput.addEventListener('change', () => {
-      if (!isRouteLocked(State)) saveActiveSession(State);
-    });
-  }
-
-  // Upload Local Scenario File (.json) via Drag & Drop + File Picker
-  const localScenarioFileInput = document.getElementById('localScenarioFileInput');
-  const scenarioDropzone = document.getElementById('scenarioDropzone');
-  const browseLocalScenarioBtn = document.getElementById('browseLocalScenarioBtn');
-
-  if (browseLocalScenarioBtn && localScenarioFileInput) {
-    browseLocalScenarioBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      localScenarioFileInput.click();
-    });
-  }
-
-  if (scenarioDropzone && localScenarioFileInput) {
-    scenarioDropzone.addEventListener('click', () => {
-      localScenarioFileInput.click();
-    });
-
-    scenarioDropzone.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        localScenarioFileInput.click();
-      }
-    });
-
-    ['dragenter', 'dragover'].forEach(evtName => {
-      scenarioDropzone.addEventListener(evtName, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        scenarioDropzone.classList.add('drag-over');
-      });
-    });
-
-    ['dragleave', 'drop'].forEach(evtName => {
-      scenarioDropzone.addEventListener(evtName, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        scenarioDropzone.classList.remove('drag-over');
-      });
-    });
-
-    scenarioDropzone.addEventListener('drop', (e) => {
-      const file = e.dataTransfer?.files?.[0];
-      if (file) {
-        handleLocalScenarioFile(file);
-      }
-    });
-
-    localScenarioFileInput.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        handleLocalScenarioFile(file);
-      }
-      e.target.value = '';
-    });
-  }
-
-  // Load Built-In Practice Scenario + Download Template Scenario (.json)
-  const loadPracticeBtn = document.getElementById('loadPracticeEstiMarBtn');
-  if (loadPracticeBtn) {
-    loadPracticeBtn.addEventListener('click', loadEstiMar0065Preset);
-  }
+  // Download Template Scenario (.json), in the instructor's Create-scenario view
   const downloadBtn = document.getElementById('downloadTemplateScenarioBtn');
   if (downloadBtn) {
     downloadBtn.addEventListener('click', downloadTemplateScenario);
@@ -1423,17 +1244,5 @@ export function wireScenarioAndChartEvents(actions = {}) {
   const briefingStartTimerBtn = document.getElementById('briefingStartTimerBtn');
   if (briefingStartTimerBtn && typeof startPlanningTimerAndPlot === 'function') {
     briefingStartTimerBtn.addEventListener('click', startPlanningTimerAndPlot);
-  }
-  const clearScenarioBtn = document.getElementById('clearScenarioBtn');
-  if (clearScenarioBtn) {
-    clearScenarioBtn.addEventListener('click', () => {
-      const inProgress = State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
-      const hasWork = State.waypoints.length > 0 || inProgress;
-      if (hasWork && !isRouteLocked(State) &&
-          !window.confirm('Clear this scenario and return to free-plot mode?\n\nYour saved attempt is kept and comes back if you load the scenario again.')) {
-        return;
-      }
-      clearScenario();
-    });
   }
 }

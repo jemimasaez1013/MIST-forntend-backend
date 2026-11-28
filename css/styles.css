@@ -1744,30 +1744,6 @@ table.passage-table input.cell-input.invalid {
   gap: 10px;
 }
 
-.scenario-dropzone {
-  border: 2px dashed var(--accent);
-  background-color: var(--bg-panel);
-  border-radius: 6px;
-  padding: 16px 14px;
-  text-align: center;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
-}
-
-.scenario-dropzone:hover,
-.scenario-dropzone.drag-over {
-  background-color: var(--accent-bg);
-  border-color: var(--accent-hover);
-}
-
-.scenario-dropzone.drag-over {
-  transform: scale(1.01);
-}
-
 .briefing-empty-prompt {
   font-size: 11.5px;
   color: var(--text-muted);
@@ -2187,62 +2163,6 @@ body.route-locked #selectedWpInfoPanel input:read-only {
 .library-table th { color: var(--text-muted); font-weight: 600; }
 
 /* ===== Assessment tab (trainee → scenario → briefing & start) ===== */
-.assess-stepper {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-.assess-step {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-panel);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  min-width: 0;
-}
-.assess-step-dot {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  border: 1.5px solid var(--border-color);
-  color: var(--text-muted);
-  background-color: var(--bg-panel);
-}
-.assess-step.current {
-  border-color: var(--accent);
-  color: var(--text-primary);
-}
-.assess-step.current .assess-step-dot {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.assess-step.done {
-  color: var(--text-secondary);
-}
-.assess-step.done .assess-step-dot {
-  background-color: var(--success);
-  border-color: var(--success);
-  color: #ffffff;
-  font-size: 0;
-}
-.assess-step.done .assess-step-dot::after {
-  content: "✓";
-  font-size: 11px;
-}
 
 .assess-card {
   border: 1px solid var(--border-color);
@@ -2269,14 +2189,6 @@ body.route-locked #selectedWpInfoPanel input:read-only {
   font-size: 10.5px;
   color: var(--text-muted);
 }
-.assess-card-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-color);
-}
 .assess-subhead {
   font-size: 10px;
   font-weight: 700;
@@ -2291,16 +2203,6 @@ body.route-locked #selectedWpInfoPanel input:read-only {
   color: var(--text-muted);
   text-align: center;
 }
-.assess-alt-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.assess-alt-label {
-  font-size: 11px;
-  color: var(--text-muted);
-}
 
 .field-required {
   color: var(--danger);
@@ -2313,15 +2215,6 @@ body.route-locked #selectedWpInfoPanel input:read-only {
   font-size: 11px;
   color: var(--danger);
   font-weight: 600;
-}
-
-.scenario-dropzone-title {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-}
-.scenario-dropzone:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .briefing-title {
@@ -2431,20 +2324,6 @@ body.route-locked #selectedWpInfoPanel input:read-only {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-}
-
-.assess-card.is-loaded .scenario-dropzone {
-  flex-direction: row;
-  justify-content: space-between;
-  padding: 7px 10px;
-  border-width: 1px;
-  border-color: var(--border-color);
-}
-.assess-card.is-loaded .scenario-dropzone > svg {
-  display: none;
-}
-.assess-card.is-loaded .scenario-dropzone:hover {
-  border-color: var(--accent);
 }
 
 /* ===== High-contrast map cursors =====
@@ -3257,4 +3136,40 @@ body.create-picking .maplibregl-canvas {
 }
 .create-pin-dest {
   background: #dc2626;
+}
+
+/* ===== Assessment tab: Session summary (trainee + exercise, changed on the welcome screen) ===== */
+.session-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.session-facts > div {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+.session-facts dt {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.session-facts dd {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.session-facts dd.is-missing {
+  color: var(--danger);
+}
+.create-template-row {
+  display: flex;
+  justify-content: flex-start;
 }

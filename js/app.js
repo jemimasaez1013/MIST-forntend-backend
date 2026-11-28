@@ -199,7 +199,6 @@ import {
   applyCustomChart,
   buildLocalScenarioPackage,
   validateTraineeDetails,
-  syncAssessStepper,
   loadEstiMar0065Preset,
   clearScenario
 } from './scenarioManager.js';
@@ -761,15 +760,14 @@ export function startPlanningTimerAndPlot() {
 
   const alreadyRunning = State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
   if (!alreadyRunning && !validateTraineeDetails()) {
-    switchDrawerTab('briefing');
-    showToast('Enter the trainee name and student ID first.', 'warning', 3000);
+    showToast('Choose who is training first.', 'warning', 3000);
+    showWelcome();
     return;
   }
 
   startAssessmentTimer({ forceStart: true });
   startCountdownTimer();
   populateScenarioModal(State.currentScenario);
-  syncAssessStepper();
   switchDrawerTab('schedule');
   setTool('create-route');
   showToast('Timer started. Left-click chart to plot waypoints (Right-click or Esc to exit).', 'success', 3200);
@@ -903,7 +901,6 @@ function enterFromWelcome({ name, id }) {
     saveActiveSession(State);
   }
   populateScenarioModal(State.currentScenario);
-  syncAssessStepper();
   if (State.currentScenario?.isLoaded) switchDrawerTab('briefing');
   showToast(`Welcome, ${name}.`, 'success', 2400);
 }
@@ -1154,8 +1151,8 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Assessment tab shortcuts into the JSON Library
-  document.getElementById('openLibraryScenariosBtn')?.addEventListener('click', () => openLibraryModal('scenarios'));
+  // Assessment tab: Session "Change" reopens the welcome screen; chart shortcut into the Library
+  document.getElementById('sessionChangeBtn')?.addEventListener('click', () => showWelcome());
   document.getElementById('openLibraryChartsBtn')?.addEventListener('click', () => openLibraryModal('charts'));
 
   // JSON Library & Backups modal

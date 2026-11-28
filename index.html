@@ -390,75 +390,16 @@
 
           <!-- TAB 1: ASSESSMENT (TRAINEE → SCENARIO → BRIEFING & START) -->
           <div class="drawer-content active" id="tabBriefing">
-            <!-- Progress: what is done, what is next -->
-            <ol class="assess-stepper" id="assessStepper" aria-label="Assessment setup progress">
-              <li class="assess-step" data-step="trainee"><span class="assess-step-dot">1</span><span>Trainee</span></li>
-              <li class="assess-step" data-step="scenario"><span class="assess-step-dot">2</span><span>Scenario</span></li>
-              <li class="assess-step" data-step="start"><span class="assess-step-dot">3</span><span>Start</span></li>
-            </ol>
-
-            <!-- 1. Trainee -->
-            <section class="assess-card" aria-labelledby="assessTraineeTitle">
+            <!-- Session: who is training on what. Changed on the welcome screen. -->
+            <section class="assess-card session-card" aria-labelledby="sessionTitle">
               <header class="assess-card-head">
-                <h3 class="assess-card-title" id="assessTraineeTitle">Trainee</h3>
-                <span class="assess-card-hint">Recorded on the submission</span>
+                <h3 class="assess-card-title" id="sessionTitle">Session</h3>
+                <button type="button" class="btn btn-sm" id="sessionChangeBtn" title="Open the welcome screen to change trainee or exercise">Change</button>
               </header>
-              <div class="form-grid">
-                <div class="form-field">
-                  <label for="scenTraineeNameInput">Full name <span class="field-required" aria-hidden="true">*</span></label>
-                  <input type="text" id="scenTraineeNameInput" class="form-input" placeholder="e.g. Cdt. Juan Dela Cruz" autocomplete="name" required aria-describedby="traineeFieldError" />
-                </div>
-                <div class="form-field">
-                  <label for="scenStudentIdInput">Student ID <span class="field-required" aria-hidden="true">*</span></label>
-                  <input type="text" id="scenStudentIdInput" class="form-input font-mono" placeholder="e.g. MAR-2026-0142" autocomplete="off" required aria-describedby="traineeFieldError" />
-                </div>
-              </div>
-              <div class="field-error" id="traineeFieldError" role="alert" hidden></div>
-            </section>
-
-            <!-- 2. Scenario -->
-            <section class="assess-card" id="assessScenarioCard" aria-labelledby="assessScenarioTitle">
-              <header class="assess-card-head">
-                <h3 class="assess-card-title" id="assessScenarioTitle">Scenario</h3>
-                <span class="scenario-status-pill" id="scenLoadedStatusBadge">Not loaded</span>
-              </header>
-
-              <div class="scenario-dropzone" id="scenarioDropzone" tabindex="0" role="button" aria-label="Upload a scenario file (.json)">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
-                <span class="scenario-dropzone-title" id="scenarioDropzoneTitle">Drop a scenario <code>.json</code> here</span>
-                <button type="button" class="btn btn-primary btn-sm" id="browseLocalScenarioBtn">Choose file…</button>
-                <input type="file" id="localScenarioFileInput" accept=".json" style="display:none;" />
-              </div>
-
-              <div class="assess-alt-actions">
-                <span class="assess-alt-label">or</span>
-                <button type="button" class="btn btn-sm" id="loadPracticeEstiMarBtn" title="Load the built-in ESTI-MAR 0065 Gibraltar Strait practice scenario">
-                  Practice: ESTI-MAR 0065
-                </button>
-                <button type="button" class="btn btn-sm" id="openLibraryScenariosBtn" title="Pick a scenario from the JSON Library">
-                  Open JSON Library
-                </button>
-              </div>
-
-              <div class="upload-feedback" id="localScenarioFeedback" role="alert"></div>
-
-              <div class="assess-card-foot">
-                <button type="button" class="link-btn" id="downloadTemplateScenarioBtn" title="Download the ESTI-MAR 0065 scenario as a .json template">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="7 10 12 15 17 10"></polyline>
-                    <line x1="12" y1="15" x2="12" y2="3"></line>
-                  </svg>
-                  Download template (.json)
-                </button>
-                <button type="button" class="link-btn link-btn-danger" id="clearScenarioBtn" title="Unload the scenario and return to free-plot mode (submitted records are kept)">
-                  Clear scenario
-                </button>
-              </div>
+              <dl class="session-facts">
+                <div><dt>Trainee</dt><dd id="sessionTraineeVal">Not set</dd></div>
+                <div><dt>Exercise</dt><dd><span id="sessionExerciseVal">None</span> <span class="scenario-status-pill" id="scenLoadedStatusBadge">Not loaded</span></dd></div>
+              </dl>
             </section>
 
             <!-- 3. Briefing & start -->
@@ -1072,6 +1013,16 @@
                   <textarea id="createInstructions" class="form-input" rows="4" placeholder="One instruction per line"></textarea></label>
               </fieldset>
 
+              <div class="create-template-row">
+                <button type="button" class="link-btn" id="downloadTemplateScenarioBtn" title="Download the ESTI-MAR 0065 scenario as a .json template">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  Download a template scenario (.json)
+                </button>
+              </div>
               <div class="welcome-error" id="createStatus" role="status" hidden></div>
               <div class="welcome-actions">
                 <button type="button" class="btn btn-primary btn-lg" id="createSaveBtn">Save to library</button>
