@@ -2799,3 +2799,49 @@ table.passage-table tr.passage-empty-row td {
   background-color: color-mix(in srgb, var(--danger) 10%, var(--bg-panel));
   border-color: var(--danger);
 }
+
+/* ===== Map zoom control (bottom-right, above the scale bar) ===== */
+.maplibregl-ctrl.mist-zoom-ctrl {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 8px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-panel);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  align-self: flex-end;
+}
+.mist-zoom-ctrl button {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.mist-zoom-ctrl button + button {
+  border-top: 1px solid var(--border-color);
+}
+.mist-zoom-ctrl button:hover:not(:disabled) {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+}
+.mist-zoom-ctrl button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mist-zoom-ctrl button:disabled {
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#map-viewport .maplibregl-ctrl-bottom-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}

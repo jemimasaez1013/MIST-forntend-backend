@@ -46,7 +46,8 @@ import {
   renderNoGoAreas,
   renderNavMarkers,
   renderParallelIndexLines,
-  clearPiPreview
+  clearPiPreview,
+  setZoomButtonHandlers
 } from './chartEngine.js';
 
 import {
@@ -774,6 +775,34 @@ export function startPlanningTimerAndPlot() {
   showToast('Timer started. Left-click chart to plot waypoints (Right-click or Esc to exit).', 'success', 3200);
 }
 
+// MAP ZOOM ACTIONS (respect scenario zoom limits and show the limit indicator)
+function zoomInAction() {
+  const map = getMap();
+  if (!map) return;
+  const { isScenarioLocked, maxZoom } = State.activeMapConstraints || {};
+  if (isScenarioLocked && map.getZoom() >= maxZoom - 0.06) {
+    updateZoomLimitIndicator('max');
+  } else {
+    map.zoomIn({ duration: 220 });
+  }
+}
+
+function zoomOutAction() {
+  const map = getMap();
+  if (!map) return;
+  const { isScenarioLocked, minZoom } = State.activeMapConstraints || {};
+  const before = map.getZoom();
+  if (isScenarioLocked && before <= minZoom + 0.06) {
+    updateZoomLimitIndicator('min');
+    return;
+  }
+  map.zoomOut({ duration: 220 });
+  // The chart-coverage bounds can stop zooming out before minZoom: show the limit then too
+  setTimeout(() => {
+    if (isScenarioLocked && Math.abs(map.getZoom() - before) < 0.01) updateZoomLimitIndicator('min');
+  }, 300);
+}
+
 // JSON LIBRARY BRIDGE (apply library items to the running app)
 function applyLibraryItem(kind, content, title) {
   if (kind === 'scenarios') {
@@ -898,32 +927,17 @@ window.addEventListener('DOMContentLoaded', () => {
   // Authoritative Timer Toggle Button
   document.getElementById('timerToggleBtn')?.addEventListener('click', handleTimerToggleClick);
 
+  // Zoom +/- control in the map's bottom-right corner
+  setZoomButtonHandlers({ onZoomIn: zoomInAction, onZoomOut: zoomOutAction });
+
   // Left Toolbar Collapse, Tooltips, Mode & Panel Buttons
   wireToolbarEvents({
     onModeSelect: (mode) => setTool(mode),
     onPanelSelect: (panelKey) => openSidebarPanel(panelKey),
     onUndo: performUndo,
     onRedo: performRedo,
-    onZoomIn: () => {
-      const map = getMap();
-      if (!map) return;
-      const { isScenarioLocked, maxZoom } = State.activeMapConstraints || {};
-      if (isScenarioLocked && map.getZoom() >= maxZoom - 0.06) {
-        updateZoomLimitIndicator('max');
-      } else {
-        map.zoomIn({ duration: 220 });
-      }
-    },
-    onZoomOut: () => {
-      const map = getMap();
-      if (!map) return;
-      const { isScenarioLocked, minZoom } = State.activeMapConstraints || {};
-      if (isScenarioLocked && map.getZoom() <= minZoom + 0.06) {
-        updateZoomLimitIndicator('min');
-      } else {
-        map.zoomOut({ duration: 220 });
-      }
-    },
+    onZoomIn: zoomInAction,
+    onZoomOut: zoomOutAction,
     onFitRoute: fitRouteInView,
     onClearRoute: clearRoute,
     onResizeMap: getMapResizeCallback()

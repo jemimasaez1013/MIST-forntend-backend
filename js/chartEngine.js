@@ -151,6 +151,66 @@ export function getChartThemeColors(paletteName = State.palette) {
 // MAPLIBRE GL JS INSTANCE & LAYER MANAGEMENT
 let map = null;
 
+// Zoom +/- buttons live in the map's bottom-right corner (above the scale bar).
+// app.js supplies the handlers so scenario zoom limits and the limit indicator still apply.
+let zoomButtonHandlers = { onZoomIn: null, onZoomOut: null };
+
+export function setZoomButtonHandlers(handlers = {}) {
+  zoomButtonHandlers = { ...zoomButtonHandlers, ...handlers };
+}
+
+class ZoomButtonsControl {
+  onAdd(mapInstance) {
+    this._map = mapInstance;
+    const el = document.createElement("div");
+    el.className = "maplibregl-ctrl mist-zoom-ctrl";
+    el.innerHTML = `
+      <button type="button" id="mapZoomInBtn" title="Zoom in (+)" aria-label="Zoom in">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button type="button" id="mapZoomOutBtn" title="Zoom out (-)" aria-label="Zoom out">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>`;
+    const [inBtn, outBtn] = el.querySelectorAll("button");
+    inBtn.addEventListener("click", () => {
+      if (typeof zoomButtonHandlers.onZoomIn === "function") zoomButtonHandlers.onZoomIn();
+      else mapInstance.zoomIn({ duration: 220 });
+    });
+    outBtn.addEventListener("click", () => {
+      if (typeof zoomButtonHandlers.onZoomOut === "function") zoomButtonHandlers.onZoomOut();
+      else mapInstance.zoomOut({ duration: 220 });
+    });
+    // Grey out a button at the zoom limit so it's clear why it does nothing
+    this._sync = () => {
+      const z = mapInstance.getZoom();
+      inBtn.disabled = z >= mapInstance.getMaxZoom() - 0.01;
+      let outAtLimit = z <= mapInstance.getMinZoom() + 0.01;
+      // With a scenario loaded the view is held inside the chart coverage (maxBounds), which
+      // stops zooming out before minZoom: grey out "-" once the view fills the coverage.
+      const mb = mapInstance.getMaxBounds();
+      if (!outAtLimit && mb) {
+        const b = mapInstance.getBounds();
+        outAtLimit =
+          b.getEast() - b.getWest() >= (mb.getEast() - mb.getWest()) * 0.995 ||
+          b.getNorth() - b.getSouth() >= (mb.getNorth() - mb.getSouth()) * 0.995;
+      }
+      outBtn.disabled = outAtLimit;
+    };
+    for (const ev of ["zoomend", "moveend", "resize", "load"]) mapInstance.on(ev, this._sync);
+    this._el = el;
+    return el;
+  }
+
+  onRemove() {
+    for (const ev of ["zoomend", "moveend", "resize", "load"]) this._map?.off(ev, this._sync);
+    this._el?.remove();
+  }
+}
+
 export function getMap() {
   return map;
 }
@@ -487,6 +547,8 @@ export function initMap(onReady) {
     new mgl.ScaleControl({ maxWidth: 120, unit: "nautical" }),
     "bottom-right",
   );
+  // Added after the scale bar so it stacks just above it (bottom corners insert new controls on top)
+  map.addControl(new ZoomButtonsControl(), "bottom-right");
 
   if (typeof ResizeObserver !== "undefined") {
     const mapContainer = map.getContainer();
