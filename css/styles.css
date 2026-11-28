@@ -2780,71 +2780,62 @@ table.passage-table tr.passage-empty-row td {
   align-items: flex-end;
 }
 
-/* ===== Toolbar pop-out tool groups ===== */
-.tool-flyout-group {
-  position: relative;
-}
-.tool-flyout-icon {
-  display: inline-flex;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-.tool-flyout-icon .tool-icon {
-  width: 20px;
-  height: 20px;
-}
-/* small corner triangle = "this button opens a menu" */
-.tool-flyout-caret {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-bottom: 5px solid currentColor;
-  opacity: 0.55;
-}
-.tool-flyout-trigger[aria-expanded="true"] {
+/* ===== Toolbar Route / Measure toggle ===== */
+.tool-set-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  margin: 0 2px 2px;
+  border-radius: 8px;
   background-color: var(--bg-panel-subtle);
-  border-color: var(--border-color);
+  border: 1px solid var(--border-color);
+}
+.tool-set-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.tool-set-tab .tool-icon {
+  width: 18px;
+  height: 18px;
+}
+.tool-set-tab:hover:not(.active) {
   color: var(--text-primary);
 }
-.tool-flyout {
-  position: fixed;
-  z-index: 70;
-  min-width: 230px;
-  padding: 6px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
+.tool-set-tab.active {
   background-color: var(--bg-panel);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
-.tool-flyout[hidden] {
+.tool-set-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tool-set[hidden] {
   display: none;
 }
-.tool-flyout-title {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  padding: 4px 8px 6px;
+/* Collapsed sidebar: the toggle stacks vertically as two icon buttons */
+#left-toolbar.collapsed .tool-set-toggle {
+  grid-template-columns: 1fr;
+  margin: 0 auto 2px;
+  width: 40px;
 }
-/* menu items always show their labels, even when the sidebar is collapsed */
-#left-toolbar .tool-flyout .tool-btn {
-  width: 100%;
-  min-height: 38px;
-  padding: 6px 10px;
-  justify-content: flex-start;
-  margin: 0;
+#left-toolbar.collapsed .tool-set-tab {
+  padding: 4px 0;
 }
-#left-toolbar.collapsed .tool-flyout .tool-label {
-  display: inline;
-}
-#left-toolbar .tool-flyout .tool-label {
-  font-size: 13.5px;
+#left-toolbar.collapsed .tool-set-tab-label {
+  display: none;
 }

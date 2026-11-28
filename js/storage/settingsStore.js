@@ -14,6 +14,7 @@ const ALLOWED = {
   palette: (v) => ["day", "dusk", "night"].includes(v),
   displayCategory: (v) => ["base", "standard", "all"].includes(v),
   lastScenarioId: (v) => typeof v === "string" && v.length > 0 && v.length <= 200,
+  toolSet: (v) => ["route", "measure"].includes(v),
   // Floating workspace panel position/size in px ({ left, top, width, height }; any may be null)
   panelRect: (v) =>
     v !== null &&

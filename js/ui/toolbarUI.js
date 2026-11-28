@@ -4,6 +4,8 @@
  * active tool mode / panel button indicators, and left-toolbar action bindings.
  */
 
+import { getSetting, setSetting } from '../storage/settingsStore.js';
+
 let sidebarResizeTimer = null;
 let sidebarTransitionHandler = null;
 
@@ -66,7 +68,6 @@ export function showFloatingTooltipForBtn(btn) {
   const sidebar = document.getElementById('left-toolbar');
   const tip = document.getElementById('sidebar-floating-tooltip');
   if (!sidebar || !sidebar.classList.contains('collapsed') || !tip) return;
-  if (btn.closest('.tool-flyout') || btn.getAttribute('aria-expanded') === 'true') return;
   const text = btn.dataset.tooltip || btn.querySelector('.tool-label')?.textContent?.trim();
   if (!text || typeof btn.getBoundingClientRect !== 'function') return;
   const rect = btn.getBoundingClientRect();
@@ -117,104 +118,57 @@ export function setActiveToolButton(toolName) {
   document.querySelectorAll('.tool-btn[data-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mode === toolName);
   });
-  syncFlyoutTriggers();
+  syncToolSetToActiveTool();
 }
 
 // ---------------------------------------------------------------------------
-// Pop-out tool groups: one toolbar button per group opens a menu of its tools.
-// The group button lights up and shows the icon of its active tool (or its first tool).
+// Route / Measure toggle: the toolbar shows one tool set at a time (no pop-out menus).
+// The choice is remembered; if the active tool belongs to the hidden set (e.g. picked by
+// keyboard shortcut), the toggle switches so the active tool is always visible.
 // ---------------------------------------------------------------------------
 
-let openFlyout = null;
+const TOOL_SET_KEY = 'toolSet';
 
-function flyoutParts(group) {
-  return {
-    trigger: group.querySelector('.tool-flyout-trigger'),
-    menu: group.querySelector('.tool-flyout'),
-    items: [...group.querySelectorAll('.tool-flyout .tool-btn')]
-  };
-}
-
-export function syncFlyoutTriggers() {
+export function setToolSet(name, { remember = true } = {}) {
   if (typeof document === 'undefined') return;
-  document.querySelectorAll('.tool-flyout-group').forEach((group) => {
-    const { trigger, items } = flyoutParts(group);
-    if (!trigger || items.length === 0) return;
-    const active = items.find((b) => b.classList.contains('active'));
-    trigger.classList.toggle('active', Boolean(active));
-    const shown = active || items.find((b) => b.dataset.mode) || items[0];
-    const icon = shown.querySelector('.tool-icon');
-    const slot = trigger.querySelector('.tool-flyout-icon');
-    if (icon && slot && slot.dataset.from !== shown.id) {
-      slot.innerHTML = icon.outerHTML;
-      slot.dataset.from = shown.id;
-    }
-    const groupTitle = trigger.querySelector('.tool-label')?.textContent?.trim() || '';
-    trigger.dataset.tooltip = active
-      ? `${groupTitle}: ${active.querySelector('.tool-label')?.textContent?.trim() || ''}`
-      : groupTitle;
+  const tabs = [...document.querySelectorAll('.tool-set-tab')];
+  if (!tabs.some((t) => t.dataset.set === name)) return;
+  tabs.forEach((tab) => {
+    const on = tab.dataset.set === name;
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    tab.tabIndex = on ? 0 : -1;
+    tab.classList.toggle('active', on);
   });
-}
-
-export function closeToolFlyout() {
-  if (!openFlyout) return;
-  const { trigger, menu } = flyoutParts(openFlyout);
-  if (menu) menu.hidden = true;
-  if (trigger) trigger.setAttribute('aria-expanded', 'false');
-  openFlyout = null;
-}
-
-function openToolFlyout(group) {
-  const { trigger, menu, items } = flyoutParts(group);
-  if (!trigger || !menu) return;
-  closeToolFlyout();
+  document.querySelectorAll('.tool-set').forEach((panel) => {
+    panel.hidden = panel.dataset.set !== name;
+  });
   hideSidebarFloatingTooltip();
-  menu.hidden = false;
-  const r = trigger.getBoundingClientRect();
-  const sidebar = document.getElementById('left-toolbar')?.getBoundingClientRect();
-  const left = Math.round((sidebar ? sidebar.right : r.right) + 8);
-  const top = Math.max(56, Math.min(Math.round(r.top), window.innerHeight - menu.offsetHeight - 12));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-  trigger.setAttribute('aria-expanded', 'true');
-  openFlyout = group;
-  (items.find((b) => b.classList.contains('active') && !b.disabled) || items.find((b) => !b.disabled))?.focus();
+  if (remember) setSetting(TOOL_SET_KEY, name);
 }
 
-function wireToolFlyouts() {
-  document.querySelectorAll('.tool-flyout-group').forEach((group) => {
-    const { trigger, menu, items } = flyoutParts(group);
-    if (!trigger || !menu) return;
-    trigger.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (openFlyout === group) closeToolFlyout();
-      else openToolFlyout(group);
-    });
-    // Picking a tool runs its normal handler (wired via data-mode / id) and closes the menu
-    items.forEach((btn) => btn.addEventListener('click', () => setTimeout(closeToolFlyout, 0)));
-    menu.addEventListener('keydown', (e) => {
-      const enabled = items.filter((b) => !b.disabled);
-      const idx = enabled.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const next = enabled[(idx + (e.key === 'ArrowDown' ? 1 : enabled.length - 1)) % enabled.length];
-        next?.focus();
-      } else if (e.key === 'Escape') {
-        e.stopPropagation();
-        closeToolFlyout();
-        trigger.focus();
-      }
+function syncToolSetToActiveTool() {
+  const active = document.querySelector('.tool-set .tool-btn.active[data-mode]');
+  const set = active?.closest('.tool-set');
+  if (set && set.hidden) setToolSet(set.dataset.set, { remember: false });
+}
+
+function wireToolSetToggle() {
+  const tabs = [...document.querySelectorAll('.tool-set-tab')];
+  if (tabs.length === 0) return;
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => setToolSet(tab.dataset.set));
+    tab.addEventListener('mouseenter', () => showFloatingTooltipForBtn(tab));
+    tab.addEventListener('mouseleave', hideSidebarFloatingTooltip);
+    tab.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const next = tabs[(i + 1) % tabs.length];
+      setToolSet(next.dataset.set);
+      next.focus();
     });
   });
-  document.addEventListener('pointerdown', (e) => {
-    if (openFlyout && !openFlyout.contains(e.target)) closeToolFlyout();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeToolFlyout();
-  });
-  window.addEventListener('resize', closeToolFlyout);
-  document.querySelector('.left-toolbar-scroll')?.addEventListener('scroll', closeToolFlyout, { passive: true });
-  syncFlyoutTriggers();
+  const saved = getSetting(TOOL_SET_KEY);
+  setToolSet(saved === 'measure' ? 'measure' : 'route', { remember: false });
 }
 
 export function syncSidebarPanelIndicators({
@@ -272,7 +226,7 @@ export function wireToolbarEvents({
     { passive: true }
   );
 
-  wireToolFlyouts();
+  wireToolSetToggle();
 
   document.querySelectorAll('.tool-btn[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {

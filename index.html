@@ -136,7 +136,6 @@
 
           <div class="left-toolbar-scroll">
             <div class="tool-group" data-group="navigation">
-              <div class="tool-group-label">Navigate</div>
               <div class="tool-group-list">
                 <button type="button" class="tool-btn active" id="toolSelect" data-mode="select" data-tooltip="Select / Pan (Esc)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -154,103 +153,145 @@
                   </svg>
                   <span class="tool-label">Center Chart</span>
                 </button>
-              <div class="tool-flyout-group" data-flyout="inspect">
-                <button type="button" class="tool-btn tool-flyout-trigger" id="flyout-inspect-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="flyout-inspect" data-tooltip="Inspect">
-                  <span class="tool-flyout-icon" aria-hidden="true"></span>
-                  <span class="tool-label">Inspect</span>
-                  <span class="tool-flyout-caret" aria-hidden="true"></span>
-                </button>
-                <div class="tool-flyout" id="flyout-inspect" role="menu" aria-label="Inspect" hidden>
-                  <div class="tool-flyout-title">Inspect</div>
-                    <button type="button" class="tool-btn" id="toolCoordInspect" data-mode="coord-inspect" data-tooltip="Coordinate Inspection (C)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="9"></circle>
-                        <line x1="12" y1="2" x2="12" y2="6"></line>
-                        <line x1="12" y1="18" x2="12" y2="22"></line>
-                        <line x1="2" y1="12" x2="6" y2="12"></line>
-                        <line x1="18" y1="12" x2="22" y2="12"></line>
-                      </svg>
-                      <span class="tool-label">Coordinate Inspection</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolFeatureInspect" data-mode="inspect-feature" data-tooltip="Chart Feature Inspection (K)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        <circle cx="11" cy="11" r="2" fill="currentColor"></circle>
-                      </svg>
-                      <span class="tool-label">Chart Feature Inspection</span>
-                    </button>
-                </div>
-              </div>
               </div>
             </div>
 
             <div class="tool-divider"></div>
 
-            <div class="tool-group" data-group="route">
-              <div class="tool-group-label">Route</div>
+            <!-- Toggle: switch the toolbar between the Route and Measure tool sets -->
+            <div class="tool-set-toggle" role="tablist" aria-label="Tool set">
+              <button type="button" class="tool-set-tab" role="tab" id="toolSetRouteTab" data-set="route" aria-selected="true" aria-controls="toolSetRoute" data-tooltip="Route tools">
+                <svg class="tool-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="19" r="2"></circle><circle cx="19" cy="5" r="2"></circle><path d="M7 17 17 7"></path></svg>
+                <span class="tool-set-tab-label">Route</span>
+              </button>
+              <button type="button" class="tool-set-tab" role="tab" id="toolSetMeasureTab" data-set="measure" aria-selected="false" aria-controls="toolSetMeasure" data-tooltip="Measure &amp; inspect tools">
+                <svg class="tool-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="1.5"></rect><path d="M6 7v4M10 7v3M14 7v4M18 7v3"></path></svg>
+                <span class="tool-set-tab-label">Measure</span>
+              </button>
+            </div>
+
+            <div class="tool-set" id="toolSetRoute" data-set="route" role="tabpanel" aria-labelledby="toolSetRouteTab">
               <div class="tool-group-list">
-              <div class="tool-flyout-group" data-flyout="route">
-                <button type="button" class="tool-btn tool-flyout-trigger" id="flyout-route-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="flyout-route" data-tooltip="Route tools">
-                  <span class="tool-flyout-icon" aria-hidden="true"></span>
-                  <span class="tool-label">Route tools</span>
-                  <span class="tool-flyout-caret" aria-hidden="true"></span>
+                <button type="button" class="tool-btn" id="toolCreateRoute" data-mode="create-route" data-tooltip="Plot Route (Ctrl+R)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="5" cy="19" r="2"></circle>
+                    <circle cx="19" cy="5" r="2"></circle>
+                    <path d="M7 17 17 7"></path>
+                    <polyline points="13 7 17 7 17 11"></polyline>
+                  </svg>
+                  <span class="tool-label">Plot Route</span>
                 </button>
-                <div class="tool-flyout" id="flyout-route" role="menu" aria-label="Route tools" hidden>
-                  <div class="tool-flyout-title">Route tools</div>
-                    <button type="button" class="tool-btn" id="toolCreateRoute" data-mode="create-route" data-tooltip="Plot Route (Ctrl+R)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="5" cy="19" r="2"></circle>
-                        <circle cx="19" cy="5" r="2"></circle>
-                        <path d="M7 17 17 7"></path>
-                        <polyline points="13 7 17 7 17 11"></polyline>
-                      </svg>
-                      <span class="tool-label">Plot Route</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolAddWp" data-mode="add-wp" data-tooltip="Add Waypoint (W)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="5"></circle>
-                        <line x1="12" y1="3" x2="12" y2="7"></line>
-                        <line x1="12" y1="17" x2="12" y2="21"></line>
-                        <line x1="3" y1="12" x2="7" y2="12"></line>
-                        <line x1="17" y1="12" x2="21" y2="12"></line>
-                      </svg>
-                      <span class="tool-label">Add Waypoint</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolInsertWp" data-mode="insert-wp" data-tooltip="Insert Waypoint (I)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="3" y1="18" x2="9" y2="12"></line>
-                        <line x1="15" y1="12" x2="21" y2="6"></line>
-                        <path d="M12 7v10"></path>
-                        <path d="M7 12h10"></path>
-                      </svg>
-                      <span class="tool-label">Insert Waypoint</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolEditWp" data-mode="edit-wp" data-tooltip="Edit / Select Waypoint (E)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M12 20h9"></path>
-                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                      </svg>
-                      <span class="tool-label">Edit / Select Waypoint</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolDeleteWp" data-mode="delete-wp" data-tooltip="Delete Waypoint (Del)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M3 6h18"></path>
-                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
-                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
-                      </svg>
-                      <span class="tool-label">Delete Waypoint</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="clearRouteBtn" data-tooltip="Clear Route">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="9"></circle>
-                        <line x1="15" y1="9" x2="9" y2="15"></line>
-                        <line x1="9" y1="9" x2="15" y2="15"></line>
-                      </svg>
-                      <span class="tool-label">Clear Route</span>
-                    </button>
-                </div>
+                <button type="button" class="tool-btn" id="toolAddWp" data-mode="add-wp" data-tooltip="Add Waypoint (W)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="3" x2="12" y2="7"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                    <line x1="3" y1="12" x2="7" y2="12"></line>
+                    <line x1="17" y1="12" x2="21" y2="12"></line>
+                  </svg>
+                  <span class="tool-label">Add Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolInsertWp" data-mode="insert-wp" data-tooltip="Insert Waypoint (I)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="18" x2="9" y2="12"></line>
+                    <line x1="15" y1="12" x2="21" y2="6"></line>
+                    <path d="M12 7v10"></path>
+                    <path d="M7 12h10"></path>
+                  </svg>
+                  <span class="tool-label">Insert Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolEditWp" data-mode="edit-wp" data-tooltip="Edit / Select Waypoint (E)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                  </svg>
+                  <span class="tool-label">Edit / Select Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolDeleteWp" data-mode="delete-wp" data-tooltip="Delete Waypoint (Del)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                  <span class="tool-label">Delete Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="clearRouteBtn" data-tooltip="Clear Route">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                  </svg>
+                  <span class="tool-label">Clear Route</span>
+                </button>
               </div>
+            </div>
+
+            <div class="tool-set" id="toolSetMeasure" data-set="measure" role="tabpanel" aria-labelledby="toolSetMeasureTab" hidden>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn" id="toolMeasureDist" data-mode="measure-dist" data-tooltip="Distance Measurement (M)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 6H3v12h18V6z"></path>
+                    <path d="M7 6v4"></path>
+                    <path d="M12 6v6"></path>
+                    <path d="M17 6v4"></path>
+                  </svg>
+                  <span class="tool-label">Distance Measurement</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolMeasureBrg" data-mode="measure-brg" data-tooltip="Bearing Measurement (B)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polygon points="15.5 8.5 13 13 8.5 15.5 11 11 15.5 8.5"></polygon>
+                  </svg>
+                  <span class="tool-label">Bearing Measurement</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolPiLine" data-mode="pi-line" data-tooltip="Parallel Index Line (X)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="4" y1="18" x2="18" y2="4"></line>
+                    <line x1="8" y1="21" x2="21" y2="8" stroke-dasharray="3 2"></line>
+                    <circle cx="14.5" cy="14.5" r="2.2" fill="currentColor"></circle>
+                  </svg>
+                  <span class="tool-label">Parallel Index Line</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolNoGo" data-mode="no-go" data-tooltip="No-Go Area (N)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 21 8.5 18 20 6 20 3 8.5"></polygon>
+                    <line x1="9" y1="10" x2="15" y2="16"></line>
+                    <line x1="15" y1="10" x2="9" y2="16"></line>
+                  </svg>
+                  <span class="tool-label">No-Go Area</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolMarker" data-mode="marker" data-tooltip="Tactical Nav Marker (P)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  <span class="tool-label">Tactical Nav Marker</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolCoordInspect" data-mode="coord-inspect" data-tooltip="Coordinate Inspection (C)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="2" x2="12" y2="6"></line>
+                    <line x1="12" y1="18" x2="12" y2="22"></line>
+                    <line x1="2" y1="12" x2="6" y2="12"></line>
+                    <line x1="18" y1="12" x2="22" y2="12"></line>
+                  </svg>
+                  <span class="tool-label">Coordinate Inspection</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolFeatureInspect" data-mode="inspect-feature" data-tooltip="Chart Feature Inspection (K)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    <circle cx="11" cy="11" r="2" fill="currentColor"></circle>
+                  </svg>
+                  <span class="tool-label">Chart Feature Inspection</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-divider"></div>
+
+            <div class="tool-group" data-group="history">
+              <div class="tool-group-list">
                 <button type="button" class="tool-btn" id="undoBtn" data-tooltip="Undo (Ctrl+Z)" disabled>
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M3 7v6h6"></path>
@@ -270,65 +311,7 @@
 
             <div class="tool-divider"></div>
 
-            <div class="tool-group" data-group="measure">
-              <div class="tool-group-label">Measure &amp; Mark</div>
-              <div class="tool-group-list">
-              <div class="tool-flyout-group" data-flyout="measure">
-                <button type="button" class="tool-btn tool-flyout-trigger" id="flyout-measure-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="flyout-measure" data-tooltip="Measure &amp; mark">
-                  <span class="tool-flyout-icon" aria-hidden="true"></span>
-                  <span class="tool-label">Measure &amp; mark</span>
-                  <span class="tool-flyout-caret" aria-hidden="true"></span>
-                </button>
-                <div class="tool-flyout" id="flyout-measure" role="menu" aria-label="Measure &amp; mark" hidden>
-                  <div class="tool-flyout-title">Measure &amp; mark</div>
-                    <button type="button" class="tool-btn" id="toolMeasureDist" data-mode="measure-dist" data-tooltip="Distance Measurement (M)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21 6H3v12h18V6z"></path>
-                        <path d="M7 6v4"></path>
-                        <path d="M12 6v6"></path>
-                        <path d="M17 6v4"></path>
-                      </svg>
-                      <span class="tool-label">Distance Measurement</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolMeasureBrg" data-mode="measure-brg" data-tooltip="Bearing Measurement (B)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="9"></circle>
-                        <polygon points="15.5 8.5 13 13 8.5 15.5 11 11 15.5 8.5"></polygon>
-                      </svg>
-                      <span class="tool-label">Bearing Measurement</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolPiLine" data-mode="pi-line" data-tooltip="Parallel Index Line (X)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                        <line x1="4" y1="18" x2="18" y2="4"></line>
-                        <line x1="8" y1="21" x2="21" y2="8" stroke-dasharray="3 2"></line>
-                        <circle cx="14.5" cy="14.5" r="2.2" fill="currentColor"></circle>
-                      </svg>
-                      <span class="tool-label">Parallel Index Line</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolNoGo" data-mode="no-go" data-tooltip="No-Go Area (N)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polygon points="12 2 21 8.5 18 20 6 20 3 8.5"></polygon>
-                        <line x1="9" y1="10" x2="15" y2="16"></line>
-                        <line x1="15" y1="10" x2="9" y2="16"></line>
-                      </svg>
-                      <span class="tool-label">No-Go Area</span>
-                    </button>
-                    <button type="button" class="tool-btn" id="toolMarker" data-mode="marker" data-tooltip="Tactical Nav Marker (P)">
-                      <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
-                        <circle cx="12" cy="10" r="3"></circle>
-                      </svg>
-                      <span class="tool-label">Tactical Nav Marker</span>
-                    </button>
-                </div>
-              </div>
-              </div>
-            </div>
-
-            <div class="tool-divider"></div>
-
             <div class="tool-group" data-group="data-library">
-              <div class="tool-group-label">Data</div>
               <div class="tool-group-list">
                 <button type="button" class="tool-btn" id="toolLibrary" data-panel="library" data-tooltip="JSON Library &amp; Backups">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
