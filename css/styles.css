@@ -3686,3 +3686,14 @@ body.create-picking .maplibregl-canvas {
 
 /* wizard footer buttons are swapped with the hidden attribute (.btn sets display) */
 .wizard-footer .btn[hidden] { display: none; }
+
+.create-route-warning {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #7a4b00;
+  background: #fff4dc;
+  border: 1px solid #f2c46d;
+}

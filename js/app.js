@@ -962,7 +962,9 @@ function wireWelcomeScreen() {
 
   const builtinCharts = [
     { value: 'builtin:gibraltar', label: 'Strait of Gibraltar (built-in)', data: GIBRALTAR_CHART_GEOJSON },
-    { value: 'builtin:marinduque', label: 'Marinduque / Tayabas Bay (built-in)', data: MARINDUQUE_BASE_CHART_GEOJSON }
+    { value: 'builtin:marinduque', label: 'Marinduque / Tayabas Bay (built-in)', data: MARINDUQUE_BASE_CHART_GEOJSON },
+    // no chart features: the route can go anywhere and trainees plot on the base map
+    { value: 'builtin:none', label: 'Base map only', data: { type: 'FeatureCollection', features: [] } }
   ];
   const builtinRubrics = [
     { value: 'builtin:stcw', label: STCW_DEFAULT_RUBRIC.title, data: STCW_DEFAULT_RUBRIC },
@@ -998,8 +1000,9 @@ function wireWelcomeScreen() {
     getRubric: (value) => resolve('rubrics', value, builtinRubrics),
     previewChart: (chart) => {
       const map = getMap();
-      if (!map || !chart?.features?.length) return;
+      if (!map || !chart) return;
       previewChartData(chart); // show the chosen chart instead of the loaded exercise
+      if (!chart.features?.length) return; // base map only: keep the current view
       map.setMaxBounds(null);
       map.setMinZoom(3);
       const [w, s, e, n] = turf.bbox(chart);

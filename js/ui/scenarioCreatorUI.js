@@ -33,7 +33,7 @@ let points = { start: null, dest: null }; // { lat, lon }
 const markers = { start: null, dest: null };
 let charts = [];
 let rubrics = [];
-let chartBox = null; // [west, south, east, north] of the chosen chart (points must be inside)
+let chartBox = null; // [west, south, east, north] of the chosen chart (points outside get a warning)
 
 const $ = (id) => document.getElementById(id);
 const val = (id) => ($(id)?.value || "").trim();
@@ -160,18 +160,7 @@ function placeMarker(which) {
       points[which] = { lat: ll.lat, lon: ll.lng };
       updateRouteLine();
     });
-    markers[which].on("dragstart", () => {
-      markers[which]._mistLast = points[which];
-    });
-    markers[which].on("dragend", () => {
-      if (!onChart(points[which])) {
-        setStatus(offChartMsg());
-        setPoint(which, markers[which]._mistLast); // snap back to the last position on the chart
-        return;
-      }
-      setStatus("");
-      refresh();
-    });
+    markers[which].on("dragend", () => setPoint(which, points[which]));
   }
   markers[which].setLngLat([p.lon, p.lat]).addTo(map);
 }
@@ -192,7 +181,15 @@ function bboxOf(chart) {
 
 const onChart = (p) => !chartBox || (p.lon >= chartBox[0] && p.lon <= chartBox[2] && p.lat >= chartBox[1] && p.lat <= chartBox[3]);
 const chartName = () => charts.find((c) => c.value === val("createChart"))?.label?.replace(/ \(built-in\)$/, "") || "chosen";
-const offChartMsg = () => `That spot is outside the ${chartName()} chart. Click inside the chart frame.`;
+const NO_CHART = "builtin:none"; // "Base map only": no chart features, route anywhere
+
+/** Warning (not an error) when a point is placed off the chosen chart. */
+function offChartWarning() {
+  const off = ["start", "dest"].filter((w) => points[w] && !onChart(points[w]));
+  if (!off.length) return "";
+  const what = off.length === 2 ? "Both points are" : off[0] === "start" ? "The start is" : "The destination is";
+  return `${what} outside the ${chartName()} chart, so trainees will see only the base map there. Choose “Base map only” on the Basics step if that's intended.`;
+}
 
 function setPoint(which, p) {
   points[which] = p;
@@ -221,11 +218,6 @@ function onMapClick(e) {
   if (!pickTarget || $("welcomeCreateView")?.hidden || step !== 2) return;
   const which = pickTarget;
   const p = { lat: e.lngLat.lat, lon: e.lngLat.lng };
-  if (!onChart(p)) {
-    setStatus(offChartMsg()); // keep picking
-    return;
-  }
-  setStatus("");
   stopPicking();
   setPoint(which, p);
   // guided flow: after the start, go straight to the destination
@@ -238,7 +230,6 @@ function parseTyped(which) {
   const lat = parseCoordinateComponent(val(`${prefix}Lat`), true);
   const lon = parseCoordinateComponent(val(`${prefix}Lon`), false);
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-    if (!onChart({ lat, lon })) return setStatus(`That position is outside the ${chartName()} chart.`);
     setStatus("");
     setPoint(which, { lat, lon });
   } else {
@@ -307,8 +298,6 @@ function stepProblem(n) {
   if (n === 2) {
     if (!points.start) return "Place the start on the chart";
     if (!points.dest) return "Place the destination on the chart";
-    if (!onChart(points.start)) return "The start is outside the chart: move it";
-    if (!onChart(points.dest)) return "The destination is outside the chart: move it";
   }
   if (n === 3) {
     if (!val("createVesselName")) return "Enter the vessel name";
@@ -354,6 +343,12 @@ function refresh() {
     : points.start && points.dest
       ? "Both points placed. <strong>Drag the pins</strong> on the chart to fine-tune."
       : "Press <strong>Place</strong> and click the chart.";
+  const warn = $("createRouteWarning");
+  if (warn) {
+    const w = offChartWarning();
+    warn.hidden = !w;
+    warn.textContent = w;
+  }
   const m = routeMetrics();
   const summary = $("createRouteSummary");
   summary.hidden = !m;
@@ -496,7 +491,15 @@ export async function openCreator() {
   if (caption) caption.textContent = "New scenario";
   cb.onOpen?.();
   const [chartList, rubricList] = await Promise.all([cb.listCharts?.() || [], cb.listRubrics?.() || []]);
-  charts = chartList.map((c) => ({ ...c, sub: String(c.value).startsWith("lib:") ? "From your JSON Library" : "Built-in chart" }));
+  charts = chartList.map((c) => ({
+    ...c,
+    sub:
+      c.value === NO_CHART
+        ? "No chart drawn · place the route anywhere on the map"
+        : String(c.value).startsWith("lib:")
+          ? "From your JSON Library"
+          : "Built-in chart",
+  }));
   rubrics = rubricList.map((r) => ({ ...r, sub: String(r.value).startsWith("lib:") ? "From your JSON Library" : "Built-in rubric" }));
   $("createChart").value = charts[0]?.value || "";
   $("createRubric").value = rubrics[0]?.value || "";
