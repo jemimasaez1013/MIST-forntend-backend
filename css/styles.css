@@ -2512,3 +2512,290 @@ body.route-locked #selectedWpInfoPanel input:read-only {
 .assess-card.is-loaded .scenario-dropzone:hover {
   border-color: var(--accent);
 }
+
+/* ===== High-contrast map cursors =====
+   The system crosshair is a thin 1-px inverted line that disappears over the chart. These SVG
+   cursors (dark cross + white halo + red centre dot) stay visible on white sea, buff land and the
+   dark palettes. They override the inline cursor that the map tools set on the canvas. */
+.maplibregl-canvas[style*="cursor: crosshair"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg stroke-linecap='round' fill='none'%3E%3Cpath d='M20 2v13M20 25v13M2 20h13M25 20h13' stroke='white' stroke-width='6.5'/%3E%3Cpath d='M20 2v13M20 25v13M2 20h13M25 20h13' stroke='%230b1220' stroke-width='3'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='3' fill='%23e11d48' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") 20 20, crosshair !important;
+}
+.maplibregl-canvas[style*="cursor: copy"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg stroke-linecap='round' fill='none'%3E%3Cpath d='M20 2v13M20 25v13M2 20h13M25 20h13' stroke='white' stroke-width='6.5'/%3E%3Cpath d='M20 2v13M20 25v13M2 20h13M25 20h13' stroke='%230b1220' stroke-width='3'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='3' fill='%23e11d48' stroke='white' stroke-width='1.6'/%3E%3Ccircle cx='31' cy='31' r='7.5' fill='%230284c7' stroke='white' stroke-width='2'/%3E%3Cpath d='M31 27v8M27 31h8' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 20 20, copy !important;
+}
+.maplibregl-canvas[style*="cursor: not-allowed"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg stroke-linecap='round' fill='none'%3E%3Cpath d='M20 2v13M20 25v13M2 20h13M25 20h13' stroke='white' stroke-width='6.5'/%3E%3Cpath d='M20 2v13M20 25v13M2 20h13M25 20h13' stroke='%230b1220' stroke-width='3'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='3' fill='%23e11d48' stroke='white' stroke-width='1.6'/%3E%3Ccircle cx='31' cy='31' r='7.5' fill='%23dc2626' stroke='white' stroke-width='2'/%3E%3Cpath d='M28 28l6 6M34 28l-6 6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 20 20, not-allowed !important;
+}
+
+/* ===== Schedule tab ===== */
+.summary-banner.summary-banner-4 {
+  grid-template-columns: 0.7fr 1fr 1fr 0.9fr;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.summary-banner-4 .summary-item .val {
+  font-size: 13.5px;
+}
+.schedule-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.schedule-toolbar-actions {
+  display: flex;
+  gap: 6px;
+}
+.schedule-hint {
+  margin: -4px 0 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+#tabSchedule .table-wrapper {
+  flex: 0 1 auto;
+  max-height: 52vh;
+  border-radius: 8px;
+}
+table.passage-table {
+  table-layout: fixed;
+}
+table.passage-table col.col-num { width: 26px; }
+table.passage-table col.col-name { width: auto; } /* takes the remaining width */
+table.passage-table col.col-pos { width: 104px; }
+table.passage-table col.col-leg { width: 56px; }
+table.passage-table col.col-spd { width: 40px; }
+table.passage-table col.col-xte { width: 52px; }
+table.passage-table col.col-eta { width: 42px; }
+table.passage-table col.col-act { width: 24px; }
+table.passage-table th,
+table.passage-table td {
+  padding: 6px 4px;
+}
+table.passage-table th:first-child,
+table.passage-table td:first-child {
+  padding-left: 6px;
+}
+table.passage-table th {
+  font-size: 9.5px;
+}
+table.passage-table .t-center {
+  text-align: center;
+}
+table.passage-table tr.selected td {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--accent) 35%, transparent);
+}
+table.passage-table tr.selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+tbody#passageTableBody tr[data-idx] {
+  cursor: pointer;
+}
+
+.wp-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 3px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--chart-route, #c82333);
+}
+
+/* Editable cells look editable: subtle field outline, clear focus */
+table.passage-table input.cell-input {
+  border: 1px solid var(--border-subtle, var(--border-color));
+  background-color: var(--bg-panel);
+  border-radius: 4px;
+  padding: 3px 4px;
+  font-size: 10.5px;
+  min-width: 0;
+}
+table.passage-table input.cell-input:hover:not(:disabled) {
+  border-color: var(--text-muted);
+}
+table.passage-table input.cell-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+table.passage-table input.cell-input:disabled {
+  border-color: transparent;
+  background: transparent;
+}
+table.passage-table input.cell-input.invalid {
+  border-color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 8%, var(--bg-panel));
+}
+table.passage-table input.name-input {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+table.passage-table input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+  text-align: right;
+}
+table.passage-table input[type="number"]::-webkit-outer-spin-button,
+table.passage-table input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.pos-stack,
+.leg-stack,
+.xte-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pos-stack input.cell-input {
+  font-size: 10px;
+  padding: 2px 4px;
+}
+.leg-stack .course-cell {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.leg-stack .dist-cell {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.xte-pair {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+.xte-pair > span {
+  width: 9px;
+  font-size: 9px;
+  font-weight: 700;
+}
+.xte-port > span { color: #dc2626; }
+.xte-stbd > span { color: #16a34a; }
+.xte-pair input.cell-input {
+  padding: 2px 3px;
+  font-size: 10px;
+}
+td.eta-cell {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.row-action-btn {
+  width: 20px;
+  height: 16px;
+  line-height: 1;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.row-action-btn:hover:not(:disabled) {
+  color: var(--accent);
+  background-color: var(--accent-bg);
+}
+.row-action-btn.delete-wp-btn:hover:not(:disabled) {
+  color: var(--danger);
+  background-color: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+table.passage-table tr.passage-empty-row td {
+  white-space: normal;
+  font-family: var(--font-sans);
+  background: transparent;
+}
+#tabSchedule:has(.passage-empty-row) .schedule-hint {
+  display: none;
+}
+.passage-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.passage-empty strong {
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.passage-empty-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* Selected waypoint / leg card */
+.wp-inspector-panel {
+  border-radius: 8px;
+  background-color: var(--bg-panel);
+  padding: 11px 12px;
+  gap: 9px;
+}
+.wp-inspector-panel[hidden] {
+  display: none;
+}
+.wp-inspector-title {
+  font-size: 13px;
+}
+.wp-inspector-coords {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: var(--bg-panel-subtle);
+}
+.wp-inspector-coords strong {
+  color: var(--text-primary);
+}
+.wp-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+.wp-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.wp-facts dt {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.wp-facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn-danger-outline {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border-color));
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--danger) 10%, var(--bg-panel));
+  border-color: var(--danger);
+}

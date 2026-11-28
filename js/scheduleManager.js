@@ -325,12 +325,10 @@ export function renderSelectedWaypointPanel() {
   const container = document.getElementById('selectedWpInfoPanel');
   if (!container) return;
 
+  // The empty table already explains what to do; no second message here.
+  container.hidden = State.waypoints.length === 0;
   if (State.waypoints.length === 0) {
-    container.innerHTML = `
-      <div class="wp-inspector-empty">
-        No route plotted yet. Use <strong>Plot Route Leg (Ctrl+R)</strong> or <strong>+ Add WP</strong> to start planning.
-      </div>
-    `;
+    container.innerHTML = '';
     return;
   }
 
@@ -350,14 +348,14 @@ export function renderSelectedWaypointPanel() {
         </div>
         <button type="button" class="btn btn-sm" id="wpInfoClearSelBtn" title="Clear Selection">Clear</button>
       </div>
-      <div class="wp-inspector-grid">
-        <div><span class="k">True Course:</span> <span class="v">${rowInfo.courseText}T</span></div>
-        <div><span class="k">Leg Distance:</span> <span class="v">${rowInfo.distText}</span></div>
-        <div><span class="k">Leg Speed:</span> <span class="v">${rowInfo.speedKts.toFixed(1)} kts</span></div>
-        <div><span class="k">Steaming Time:</span> <span class="v">${rowInfo.legDurationText}</span></div>
-        <div><span class="k">XTE Corridor:</span> <span class="v">P ${Number(wp1.xtePort)} / S ${Number(wp1.xteStbd)} NM</span></div>
-        <div><span class="k">Next WP ETA:</span> <span class="v">${metrics.rows[legIdx + 1]?.etaText || '—'}</span></div>
-      </div>
+      <dl class="wp-facts">
+        <div><dt>Course</dt><dd>${rowInfo.courseText}T</dd></div>
+        <div><dt>Distance</dt><dd>${rowInfo.distText}</dd></div>
+        <div><dt>Speed</dt><dd>${rowInfo.speedKts.toFixed(1)} kn</dd></div>
+        <div><dt>Steaming</dt><dd>${rowInfo.legDurationText}</dd></div>
+        <div><dt>XTE P / S</dt><dd>${Number(wp1.xtePort)} / ${Number(wp1.xteStbd)} NM</dd></div>
+        <div><dt>ETA at ${escapeHtml(wp2.name)}</dt><dd>${metrics.rows[legIdx + 1]?.etaText || '—'}</dd></div>
+      </dl>
       <div class="wp-inspector-actions">
         <button type="button" class="btn btn-sm" id="wpInfoSelectFromBtn">Select ${escapeHtml(wp1.name)}</button>
         <button type="button" class="btn btn-sm" id="wpInfoSelectToBtn">Select ${escapeHtml(wp2.name)}</button>
@@ -374,7 +372,7 @@ export function renderSelectedWaypointPanel() {
   if (idx === null || idx < 0 || idx >= State.waypoints.length) {
     container.innerHTML = `
       <div class="wp-inspector-empty">
-        <span><strong>${State.waypoints.length}</strong> WPs &middot; <strong>${Math.max(0, State.waypoints.length - 1)}</strong> Legs &middot; <strong>${metrics.totalDistNM.toFixed(2)} NM</strong>. Click any waypoint on the chart or row below to inspect &amp; resequence.</span>
+        Select a waypoint or leg (in the table or on the chart) to see its details.
       </div>
     `;
     return;
@@ -395,28 +393,28 @@ export function renderSelectedWaypointPanel() {
         <strong class="wp-inspector-title">${escapeHtml(wp.name)}</strong>
       </div>
       <div style="display:flex; gap:4px; align-items:center;">
-        <button type="button" class="btn btn-sm" id="wpInfoPrevBtn" ${idx === 0 ? 'disabled' : ''} title="Previous Waypoint">&lsaquo;</button>
-        <button type="button" class="btn btn-sm" id="wpInfoNextBtn" ${idx >= State.waypoints.length - 1 ? 'disabled' : ''} title="Next Waypoint">&rsaquo;</button>
-        <button type="button" class="btn btn-sm" id="wpInfoCenterBtn" title="Center chart on waypoint">Center</button>
+        <button type="button" class="btn btn-sm" id="wpInfoPrevBtn" ${idx === 0 ? 'disabled' : ''} title="Previous waypoint" aria-label="Previous waypoint">&lsaquo;</button>
+        <button type="button" class="btn btn-sm" id="wpInfoNextBtn" ${idx >= State.waypoints.length - 1 ? 'disabled' : ''} title="Next waypoint" aria-label="Next waypoint">&rsaquo;</button>
+        <button type="button" class="btn btn-sm" id="wpInfoCenterBtn" title="Centre the chart on this waypoint">Centre</button>
       </div>
     </div>
     <div class="wp-inspector-coords font-mono">
-      <div>DDM: <strong>${formatMaritimeCoord(wp.lat, wp.lon)}</strong></div>
-      <div>WGS84: <span>${wp.lat.toFixed(5)}°, ${wp.lon.toFixed(5)}°</span></div>
+      <strong>${formatMaritimeCoord(wp.lat, wp.lon)}</strong>
+      <span>${wp.lat.toFixed(5)}°, ${wp.lon.toFixed(5)}°</span>
     </div>
-    <div class="wp-inspector-grid">
-      <div><span class="k">Inbound:</span> <span class="v">${prevRow ? `${prevRow.courseText}T · ${prevRow.distText}` : 'Origin'}</span></div>
-      <div><span class="k">Outbound:</span> <span class="v">${rowInfo.courseDeg !== null ? `${rowInfo.courseText}T · ${rowInfo.distText}` : 'Terminus'}</span></div>
-      <div><span class="k">Turn Angle:</span> <span class="v">${turnText}</span></div>
-      <div><span class="k">WP ETA:</span> <span class="v">${rowInfo.etaText}</span></div>
-      <div><span class="k">Leg Speed:</span> <span class="v">${rowInfo.speedKts.toFixed(1)} kts (${rowInfo.legDurationText})</span></div>
-      <div><span class="k">XTE (P / S):</span> <span class="v">${Number(wp.xtePort)} / ${Number(wp.xteStbd)} NM</span></div>
-    </div>
+    <dl class="wp-facts">
+      <div><dt>Inbound</dt><dd>${prevRow ? `${prevRow.courseText}T · ${prevRow.distText}` : 'Start'}</dd></div>
+      <div><dt>Outbound</dt><dd>${rowInfo.courseDeg !== null ? `${rowInfo.courseText}T · ${rowInfo.distText}` : 'End'}</dd></div>
+      <div><dt>Turn</dt><dd>${turnText}</dd></div>
+      <div><dt>ETA</dt><dd>${rowInfo.etaText}</dd></div>
+      <div><dt>Speed</dt><dd>${rowInfo.speedKts.toFixed(1)} kn · ${rowInfo.legDurationText}</dd></div>
+      <div><dt>XTE P / S</dt><dd>${Number(wp.xtePort)} / ${Number(wp.xteStbd)} NM</dd></div>
+    </dl>
     <div class="wp-inspector-actions">
-      <button type="button" class="btn btn-sm" id="wpInfoMoveUpBtn" ${locked || idx === 0 ? 'disabled' : ''} title="Move earlier in sequence">Move Up</button>
-      <button type="button" class="btn btn-sm" id="wpInfoMoveDownBtn" ${locked || idx >= State.waypoints.length - 1 ? 'disabled' : ''} title="Move later in sequence">Move Down</button>
-      <button type="button" class="btn btn-sm" id="wpInfoInsertAfterBtn" ${locked ? 'disabled' : ''} title="Insert intermediate waypoint after this position">+ Split Leg</button>
-      <button type="button" class="btn btn-sm" id="wpInfoDeleteBtn" ${locked ? 'disabled' : ''} style="color:var(--danger); border-color:color-mix(in srgb, var(--danger) 40%, var(--border-color));" title="Delete waypoint">Delete</button>
+      <button type="button" class="btn btn-sm" id="wpInfoMoveUpBtn" ${locked || idx === 0 ? 'disabled' : ''} title="Move earlier in the sequence">Move up</button>
+      <button type="button" class="btn btn-sm" id="wpInfoMoveDownBtn" ${locked || idx >= State.waypoints.length - 1 ? 'disabled' : ''} title="Move later in the sequence">Move down</button>
+      <button type="button" class="btn btn-sm" id="wpInfoInsertAfterBtn" ${locked ? 'disabled' : ''} title="${idx >= State.waypoints.length - 1 ? 'Add a waypoint after the last one' : 'Insert a waypoint halfway along the next leg'}">${idx >= State.waypoints.length - 1 ? 'Add after' : 'Split next leg'}</button>
+      <button type="button" class="btn btn-sm btn-danger-outline" id="wpInfoDeleteBtn" ${locked ? 'disabled' : ''} title="Delete this waypoint">Delete</button>
     </div>
   `;
 
@@ -757,15 +755,31 @@ export function renderPassageTable() {
   const tbody = document.getElementById('passageTableBody');
   if (!tbody) return;
   tbody.innerHTML = '';
+  const reverseBtn = document.getElementById('reverseRouteBtn');
+  if (reverseBtn) reverseBtn.disabled = isRouteLocked(State) || State.waypoints.length < 2;
 
   if (State.waypoints.length === 0) {
+    const locked = isRouteLocked(State);
     tbody.innerHTML = `
-      <tr>
-        <td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted); font-size:11px;">
-          No waypoints plotted. Select <strong>Plot Route Leg (Ctrl+R)</strong> or click <strong>Add WP</strong> to create a passage plan.
+      <tr class="passage-empty-row">
+        <td colspan="8">
+          <div class="passage-empty">
+            <strong>No waypoints yet</strong>
+            <span>Plot the route on the chart, or add waypoints and type their positions.</span>
+            <div class="passage-empty-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-empty-action="plot" ${locked ? 'disabled' : ''}>Plot route on chart</button>
+              <button type="button" class="btn btn-sm" data-empty-action="add" ${locked ? 'disabled' : ''}>Add waypoint</button>
+            </div>
+          </div>
         </td>
       </tr>
     `;
+    tbody.querySelector('[data-empty-action="plot"]')?.addEventListener('click', () => {
+      document.getElementById('toolCreateRoute')?.click();
+    });
+    tbody.querySelector('[data-empty-action="add"]')?.addEventListener('click', () => {
+      document.getElementById('addWpManualBtn')?.click();
+    });
     updatePassageCalculations();
     return;
   }
@@ -776,36 +790,39 @@ export function renderPassageTable() {
     tr.id = `passage-row-${idx}`;
     tr.dataset.idx = idx;
 
+    const dis = locked ? 'disabled' : '';
     tr.innerHTML = `
-      <td style="font-weight:700; color:var(--text-primary); text-align:center;">${(idx + 1).toString().padStart(2, '0')}</td>
+      <td class="t-center"><span class="wp-num">${(idx + 1).toString().padStart(2, '0')}</span></td>
       <td>
-        <input type="text" class="cell-input name-input" value="${escapeHtml(wp.name)}" data-idx="${idx}" data-field="name" title="Waypoint Name" style="width:78px;" ${locked ? 'disabled' : ''} />
+        <input type="text" class="cell-input name-input" value="${escapeHtml(wp.name)}" data-idx="${idx}" data-field="name" aria-label="Waypoint ${idx + 1} name" title="Waypoint name" ${dis} />
       </td>
       <td>
-        <div style="display:flex; flex-direction:column; gap:2px;">
-          <input type="text" class="cell-input coord-input lat-input" value="${formatMaritimeLat(wp.lat)}" data-idx="${idx}" data-field="lat" title="Latitude (DD, DDM, or DMS)" style="width:105px; font-size:9.5px; padding:1px 3px;" ${locked ? 'disabled' : ''} />
-          <input type="text" class="cell-input coord-input lon-input" value="${formatMaritimeLon(wp.lon)}" data-idx="${idx}" data-field="lon" title="Longitude (DD, DDM, or DMS)" style="width:105px; font-size:9.5px; padding:1px 3px;" ${locked ? 'disabled' : ''} />
+        <div class="pos-stack">
+          <input type="text" class="cell-input coord-input lat-input" value="${formatMaritimeLat(wp.lat)}" data-idx="${idx}" data-field="lat" aria-label="Waypoint ${idx + 1} latitude" title="Latitude (DD, DDM or DMS)" ${dis} />
+          <input type="text" class="cell-input coord-input lon-input" value="${formatMaritimeLon(wp.lon)}" data-idx="${idx}" data-field="lon" aria-label="Waypoint ${idx + 1} longitude" title="Longitude (DD, DDM or DMS)" ${dis} />
         </div>
       </td>
-      <td class="course-cell" style="font-weight:600; color:var(--text-primary);">—</td>
-      <td class="dist-cell">—</td>
       <td>
-        <input type="number" step="0.5" min="0.5" max="30" class="cell-input speed-input" style="width:44px;" value="${Number(wp.speed)}" data-idx="${idx}" data-field="speed" title="Leg Speed (kts)" ${locked ? 'disabled' : ''} />
-      </td>
-      <td>
-        <div style="display:flex; align-items:center; gap:2px; font-size:9px; font-family:var(--font-mono);">
-          <span style="color:var(--text-muted); font-size:8.5px;">P:</span>
-          <input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input" style="width:36px; padding:1px 2px;" value="${Number(wp.xtePort)}" data-idx="${idx}" data-field="xtePort" title="Port XTE (NM)" ${locked ? 'disabled' : ''} />
-          <span style="color:var(--text-muted); font-size:8.5px;">S:</span>
-          <input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input" style="width:36px; padding:1px 2px;" value="${Number(wp.xteStbd)}" data-idx="${idx}" data-field="xteStbd" title="Starboard XTE (NM)" ${locked ? 'disabled' : ''} />
+        <div class="leg-stack" title="Outbound course (°T) and distance (NM)">
+          <span class="course-cell">—</span>
+          <span class="dist-cell">—</span>
         </div>
       </td>
-      <td class="eta-cell" style="font-weight:700; color:var(--text-primary);">08:00</td>
-      <td style="text-align:center;">
-        <div style="display:flex; align-items:center; justify-content:center; gap:1px;">
-          <button type="button" class="row-action-btn move-wp-up-btn" data-idx="${idx}" ${locked || idx === 0 ? 'disabled' : ''} title="Move Up">&uarr;</button>
-          <button type="button" class="row-action-btn move-wp-down-btn" data-idx="${idx}" ${locked || idx === State.waypoints.length - 1 ? 'disabled' : ''} title="Move Down">&darr;</button>
-          <button type="button" class="row-action-btn delete-wp-btn" data-idx="${idx}" ${locked ? 'disabled' : ''} title="Delete Waypoint">&times;</button>
+      <td>
+        <input type="number" step="0.5" min="0.5" max="30" class="cell-input speed-input" value="${Number(wp.speed)}" data-idx="${idx}" data-field="speed" aria-label="Waypoint ${idx + 1} leg speed (knots)" title="Leg speed (kn)" ${dis} />
+      </td>
+      <td>
+        <div class="xte-stack">
+          <label class="xte-pair xte-port" title="Port XTE (NM)"><span>P</span><input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input" value="${Number(wp.xtePort)}" data-idx="${idx}" data-field="xtePort" aria-label="Waypoint ${idx + 1} port XTE (NM)" ${dis} /></label>
+          <label class="xte-pair xte-stbd" title="Starboard XTE (NM)"><span>S</span><input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input" value="${Number(wp.xteStbd)}" data-idx="${idx}" data-field="xteStbd" aria-label="Waypoint ${idx + 1} starboard XTE (NM)" ${dis} /></label>
+        </div>
+      </td>
+      <td class="eta-cell">08:00</td>
+      <td>
+        <div class="row-actions">
+          <button type="button" class="row-action-btn move-wp-up-btn" data-idx="${idx}" ${locked || idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move waypoint ${idx + 1} up">&uarr;</button>
+          <button type="button" class="row-action-btn move-wp-down-btn" data-idx="${idx}" ${locked || idx === State.waypoints.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move waypoint ${idx + 1} down">&darr;</button>
+          <button type="button" class="row-action-btn delete-wp-btn" data-idx="${idx}" ${dis} title="Delete" aria-label="Delete waypoint ${idx + 1}">&times;</button>
         </div>
       </td>
     `;
@@ -1057,6 +1074,8 @@ export function updatePassageSummary(totalDist, totalMinutes, departureHour = 8,
   const totalDistEl = document.getElementById('totalDistVal');
   const totalTimeEl = document.getElementById('totalTimeVal');
   const finalEtaEl = document.getElementById('finalEtaVal');
+  const wpCountEl = document.getElementById('scheduleWpCountVal');
+  if (wpCountEl) wpCountEl.textContent = String(State.waypoints.length);
   if (totalDistEl) totalDistEl.textContent = `${totalDist.toFixed(2)} NM`;
   const totalH = Math.floor(totalMinutes / 60);
   const totalM = totalMinutes % 60;

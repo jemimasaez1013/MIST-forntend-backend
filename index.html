@@ -607,13 +607,17 @@
 
           <!-- TAB 2: PASSAGE PLAN SCHEDULE -->
           <div class="drawer-content" id="tabSchedule">
-            <div class="summary-banner">
+            <div class="summary-banner summary-banner-4">
               <div class="summary-item">
-                <span class="label">Total Dist</span>
+                <span class="label">Waypoints</span>
+                <span class="val" id="scheduleWpCountVal">0</span>
+              </div>
+              <div class="summary-item">
+                <span class="label">Distance</span>
                 <span class="val" id="totalDistVal">0.00 NM</span>
               </div>
               <div class="summary-item">
-                <span class="label">Time Underway</span>
+                <span class="label">Underway</span>
                 <span class="val" id="totalTimeVal">00h 00m</span>
               </div>
               <div class="summary-item">
@@ -622,21 +626,41 @@
               </div>
             </div>
 
-            <div id="selectedWpInfoPanel" class="wp-inspector-panel"></div>
+            <div class="schedule-toolbar">
+              <h3 class="assess-card-title">Passage plan</h3>
+              <div class="schedule-toolbar-actions">
+                <button type="button" id="reverseRouteBtn" class="btn btn-sm" title="Reverse the waypoint order">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"></path>
+                  </svg>
+                  <span>Reverse</span>
+                </button>
+                <button type="button" id="addWpManualBtn" class="btn btn-primary btn-sm" title="Add a waypoint after the last one">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add waypoint</span>
+                </button>
+              </div>
+            </div>
 
             <div class="table-wrapper">
               <table class="passage-table" id="passageTable">
+                <colgroup>
+                  <col class="col-num" /><col class="col-name" /><col class="col-pos" /><col class="col-leg" />
+                  <col class="col-spd" /><col class="col-xte" /><col class="col-eta" /><col class="col-act" />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th style="width: 28px; text-align:center;">#</th>
-                    <th style="width: 82px;">Name</th>
-                    <th style="width: 110px;">Lat / Lon</th>
-                    <th style="width: 48px;">Co (°T)</th>
-                    <th style="width: 52px;">Dist</th>
-                    <th style="width: 48px;">Spd</th>
-                    <th style="width: 96px;">XTE (P / S)</th>
-                    <th style="width: 48px;">ETA</th>
-                    <th style="width: 48px; text-align:center;">Seq</th>
+                    <th class="t-center">#</th>
+                    <th>Name</th>
+                    <th>Position</th>
+                    <th title="Outbound true course and leg distance">Leg</th>
+                    <th title="Leg speed (knots)">Kn</th>
+                    <th title="Cross-track limits, port / starboard (NM)">XTE</th>
+                    <th>ETA</th>
+                    <th aria-label="Row actions"></th>
                   </tr>
                 </thead>
                 <tbody id="passageTableBody">
@@ -645,19 +669,9 @@
               </table>
             </div>
 
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span style="font-size:11px; color:var(--text-muted);">Edit cells directly or use &uarr;/&darr; to resequence.</span>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <button type="button" id="reverseRouteBtn" class="btn btn-sm" title="Reverse waypoint order">Reverse</button>
-                <button type="button" id="addWpManualBtn" class="btn">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                  </svg>
-                  <span>Add WP</span>
-                </button>
-              </div>
-            </div>
+            <p class="schedule-hint">Click a row to select it on the chart. Positions accept DD, DDM or DMS.</p>
+
+            <div id="selectedWpInfoPanel" class="wp-inspector-panel"></div>
           </div>
 
           <!-- TAB 3: ASSESSMENT CONTROLS — ROUTE VALIDATION -->
