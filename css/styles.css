@@ -2884,11 +2884,74 @@ body.welcome-open .maplibregl-ctrl-bottom-right {
   cursor: pointer;
   outline: none;
 }
-.welcome-exercises .welcome-list-item {
+.welcome-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.welcome-exercises .welcome-item-text {
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
 }
+.welcome-list-item { align-items: center; }
+/* trash button: shown on hover / focus / selection */
+.welcome-item-delete {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+.welcome-list-item:hover .welcome-item-delete,
+.welcome-list-item:focus .welcome-item-delete,
+.welcome-list-item.selected .welcome-item-delete,
+.welcome-item-delete:focus-visible {
+  opacity: 1;
+}
+.welcome-item-delete:hover {
+  background: color-mix(in srgb, #d92d20 14%, transparent);
+  color: #d92d20;
+}
+.welcome-list-item.selected .welcome-item-delete { color: #ffffff; }
+.welcome-list-item.selected .welcome-item-delete:hover { background: rgba(255, 255, 255, 0.22); color: #ffffff; }
+@media (hover: none) { .welcome-item-delete { opacity: 1; } }
+.welcome-list-item.is-confirming {
+  cursor: default;
+  gap: 6px;
+  background: color-mix(in srgb, #d92d20 9%, var(--bg-panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #d92d20 40%, transparent);
+}
+.welcome-confirm-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.welcome-confirm-yes,
+.welcome-confirm-no {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.welcome-confirm-yes { border: 1px solid #d92d20; background: #d92d20; color: #ffffff; }
+.welcome-confirm-yes:hover { background: #b42318; }
+.welcome-confirm-no { border: 1px solid var(--border-color, #c8d3dd); background: var(--bg-card, #ffffff); color: inherit; }
 .welcome-list-item:hover,
 .welcome-list-item:focus {
   background: var(--bg-panel);

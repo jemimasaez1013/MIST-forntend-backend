@@ -15,6 +15,8 @@ const ALLOWED = {
   displayCategory: (v) => ["base", "standard", "all"].includes(v),
   lastScenarioId: (v) => typeof v === "string" && v.length > 0 && v.length <= 200,
   toolSet: (v) => ["route", "measure"].includes(v),
+  // Trainees removed from the welcome list ("name|id", lower case); their saved attempts are kept
+  hiddenTrainees: (v) => Array.isArray(v) && v.length <= 1000 && v.every((k) => typeof k === "string" && k.length <= 300),
   // Floating workspace panel position/size in px ({ left, top, width, height }; any may be null)
   panelRect: (v) =>
     v !== null &&

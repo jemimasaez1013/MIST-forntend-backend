@@ -68,7 +68,7 @@ import {
 } from './persistenceManager.js';
 import { initPersistence, getStorageInfo } from './storage/persistenceBootstrap.js';
 import { getBackupStatus, fetchServerBackupList } from './storage/serverBackupBridge.js';
-import { loadSettings, setSetting } from './storage/settingsStore.js';
+import { loadSettings, getSetting, setSetting } from './storage/settingsStore.js';
 import {
   openLibraryModal,
   closeLibraryModal,
@@ -835,7 +835,34 @@ async function getKnownTrainees() {
     // server backup unavailable: local trainees only
   }
   add(State.candidate?.traineeName, State.candidate?.studentId, Date.now());
-  return [...byKey.values()].sort((a, b) => b.savedAtMs - a.savedAtMs);
+  const hidden = new Set(getSetting('hiddenTrainees') || []);
+  return [...byKey.entries()]
+    .filter(([k]) => !hidden.has(k))
+    .map(([, u]) => u)
+    .sort((a, b) => b.savedAtMs - a.savedAtMs);
+}
+
+const traineeKey = (name, id) => `${String(name || '').trim().toLowerCase()}|${String(id || '').trim().toLowerCase()}`;
+
+/** Removes a trainee from the welcome list. Their saved attempts and backups are kept. */
+function deleteWelcomeTrainee({ name, id }) {
+  const key = traineeKey(name, id);
+  const hidden = new Set(getSetting('hiddenTrainees') || []);
+  hidden.add(key);
+  setSetting('hiddenTrainees', [...hidden].slice(-1000));
+  // Signed in as this trainee and nothing started yet: sign them out
+  if (traineeKey(State.candidate?.traineeName, State.candidate?.studentId) === key && !State.session?.startedAtMs && !isRouteLocked(State)) {
+    State.candidate.traineeName = '';
+    State.candidate.studentId = '';
+    populateScenarioModal(State.currentScenario);
+  }
+}
+
+/** Moves a JSON Library scenario to the library trash (restorable from the JSON Library). */
+async function deleteWelcomeExercise(key) {
+  if (!String(key).startsWith('lib:')) throw new Error('Built-in exercises cannot be deleted.');
+  await libraryApi.remove('scenarios', key.slice(4));
+  showToast('Scenario moved to the JSON Library trash.', 'info', 3000);
 }
 
 async function getWelcomeExercises() {
@@ -851,7 +878,7 @@ async function getWelcomeExercises() {
       if (!it.valid) continue;
       const scenarioId = String(it.summary || '').split(' · ')[0];
       if (scenarioId === PRACTICE_ID) continue; // the seeded copy of the practice scenario
-      list.push({ key: `lib:${it.id}`, scenarioId, title: it.title, subtitle: `JSON Library · ${it.summary}` });
+      list.push({ key: `lib:${it.id}`, scenarioId, title: it.title, subtitle: `JSON Library · ${it.summary}`, deletable: true });
     }
   } catch {
     // library unavailable (e.g. opened without the server): built-in exercises only
@@ -895,6 +922,9 @@ async function previewWelcomeExercise(key) {
 }
 
 function enterFromWelcome({ name, id }) {
+  // A removed trainee who signs in again is shown in the list again
+  const hidden = getSetting('hiddenTrainees') || [];
+  if (hidden.includes(traineeKey(name, id))) setSetting('hiddenTrainees', hidden.filter((k) => k !== traineeKey(name, id)));
   if (!isRouteLocked(State)) {
     State.candidate.traineeName = name;
     State.candidate.studentId = id;
@@ -912,6 +942,8 @@ function wireWelcomeScreen() {
     getCurrent: getWelcomeCurrent,
     onPreviewExercise: previewWelcomeExercise,
     onEnter: enterFromWelcome,
+    onDeleteTrainee: deleteWelcomeTrainee,
+    onDeleteExercise: deleteWelcomeExercise,
     onOpen: () => setWelcomeMapPadding(true),
     onClose: () => {
       setWelcomeMapPadding(false);
