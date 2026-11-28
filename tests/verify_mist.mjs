@@ -1,0 +1,539 @@
+/**
+ * tests/verify_mist.mjs
+ * Comprehensive headless verification suite for MIST refactored core architecture:
+ * - Submission integrity & core-logic route locking
+ * - Wall-clock timer integrity & auto-submit on expiry (< 2 WPs)
+ * - Duplicate submission blocking
+ * - ESTI-MAR 0065 85-pt declarative rubric parity & custom scenario rubric independence
+ * - Consolidated route editing (insert/delete/undo/redo) & single safetyConfig/computePassage
+ * - Atomic local persistence checksum, ::staging/::bak recovery & locked post-reload restore
+ */
+
+import assert from 'node:assert/strict';
+import * as turf from '@turf/turf';
+
+import {
+  EMPTY_SCENARIO,
+  ESTI_MAR_0065_TEMPLATE_SCENARIO,
+  ESTI_MAR_0065_RUBRIC,
+  GIBRALTAR_CHART_GEOJSON,
+  STCW_DEFAULT_RUBRIC
+} from '../js/data/staticChartData.js';
+
+import {
+  State,
+  setTurfInstance,
+  isRouteLocked,
+  isChartLocked,
+  getAuthoritativeSafetyConfig,
+  applySafetyConfigToState,
+  createInitialSessionState
+} from '../js/state.js';
+
+import {
+  setStorageAdapter,
+  loadSessionRecord,
+  loadLatestRecoverableSession,
+  saveActiveSession,
+  recordFinalizedSubmission,
+  clearSessionStorage,
+  PersistenceConstants
+} from '../js/persistenceManager.js';
+
+import { evaluateAssessment } from '../js/evaluationEngine.js';
+
+import {
+  setSafetyCheckHandler,
+  setToolResetHandler,
+  addWaypoint,
+  insertWaypointAt,
+  deleteWaypointByIndex,
+  moveWaypoint,
+  reverseRouteOrder,
+  clearRoute,
+  computePassage
+} from '../js/scheduleManager.js';
+
+import { runAutomatedSafetyCheck } from '../js/validationEngine.js';
+import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
+import {
+  setAssessmentToolResetHandler,
+  startAssessmentTimer,
+  syncTimerFromClock,
+  handleTimerToggleClick,
+  submitAssessment,
+  applyRubric,
+  unloadRubric
+} from '../js/assessmentManager.js';
+import {
+  restoreSessionRecord,
+  clearScenario,
+  loadEstiMar0065Preset,
+  buildLocalScenarioPackage,
+  validateAndParseLocalScenario,
+  restoreDefaultBaseChart,
+  handleGeoJsonChartFile
+} from '../js/scenarioManager.js';
+import {
+  setHistoryRestoreHandler,
+  performUndo,
+  performRedo
+} from '../js/tools/historyManager.js';
+import {
+  setInsertWaypointCallbacks,
+  handleInsertWaypointClick
+} from '../js/tools/insertWaypointTool.js';
+import {
+  setDeleteWaypointCallbacks,
+  deleteWaypoint as deleteWaypointToolFn
+} from '../js/tools/deleteWaypointTool.js';
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem(k) {
+      return store.has(k) ? store.get(k) : null;
+    },
+    setItem(k, v) {
+      store.set(k, String(v));
+    },
+    removeItem(k) {
+      store.delete(k);
+    },
+    _dump() {
+      return Object.fromEntries(store.entries());
+    },
+    _clear() {
+      store.clear();
+    }
+  };
+}
+
+function resetInMemoryState() {
+  State.currentScenario = JSON.parse(JSON.stringify(EMPTY_SCENARIO));
+  State.vessel = { ...EMPTY_SCENARIO.vesselParticulars };
+  State.chartData = JSON.parse(JSON.stringify(GIBRALTAR_CHART_GEOJSON));
+  State.waypoints = [];
+  State.noGoAreas = [];
+  State.navMarkers = [];
+  State.parallelIndexLines = [];
+  State.undoStack = [];
+  State.redoStack = [];
+  State.safetyAlerts = [];
+  State.validationSummary = [];
+  State.routeAdvisories = [];
+  State.assessmentResult = null;
+  State.debriefAcknowledgment = null;
+  State.rubric = null;
+  State.isSubmitted = false;
+  State.timerRunning = false;
+  State.timerExpiredSubmitted = false;
+  State.elapsedSecs = 0;
+  State.timerRemainingSecs = 0;
+  State.session = createInitialSessionState();
+  applySafetyConfigToState({
+    safetyDepth: 9.8,
+    defaultXte: 0.2,
+    maxAllowedXte: 0.5,
+    ukcEnabled: true,
+    draft: 7.5
+  }, State);
+}
+
+// Wire dependencies just like js/app.js
+setTurfInstance(turf);
+setSafetyCheckHandler(runAutomatedSafetyCheck);
+setSafetySetupHandler(runAutomatedSafetyCheck);
+setToolResetHandler((t) => { State.activeTool = t; });
+setAssessmentToolResetHandler((t) => { State.activeTool = t; });
+setHistoryRestoreHandler(() => {
+  runAutomatedSafetyCheck();
+  saveActiveSession(State);
+});
+setInsertWaypointCallbacks({
+  addWaypoint,
+  insertWaypointAt,
+  resetToSelectTool: () => { State.activeTool = 'select'; }
+});
+setDeleteWaypointCallbacks({
+  deleteWaypointByIndex,
+  resetToSelectTool: () => { State.activeTool = 'select'; }
+});
+
+const memStorage = createMemoryStorage();
+setStorageAdapter(memStorage);
+
+let passedCount = 0;
+function runTest(name, fn) {
+  memStorage._clear();
+  resetInMemoryState();
+  fn();
+  passedCount++;
+  console.log(`PASS: ${name}`);
+}
+
+// 1. Pre-submission route editing, insert, delete, undo/redo, safety setup
+runTest('1. Pre-submission route editing, insert, delete, undo/redo & UKC setup', () => {
+  assert.equal(addWaypoint(36.05, -5.15), true);
+  assert.equal(addWaypoint(36.02, -5.40), true);
+  assert.equal(State.waypoints.length, 2);
+
+  // Insert waypoint onto leg via insertWaypointTool
+  assert.equal(handleInsertWaypointClick([-5.275, 36.035]), true);
+  assert.equal(State.waypoints.length, 3);
+  assert.equal(State.waypoints[1].name, 'WP 02');
+  assert.equal(State.waypoints[2].name, 'WP 03');
+
+  // Undo insert -> back to 2 WPs; Redo -> back to 3 WPs
+  assert.equal(performUndo(), true);
+  assert.equal(State.waypoints.length, 2);
+  assert.equal(performRedo(), true);
+  assert.equal(State.waypoints.length, 3);
+
+  // Delete middle waypoint via deleteWaypointTool
+  assert.equal(deleteWaypointToolFn(1), true);
+  assert.equal(State.waypoints.length, 2);
+  assert.equal(State.waypoints[1].name, 'WP 02');
+
+  // UKC / safety setup update through single authoritative config
+  assert.equal(applyUkcSetup({ draft: 8.0, policy: 'fixed', fixedMarginMeters: 2.0, estimatedSquat: 0.7, catzocAllowance: 0.5, heightOfTide: 0.2, defaultXte: 0.35 }), true);
+  const auth = getAuthoritativeSafetyConfig(State);
+  assert.equal(auth.safetyDepth, 11.0);
+  assert.equal(auth.defaultXte, 0.35);
+  assert.equal(State.safetyDepth, 11.0);
+});
+
+// 2. Submission integrity, core-logic route locking & duplicate block
+runTest('2. Submission locks route in core logic & blocks duplicate submissions', () => {
+  loadEstiMar0065Preset();
+  const t0 = 1_700_000_000_000;
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+
+  assert.equal(addWaypoint(36.05, -5.18), true);
+  assert.equal(addWaypoint(36.02, -5.45), true);
+
+  const subRes = submitAssessment({ autoExpired: false, nowMs: t0 + 120_000 });
+  assert.equal(subRes.ok, true);
+  assert.equal(isRouteLocked(State), true);
+  assert.equal(State.session.status, 'submitted');
+  assert.equal(State.session.submittedRouteSnapshot.waypoints.length, 2);
+  assert.equal(State.assessmentResult.elapsedSecs, 120);
+
+  // Every core mutation must fail cleanly without changing route or safetyConfig
+  assert.equal(addWaypoint(36.0, -5.6), false);
+  assert.equal(insertWaypointAt(1, { id: 'x', name: 'X', lat: 36.03, lon: -5.3 }), false);
+  assert.equal(deleteWaypointByIndex(0), false);
+  assert.equal(moveWaypoint(0, 1), false);
+  assert.equal(reverseRouteOrder(), false);
+  assert.equal(clearRoute(), false);
+  assert.equal(performUndo(), false);
+  assert.equal(performRedo(), false);
+  assert.equal(handleInsertWaypointClick([-5.3, 36.03]), false);
+  assert.equal(deleteWaypointToolFn(0), false);
+  assert.equal(applyUkcSetup({ safetyDepth: 15.0 }), false);
+
+  assert.equal(State.waypoints.length, 2);
+  assert.equal(getAuthoritativeSafetyConfig(State).safetyDepth, 11.0);
+
+  // Duplicate submission is blocked & preserves first timestamp
+  const dupRes = submitAssessment({ autoExpired: false, nowMs: t0 + 240_000 });
+  assert.equal(dupRes.ok, false);
+  assert.equal(dupRes.reason, 'DUPLICATE_SUBMISSION_BLOCKED');
+  assert.equal(State.session.submittedAtMs, t0 + 120_000);
+
+  const dupDisk = recordFinalizedSubmission(State, 'submitted');
+  assert.equal(dupDisk.ok, false);
+  assert.equal(dupDisk.reason, 'DUPLICATE_SUBMISSION_BLOCKED');
+});
+
+// 3. Authoritative wall-clock timer & auto-submit on expiry even with < 2 waypoints
+runTest('3. Wall-clock timer blocks pause during exam, survives sleep, & auto-submits on expiry', () => {
+  loadEstiMar0065Preset();
+  const t0 = 1_700_000_000_000;
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  assert.equal(State.session.timeLimitSecs, 5400);
+  assert.equal(State.session.deadlineAtMs, t0 + 5_400_000);
+
+  // Attempt to pause during active timed exam must be ignored
+  handleTimerToggleClick();
+  assert.equal(State.timerRunning, true);
+  assert.equal(State.session.startedAtMs, t0);
+
+  // Only 1 waypoint plotted, then computer sleeps past deadline + grace window
+  assert.equal(addWaypoint(36.05, -5.18), true);
+  syncTimerFromClock(t0 + 5_465_000);
+
+  assert.equal(isRouteLocked(State), true);
+  assert.equal(State.session.status, 'expired_submitted');
+  assert.equal(State.session.timerExpiredAutoSubmit, true);
+  assert.equal(State.session.submittedRouteSnapshot.waypoints.length, 1);
+  assert.equal(State.assessmentResult.elapsedSecs, 5465);
+  const timeCrit = State.assessmentResult.criteriaResults.find(c => c.checkId === 'allotted_time');
+  assert.equal(timeCrit.awarded, 10); // Overtime bracket (> 90m)
+});
+
+// 4. Exact 85-pt ESTI-MAR 0065 parity across declarative rules
+runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial/past-gate/overtime)', () => {
+  loadEstiMar0065Preset();
+  const scen = State.currentScenario;
+  const rub = State.rubric;
+
+  // Build exact passing 4-WP Gibraltar passage from scenario coordinates
+  const startPt = scen.passageBounds.startPoint;
+  const gatePt = scen.referenceLandmarks.find(l => l.id === 'tss-entrance');
+  const tarifaPt = scen.referenceLandmarks.find(l => l.id === 'isla-tarifa-light');
+  const tarifa = [tarifaPt.lon, tarifaPt.lat];
+  // Compute WP3 so bearing from WP3 to Tarifa Light is 343°T and lies in Westbound TSS lane (~2.1 NM south-southeast -> lat ~35.9666)
+  const wp3Coord = turf.destination(tarifa, 2.2, 163.0, { units: 'nauticalmiles' }).geometry.coordinates;
+  // WP4 = 11 NM due West (270°T) inside Westbound TSS lane toward destination (lon -5.8333)
+  const wp4Coord = turf.destination(wp3Coord, 11.0, 270.0, { units: 'nauticalmiles' }).geometry.coordinates;
+
+  const goodWps = [
+    { id: 'wp1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp2', name: 'WP 02', lat: gatePt.lat, lon: gatePt.lon, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp3', name: 'WP 03', lat: wp3Coord[1], lon: wp3Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp4', name: 'WP 04', lat: wp4Coord[1], lon: wp4Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 }
+  ];
+  State.waypoints = goodWps;
+  const valGood = runAutomatedSafetyCheck();
+  const resGood = evaluateAssessment({
+    scenario: scen,
+    rubric: rub,
+    waypoints: goodWps,
+    validationSummary: valGood.validationSummary,
+    safetyAlerts: valGood.safetyAlerts,
+    routeAdvisories: valGood.routeAdvisories,
+    elapsedSecs: 1800,
+    timeLimitSecs: 5400,
+    chartFeatures: GIBRALTAR_CHART_GEOJSON.features
+  });
+
+  assert.equal(resGood.maxScore, 85);
+  assert.equal(resGood.score, 85);
+  assert.equal(resGood.passed, true);
+
+  // Now verify past-gate WP2 + overtime penalties
+  const pastGateWps = JSON.parse(JSON.stringify(goodWps));
+  pastGateWps[1].lon = gatePt.lon - 0.02; // West (past) TSS entrance gate
+  State.waypoints = pastGateWps;
+  const valPast = runAutomatedSafetyCheck();
+  const resPast = evaluateAssessment({
+    scenario: scen,
+    rubric: rub,
+    waypoints: pastGateWps,
+    validationSummary: valPast.validationSummary,
+    safetyAlerts: valPast.safetyAlerts,
+    routeAdvisories: valPast.routeAdvisories,
+    elapsedSecs: 6000, // > 90m overtime
+    timeLimitSecs: 5400,
+    chartFeatures: GIBRALTAR_CHART_GEOJSON.features
+  });
+  const wp2Crit = resPast.criteriaResults.find(c => c.checkId === 'wp2_tss_entrance');
+  assert.equal(wp2Crit.status, 'PAST_GATE');
+  assert.equal(wp2Crit.awarded, 3);
+  const timeCrit = resPast.criteriaResults.find(c => c.checkId === 'allotted_time');
+  assert.equal(timeCrit.awarded, 10);
+});
+
+// 5. Scenario-independent custom scenario + custom declarative rubric evaluation
+runTest('5. Custom non-Gibraltar scenario evaluates declaratively with zero hardcoded IDs', () => {
+  const customScenario = {
+    scenarioId: 'CUSTOM-MANILA-APPROACH-01',
+    isLoaded: true,
+    title: 'Manila Bay Custom Approach',
+    examDurationMinutes: 45,
+    vesselParticulars: { name: 'MV CUSTOM', draft: 8.5, serviceSpeed: 12.0 },
+    passageBounds: {
+      startPoint: { name: 'Pilot Buoy', lat: 14.40, lon: 120.60 },
+      destinationPoint: { name: 'South Harbor', lat: 14.55, lon: 120.95 }
+    },
+    referenceLandmarks: [
+      { id: 'corregidor-lt', name: 'Corregidor Light', lat: 14.38, lon: 120.57 }
+    ]
+  };
+  const customRubric = {
+    rubricId: 'CUSTOM-MANILA-RUBRIC',
+    title: 'Manila Custom Rubric',
+    evaluationMode: 'points_awarded',
+    maxScore: 50,
+    passingScore: 35,
+    criteria: [
+      {
+        checkId: 'custom_wp1',
+        name: 'WP 1 Pilot Start',
+        maxPoints: 15,
+        rule: {
+          type: 'waypoint_proximity',
+          waypointIndex: 0,
+          targetSource: 'startPoint',
+          tiers: [{ maxNM: 0.1, inclusive: true, points: 15, status: 'PASS' }],
+          fallbackPoints: 5
+        }
+      },
+      {
+        checkId: 'custom_outcome',
+        name: 'Route Integrity',
+        maxPoints: 15,
+        rule: { type: 'outcome_summary', minWaypoints: 2, requireAllPriorCriteriaFull: true, fullPoints: 15, partialPoints: 10, failPoints: 5 }
+      },
+      {
+        checkId: 'custom_time',
+        name: '45-Min Window',
+        maxPoints: 20,
+        rule: { type: 'time_window', timeLimitSecs: 2700, graceSecs: 60, onTimePoints: 20, gracePoints: 15, overtimePoints: 10 }
+      }
+    ]
+  };
+
+  const res = evaluateAssessment({
+    scenario: customScenario,
+    rubric: customRubric,
+    waypoints: [
+      { id: 'w1', name: 'WP 01', lat: 14.40, lon: 120.60, speed: 12, xtePort: 0.2, xteStbd: 0.2 },
+      { id: 'w2', name: 'WP 02', lat: 14.55, lon: 120.95, speed: 12, xtePort: 0.2, xteStbd: 0.2 }
+    ],
+    validationSummary: [{ number: 1, id: 'route_geometry', name: 'Geometry', status: 'PASSED', findingsCount: 0, criticalCount: 0, warningCount: 0, findings: [] }],
+    safetyAlerts: [],
+    routeAdvisories: [],
+    elapsedSecs: 1200,
+    timeLimitSecs: 2700
+  });
+
+  assert.equal(res.score, 50);
+  assert.equal(res.passed, true);
+});
+
+// 6. Persistence checksum, corruption recovery from ::bak, and locked restore after clearScenario/reload
+runTest('6. Persistence checksum, ::bak fallback on primary corruption & locked post-reload restore', () => {
+  loadEstiMar0065Preset();
+  const t0 = 1_700_000_000_000;
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  // addWaypoint automatically saves active session; ::bak holds 2-WP prior commit
+  addWaypoint(36.06, -5.14);
+  addWaypoint(36.02, -5.34);
+  addWaypoint(36.00, -5.50);
+
+  const scenKey = ESTI_MAR_0065_TEMPLATE_SCENARIO.scenarioId;
+  const primaryKey = `${PersistenceConstants.SESSION_PREFIX}${scenKey}`;
+  const rawPrimary = memStorage.getItem(primaryKey);
+  assert.ok(rawPrimary);
+  // Corrupt primary JSON checksum
+  const tampered = JSON.parse(rawPrimary);
+  tampered.waypoints.push({ id: 'evil', name: 'TAMPERED', lat: 0, lon: 0 });
+  memStorage.setItem(primaryKey, JSON.stringify(tampered));
+
+  // Loading recovers cleanly from ::bak (2 WPs) rather than accepting tampered primary
+  const recoveredBackup = loadSessionRecord(scenKey);
+  assert.ok(recoveredBackup);
+  assert.equal(recoveredBackup.waypoints.length, 2);
+
+  // Now submit in a fresh storage session & verify locked post-reload restore + clearScenario archive preservation
+  memStorage._clear();
+  resetInMemoryState();
+  loadEstiMar0065Preset();
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  addWaypoint(36.06, -5.14);
+  addWaypoint(36.02, -5.34);
+  const sub = submitAssessment({ autoExpired: false, nowMs: t0 + 90_000 });
+  assert.equal(sub.ok, true);
+
+  // Switch back to empty workspace via clearScenario (submitted archive must survive!)
+  clearScenario();
+  assert.equal(State.currentScenario.isLoaded, false);
+  const archived = loadSessionRecord(scenKey);
+  assert.ok(archived && archived.isSubmitted);
+
+  // Simulate fresh browser reload recovering archived submitted session
+  resetInMemoryState();
+  const latest = loadLatestRecoverableSession();
+  assert.ok(latest && latest.isSubmitted);
+  assert.equal(restoreSessionRecord(latest), true);
+  assert.equal(isRouteLocked(State), true);
+  assert.equal(State.waypoints.length, 2);
+  assert.equal(addWaypoint(35.9, -5.6), false);
+});
+
+// 7. Single computePassage, package parser round-trip & STCW fallback rubric sanity
+runTest('7. computePassage consistency, local package validation & STCW deduction rubric parity', () => {
+  const pkg = buildLocalScenarioPackage(ESTI_MAR_0065_TEMPLATE_SCENARIO, ESTI_MAR_0065_RUBRIC, GIBRALTAR_CHART_GEOJSON);
+  const parsed = validateAndParseLocalScenario(pkg);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.scenario.isLoaded, true);
+  assert.equal(parsed.scenario.examDurationMinutes, 90);
+
+  const wps = [
+    { id: 'w1', name: 'WP 01', lat: 36.0, lon: -5.2, speed: 12, xtePort: 0.2, xteStbd: 0.2 },
+    { id: 'w2', name: 'WP 02', lat: 36.0, lon: -5.4, speed: 12, xtePort: 0.2, xteStbd: 0.2 }
+  ];
+  const passage = computePassage(wps, '08:00', 12);
+  assert.equal(passage.rows.length, 2);
+  assert.ok(passage.totalDistNM > 9 && passage.totalDistNM < 11);
+  assert.ok(passage.totalMinutes > 40 && passage.totalMinutes < 60);
+
+  const stcwResPass = evaluateAssessment({
+    scenario: EMPTY_SCENARIO,
+    rubric: STCW_DEFAULT_RUBRIC,
+    waypoints: wps,
+    validationSummary: [
+      { number: 1, id: 'route_geometry', name: 'Geometry', status: 'PASSED', findingsCount: 0, criticalCount: 0, warningCount: 0, findings: [] },
+      { number: 4, id: 'land_intersection', name: 'Land', status: 'FAILED', findingsCount: 1, criticalCount: 1, warningCount: 0, findings: [{ title: 'Land hit' }] }
+    ],
+    safetyAlerts: [{ severity: 'CRITICAL', title: 'Land hit' }]
+  });
+  assert.equal(stcwResPass.mode, 'deduction');
+  assert.equal(stcwResPass.score, 70); // 100 - 30 critical deduction for land_intersection
+  assert.equal(stcwResPass.passed, true);
+
+  const stcwResFail = evaluateAssessment({
+    scenario: EMPTY_SCENARIO,
+    rubric: STCW_DEFAULT_RUBRIC,
+    waypoints: wps,
+    validationSummary: [
+      { number: 4, id: 'land_intersection', name: 'Land', status: 'FAILED', findingsCount: 1, criticalCount: 1, warningCount: 0, findings: [{ title: 'Land hit' }] },
+      { number: 5, id: 'unsafe_depth', name: 'Depth', status: 'FAILED', findingsCount: 1, criticalCount: 1, warningCount: 0, findings: [{ title: 'Shoal hit' }] }
+    ],
+    safetyAlerts: [{ severity: 'CRITICAL', title: 'Land hit' }, { severity: 'CRITICAL', title: 'Shoal hit' }]
+  });
+  assert.equal(stcwResFail.score, 45); // 100 - 30 - 25
+  assert.equal(stcwResFail.passed, false);
+});
+
+// 8. Chart cannot be swapped mid-exam / post-submit, and re-scoring cannot rewrite a result on a different chart
+runTest('8. Chart locked during exam & after submit; re-scoring blocked on a swapped chart', () => {
+  loadEstiMar0065Preset();
+  const gradedChartJson = JSON.stringify(State.chartData);
+  const t0 = 1_700_000_000_000;
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  assert.equal(isChartLocked(State), true);
+
+  // Mid-exam chart swaps are refused in core logic
+  const fakeFile = { name: 'clean.geojson' };
+  assert.equal(handleGeoJsonChartFile(fakeFile), false);
+  assert.equal(restoreDefaultBaseChart(), false);
+  assert.equal(JSON.stringify(State.chartData), gradedChartJson);
+
+  assert.equal(addWaypoint(36.05, -5.18), true);
+  assert.equal(addWaypoint(36.02, -5.45), true);
+  assert.equal(submitAssessment({ nowMs: t0 + 60_000 }).ok, true);
+  assert.equal(typeof State.session.submittedRouteSnapshot.chartFingerprint, 'string');
+
+  // Post-submit chart swaps are refused too
+  assert.equal(handleGeoJsonChartFile(fakeFile), false);
+  assert.equal(restoreDefaultBaseChart(), false);
+  assert.equal(JSON.stringify(State.chartData), gradedChartJson);
+
+  // Even if the chart is tampered with directly, re-scoring must not overwrite the finalized result
+  const finalized = JSON.stringify(State.assessmentResult);
+  State.chartData = { type: 'FeatureCollection', features: [] };
+  assert.equal(applyRubric(STCW_DEFAULT_RUBRIC).reason, 'CHART_CHANGED_SINCE_SUBMISSION');
+  assert.equal(unloadRubric().reason, 'CHART_CHANGED_SINCE_SUBMISSION');
+  assert.equal(JSON.stringify(State.assessmentResult), finalized);
+  assert.equal(JSON.stringify(State.session.assessmentResult), finalized);
+
+  // On the original chart, instructor re-scoring still works
+  State.chartData = JSON.parse(gradedChartJson);
+  assert.equal(applyRubric(STCW_DEFAULT_RUBRIC).ok, true);
+  assert.equal(State.assessmentResult.mode, 'deduction');
+});
+
+console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

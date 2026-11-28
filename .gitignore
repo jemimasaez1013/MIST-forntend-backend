@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# Runtime data: JSON library, SQLite backup (created and seeded on first run)
+data/
+*.db
+*.db-shm
+*.db-wal

@@ -1,0 +1,64 @@
+/**
+ * js/storage/settingsStore.js
+ * Small UI preferences only, kept in localStorage (fast, synchronous, survives reloads):
+ *   palette          'day' | 'dusk' | 'night'
+ *   displayCategory  'base' | 'standard' | 'all'
+ *   lastScenarioId   pointer to the most recently saved session (recovery fallback
+ *                    if the IndexedDB session index is ever missing)
+ * Session records, submissions and charts live in IndexedDB (see storage/cachedStorage.js).
+ */
+
+const SETTINGS_KEY = "mist_settings_v1";
+
+const ALLOWED = {
+  palette: (v) => ["day", "dusk", "night"].includes(v),
+  displayCategory: (v) => ["base", "standard", "all"].includes(v),
+  lastScenarioId: (v) => typeof v === "string" && v.length > 0 && v.length <= 200,
+};
+
+let memoryFallback = {};
+
+function getLocalStorage() {
+  try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadSettings() {
+  const ls = getLocalStorage();
+  if (!ls) return { ...memoryFallback };
+  try {
+    const parsed = JSON.parse(ls.getItem(SETTINGS_KEY) || "{}");
+    const clean = {};
+    for (const [k, ok] of Object.entries(ALLOWED)) {
+      if (parsed && ok(parsed[k])) clean[k] = parsed[k];
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function getSetting(key) {
+  return loadSettings()[key];
+}
+
+export function setSetting(key, value) {
+  if (!ALLOWED[key] || !ALLOWED[key](value)) return false;
+  const next = { ...loadSettings(), [key]: value };
+  const ls = getLocalStorage();
+  if (!ls) {
+    memoryFallback = next;
+    return true;
+  }
+  try {
+    ls.setItem(SETTINGS_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const SETTINGS_STORAGE_KEY = SETTINGS_KEY;

@@ -1,0 +1,2949 @@
+/**
+ * js/chartEngine.js
+ * MapLibre GL JS chart initialization, S-52 chart layers, 2D start ship outline symbol,
+ * scenario zoom/bounds locking, depth recoloring, and S-52 display category toggles.
+ */
+
+import {
+  S52_PALETTES,
+  DEFAULT_MAP_CONSTRAINTS,
+} from "./data/staticChartData.js";
+
+import { maplibregl, turf, State, formatMaritimeCoord } from "./state.js";
+
+/**
+ * Authoritative logical layer group to MapLibre layer ID mapping.
+ * Shared with chartInspector.js so layer visibility controls always match rendered layers.
+ */
+export const CHART_LAYER_GROUPS = {
+  depthAreas: ["depth-areas-fill"],
+  depthContours: ["depth-areas-outline", "depth-areas-labels"],
+  soundings: ["soundings-labels"],
+  atons: ["atons-circles"],
+  hazards: ["hazards-wrecks-circles"],
+  land: ["land-areas-fill", "land-areas-outline"],
+  tss: ["tss-lanes-fill", "tss-lanes-outline", "tss-separation-outline"],
+};
+
+// CSS S-52 CHART PALETTE RESOLUTION (synced with css/styles.css Day, Dusk, Night)
+const CSS_CHART_PALETTE_VARS = {
+  land: "--chart-land",
+  intertidal: "--chart-intertidal",
+  shallow: "--chart-shallow",
+  safety: "--chart-safety",
+  deep: "--chart-deep",
+  contour: "--chart-contour",
+  label: "--chart-label",
+  tss: "--chart-tss",
+  hazard: "--chart-hazard",
+  route: "--chart-route",
+  corridor: "--chart-corridor",
+  corridorBorder: "--chart-corridor-border",
+  nogo: "--chart-nogo",
+  nogoBorder: "--chart-nogo-border",
+};
+
+const CSS_CHART_PALETTE_DEFAULTS = {
+  day: {
+    land: "#F3F0E6",
+    intertidal: "#E2DFC8",
+    shallow: "#B9DCEB",
+    safety: "#CCE5F0",
+    deep: "#DCECF2",
+    contour: "#78A9C4",
+    label: "#263D50",
+    tss: "#A63A9E",
+    hazard: "#D97735",
+    route: "#C82333",
+    corridor: "rgba(217, 119, 53, 0.14)",
+    corridorBorder: "#D97735",
+    nogo: "rgba(217, 119, 53, 0.22)",
+    nogoBorder: "#D97735",
+  },
+  dusk: {
+    land: "#685e49",
+    intertidal: "#57633c",
+    shallow: "#456882",
+    safety: "#5a7e99",
+    deep: "#24394c",
+    contour: "#3a556b",
+    label: "#cbd5e1",
+    tss: "#d946ef",
+    hazard: "#f43f5e",
+    route: "#f97316",
+    corridor: "rgba(245, 158, 11, 0.20)",
+    corridorBorder: "#f59e0b",
+    nogo: "rgba(239, 68, 68, 0.28)",
+    nogoBorder: "#ef4444",
+  },
+  night: {
+    land: "#26231c",
+    intertidal: "#252b1b",
+    shallow: "#14293a",
+    safety: "#1f3c53",
+    deep: "#0b1825",
+    contour: "#193144",
+    label: "#e2e8f0",
+    tss: "#c026d3",
+    hazard: "#f43f5e",
+    route: "#ea580c",
+    corridor: "rgba(245, 158, 11, 0.25)",
+    corridorBorder: "#f59e0b",
+    nogo: "rgba(239, 68, 68, 0.32)",
+    nogoBorder: "#ef4444",
+  },
+};
+
+export function normalizePaletteKey(paletteName = State.palette) {
+  return paletteName === "dusk" || paletteName === "night"
+    ? paletteName
+    : "day";
+}
+
+export function getChartThemeColors(paletteName = State.palette) {
+  const key = normalizePaletteKey(paletteName);
+  const base = S52_PALETTES[key] || S52_PALETTES.day;
+  const cssDefaults =
+    CSS_CHART_PALETTE_DEFAULTS[key] || CSS_CHART_PALETTE_DEFAULTS.day;
+  const resolved = { ...base, ...cssDefaults };
+
+  if (
+    typeof document !== "undefined" &&
+    typeof getComputedStyle === "function"
+  ) {
+    const body = document.body;
+    let sourceEl = null;
+    if (key === "day") {
+      if (
+        body &&
+        !body.classList.contains("theme-dusk") &&
+        !body.classList.contains("theme-night")
+      ) {
+        sourceEl = body;
+      } else if (document.documentElement) {
+        sourceEl = document.documentElement;
+      }
+    } else if (body && body.classList.contains(`theme-${key}`)) {
+      sourceEl = body;
+    }
+
+    if (sourceEl) {
+      const styles = getComputedStyle(sourceEl);
+      for (const [propKey, cssVar] of Object.entries(CSS_CHART_PALETTE_VARS)) {
+        const val = styles.getPropertyValue(cssVar)?.trim();
+        if (val) {
+          resolved[propKey] = val;
+        }
+      }
+    }
+  }
+
+  return resolved;
+}
+
+// MAPLIBRE GL JS INSTANCE & LAYER MANAGEMENT
+let map = null;
+
+export function getMap() {
+  return map;
+}
+
+export function initMap(onReady) {
+  const mgl = window.maplibregl || window.maplibre;
+  if (!mgl) {
+    setTimeout(() => initMap(onReady), 60);
+    return;
+  }
+
+  map = new mgl.Map({
+    container: "map",
+    style: {
+      version: 8,
+      glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+      sources: {
+        "global-land-vector": {
+          type: "vector",
+          tiles: ["https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf"],
+          minzoom: 0,
+          maxzoom: 6,
+          attribution: "© Natural Earth / MapLibre",
+        },
+        openmaptiles: {
+          type: "vector",
+          url: "https://tiles.openfreemap.org/backup_planet",
+          attribution:
+            "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors",
+        },
+        // Dedicated source for national borders. Kept separate from 'openmaptiles'
+        // because hideBaseMapAdminAndMaritimeBorders() hides every line layer on
+        // unprotected sources; this one is whitelisted there.
+        // Natural Earth country polygons (clean coast + inter-country outline at low zoom)
+        "country-outline-source": {
+          type: "vector",
+          tiles: ["https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf"],
+          minzoom: 0,
+          maxzoom: 6,
+          attribution: "© Natural Earth / MapLibre",
+        },
+        "country-border-source": {
+          type: "vector",
+          url: "https://tiles.openfreemap.org/backup_planet",
+          attribution:
+            "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors",
+        },
+      },
+      layers: [
+        {
+          id: "background",
+          type: "background",
+          paint: { "background-color": S52_PALETTES.day.globalLand },
+        },
+        {
+          id: "openfreemap-landcover",
+          type: "fill",
+          source: "openmaptiles",
+          "source-layer": "landcover",
+          layout: {
+            visibility: "visible",
+          },
+          paint: {
+            "fill-color": S52_PALETTES.day.globalLand,
+            "fill-opacity": 1,
+          },
+        },
+        {
+          id: "openfreemap-water",
+          type: "fill",
+          source: "openmaptiles",
+          "source-layer": "water",
+          layout: {
+            visibility: "visible",
+          },
+          paint: {
+            "fill-color": S52_PALETTES.day.oceanBg,
+            "fill-opacity": 1,
+          },
+        },
+        {
+          id: "openfreemap-waterway",
+          type: "line",
+          source: "openmaptiles",
+          "source-layer": "waterway",
+          layout: {
+            visibility: "none",
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-color": S52_PALETTES.day.oceanBg,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              6,
+              0.8,
+              14,
+              2.0,
+            ],
+          },
+        },
+        {
+          id: "global-land-fill",
+          type: "fill",
+          source: "global-land-vector",
+          "source-layer": "countries",
+          layout: {
+            visibility: "none",
+          },
+          paint: {
+            "fill-color": S52_PALETTES.day.globalLand,
+            "fill-opacity": 1,
+          },
+        },
+        {
+          id: "global-land-outline",
+          type: "line",
+          source: "global-land-vector",
+          "source-layer": "countries",
+          layout: {
+            visibility: "none",
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-color": S52_PALETTES.day.globalLandOutline,
+            "line-width": 1.2,
+          },
+        },
+        {
+          id: "openfreemap-coastline",
+          type: "line",
+          source: "openmaptiles",
+          "source-layer": "water",
+          layout: {
+            visibility: "none",
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-color": S52_PALETTES.day.globalLandOutline,
+            "line-width": 1.1,
+          },
+        },
+        {
+          id: "country-outline-line",
+          type: "line",
+          source: "country-outline-source",
+          "source-layer": "countries",
+          maxzoom: 9,
+          layout: {
+            visibility: "visible",
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-color": S52_PALETTES.day.countryBorder,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              2,
+              0.6,
+              6,
+              1,
+              9,
+              1.4,
+            ],
+            "line-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              6.5,
+              0.9,
+              8.5,
+              0,
+            ],
+          },
+        },
+        {
+          id: "country-border-land",
+          type: "line",
+          source: "country-border-source",
+          "source-layer": "boundary",
+          filter: [
+            "all",
+            ["==", ["get", "admin_level"], 2],
+            ["!=", ["get", "maritime"], 1],
+          ],
+          layout: {
+            visibility: "visible",
+            "line-cap": "round",
+            "line-join": "round",
+          },
+          paint: {
+            "line-color": S52_PALETTES.day.countryBorder,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              0.8,
+              10,
+              1.2,
+              17,
+              2,
+            ],
+            "line-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              7,
+              0,
+              8.5,
+              0.9,
+            ],
+          },
+        },
+        {
+          id: "country-border-maritime",
+          type: "line",
+          source: "country-border-source",
+          "source-layer": "boundary",
+          filter: [
+            "all",
+            ["==", ["get", "admin_level"], 2],
+            ["==", ["get", "maritime"], 1],
+          ],
+          layout: { visibility: "none", "line-join": "round" }, // set to 'visible' to show maritime boundaries
+          paint: {
+            "line-color": S52_PALETTES.day.countryBorder,
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              1,
+              10,
+              1.6,
+              17,
+              2.6,
+            ],
+            "line-dasharray": [4, 3],
+            "line-opacity": 0.95,
+          },
+        },
+        {
+          id: "openfreemap-water-labels",
+          type: "symbol",
+          source: "openmaptiles",
+          "source-layer": "water_name",
+          minzoom: 2,
+          layout: {
+            "text-field": [
+              "coalesce",
+              ["get", "name:en"],
+              ["get", "name:latin"],
+              ["get", "name"],
+            ],
+            "text-font": ["Noto Sans Italic"],
+            "text-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              10,
+              8,
+              12,
+              12,
+              13.5,
+            ],
+            "text-max-width": 10,
+            "text-padding": 6,
+          },
+          paint: {
+            "text-color": S52_PALETTES.day.label,
+            "text-halo-color": "rgba(255, 255, 255, 0.85)",
+            "text-halo-width": 1.6,
+          },
+        },
+        {
+          id: "openfreemap-place-labels",
+          type: "symbol",
+          source: "openmaptiles",
+          "source-layer": "place",
+          minzoom: 3,
+          filter: [
+            "in",
+            ["get", "class"],
+            ["literal", ["continent", "country", "city", "town"]],
+          ],
+          layout: {
+            "text-field": [
+              "coalesce",
+              ["get", "name:en"],
+              ["get", "name:latin"],
+              ["get", "name"],
+            ],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              9.5,
+              8,
+              11,
+              13,
+              12.5,
+            ],
+            "text-max-width": 9,
+            "text-padding": 5,
+          },
+          paint: {
+            "text-color": S52_PALETTES.day.label,
+            "text-halo-color": "rgba(255, 255, 255, 0.88)",
+            "text-halo-width": 1.5,
+          },
+        },
+      ],
+    },
+    center: [122.0, 12.5],
+    zoom: 5,
+    minZoom: 3,
+    maxZoom: 18,
+    scrollZoom: true,
+    attributionControl: false,
+  });
+
+  map.addControl(
+    new mgl.ScaleControl({ maxWidth: 120, unit: "nautical" }),
+    "bottom-right",
+  );
+
+  if (typeof ResizeObserver !== "undefined") {
+    const mapContainer = map.getContainer();
+    const ro = new ResizeObserver(() => {
+      if (map) map.resize();
+    });
+    ro.observe(mapContainer);
+  }
+
+  map.on("error", (ev) => {
+    const errMsg = String(ev?.error?.message || "");
+    // Suppress expected offline network/tile fetch errors for external base tiles/glyphs
+    if (
+      /Failed to fetch|NetworkError|ERR_INTERNET_DISCONNECTED|Load failed|404|AJAXError/i.test(
+        errMsg,
+      )
+    ) {
+      return;
+    }
+    if (ev?.error) {
+      console.warn("Chart warning:", ev.error);
+    }
+  });
+
+  map.on("styledata", () => {
+    hideBaseMapAdminAndMaritimeBorders();
+  });
+
+  map.on("load", () => {
+    hideBaseMapAdminAndMaritimeBorders();
+    setupChartSourcesAndLayers();
+    setupRouteSourcesAndLayers();
+    setupScenarioBoundsLayers();
+    applyDepthRecolor();
+    applyDisplayCategory(State.displayCategory || "standard");
+    updateChartScaleDisplay();
+    map.resize();
+    updateZoomLimitIndicator();
+    if (typeof onReady === "function") {
+      onReady(map);
+    }
+  });
+
+  map.on("mousemove", (e) => {
+    const { lng, lat } = e.lngLat;
+    const cursorEl = document.getElementById("cursorLatLon");
+    if (cursorEl) {
+      cursorEl.textContent = formatMaritimeCoord(lat, lng);
+    }
+  });
+
+  map.on("zoom", () => {
+    updateChartScaleDisplay();
+    updateZoomLimitIndicator();
+  });
+
+  map.on("move", () => {
+    updateChartScaleDisplay();
+  });
+
+  map.on("zoomend", () => {
+    updateZoomLimitIndicator();
+  });
+
+  map.getCanvas().addEventListener(
+    "wheel",
+    (ev) => {
+      if (!State.activeMapConstraints?.isScenarioLocked) return;
+      const z = map.getZoom();
+      const { minZoom, maxZoom } = State.activeMapConstraints;
+      if (ev.deltaY > 0 && z <= minZoom + 0.06) {
+        updateZoomLimitIndicator("min");
+      } else if (ev.deltaY < 0 && z >= maxZoom - 0.06) {
+        updateZoomLimitIndicator("max");
+      } else {
+        requestAnimationFrame(() => updateZoomLimitIndicator());
+      }
+    },
+    { passive: true },
+  );
+}
+
+export function updateChartScaleDisplay() {
+  if (!map || typeof document === "undefined") return;
+  const scaleEl = document.getElementById("chartScaleDisplay");
+  if (!scaleEl) return;
+  const z = map.getZoom();
+  const center = map.getCenter();
+  const latCos = Math.max(0.1, Math.cos((center.lat * Math.PI) / 180));
+  const approxScale = Math.round((591657550 * latCos) / Math.pow(2, z));
+  const roundedScale = Math.max(1000, Math.round(approxScale / 1000) * 1000);
+  scaleEl.textContent = `1:${roundedScale.toLocaleString()}`;
+}
+
+export function updateZoomLimitIndicator(forcedBoundary = null) {
+  if (typeof document === "undefined") return;
+  const itemEl = document.getElementById("zoomLimitIndicator");
+  const badgeEl = document.getElementById("zoomLimitBadge");
+  if (!itemEl || !badgeEl) return;
+
+  const constraints = State.activeMapConstraints;
+  if (!map || !constraints || !constraints.isScenarioLocked) {
+    itemEl.style.display = "none";
+    badgeEl.className = "zoom-lock-badge";
+    badgeEl.textContent = "";
+    return;
+  }
+
+  const minZ = Number(constraints.minZoom);
+  const maxZ = Number(constraints.maxZoom);
+  const minLabel = Number.isInteger(minZ) ? minZ : minZ.toFixed(1);
+  const maxLabel = Number.isInteger(maxZ) ? maxZ : maxZ.toFixed(1);
+  const z = map.getZoom();
+  const eps = 0.06;
+
+  if (forcedBoundary === "max" || z >= maxZ - eps) {
+    itemEl.style.display = "flex";
+    badgeEl.className = "zoom-lock-badge at-max";
+    badgeEl.textContent = `OVERSCALE LIMIT (${minLabel}x–${maxLabel}x)`;
+    badgeEl.title = `Maximum chart zoom reached (${maxLabel}x).`;
+  } else if (forcedBoundary === "min" || z <= minZ + eps) {
+    itemEl.style.display = "flex";
+    badgeEl.className = "zoom-lock-badge at-min";
+    badgeEl.textContent = `ZOOM LOCK: ${minLabel}x–${maxLabel}x`;
+    badgeEl.title = `Minimum regional scenario zoom reached (${minLabel}x).`;
+  } else {
+    itemEl.style.display = "none";
+    badgeEl.className = "zoom-lock-badge";
+    badgeEl.textContent = "";
+  }
+}
+
+export function clearMapConstraintsTemporarily() {
+  if (!map) return;
+  State.activeMapConstraints.isScenarioLocked = false;
+  map.setMaxBounds(null);
+  map.setMinZoom(DEFAULT_MAP_CONSTRAINTS.minZoom);
+  map.setMaxZoom(DEFAULT_MAP_CONSTRAINTS.maxZoom);
+  updateZoomLimitIndicator();
+}
+
+export function applyScenarioMapConstraints(constraints) {
+  if (!constraints) {
+    resetMapConstraints();
+    return;
+  }
+
+  const minZoom = isFinite(Number(constraints.minZoom))
+    ? Number(constraints.minZoom)
+    : 9;
+  const maxZoom = isFinite(Number(constraints.maxZoom))
+    ? Number(constraints.maxZoom)
+    : 15;
+  const normalizedMin = Math.min(minZoom, maxZoom);
+  const normalizedMax = Math.max(minZoom, maxZoom);
+  const maxBounds = Array.isArray(constraints.maxBounds)
+    ? constraints.maxBounds
+    : null;
+
+  State.activeMapConstraints = {
+    minZoom: normalizedMin,
+    maxZoom: normalizedMax,
+    maxBounds,
+    isScenarioLocked: true,
+  };
+
+  if (!map) return;
+
+  map.setMinZoom(normalizedMin);
+  map.setMaxZoom(normalizedMax);
+  map.setMaxBounds(maxBounds);
+
+  const curZoom = map.getZoom();
+  if (curZoom < normalizedMin) {
+    map.setZoom(normalizedMin);
+  } else if (curZoom > normalizedMax) {
+    map.setZoom(normalizedMax);
+  }
+
+  updateZoomLimitIndicator();
+}
+
+export function resetMapConstraints() {
+  State.activeMapConstraints = {
+    minZoom: DEFAULT_MAP_CONSTRAINTS.minZoom,
+    maxZoom: DEFAULT_MAP_CONSTRAINTS.maxZoom,
+    maxBounds: null,
+    isScenarioLocked: false,
+  };
+
+  if (map) {
+    map.setMaxBounds(null);
+    map.setMinZoom(DEFAULT_MAP_CONSTRAINTS.minZoom);
+    map.setMaxZoom(DEFAULT_MAP_CONSTRAINTS.maxZoom);
+  }
+  updateZoomLimitIndicator();
+}
+
+export function normalizeChartGeoJson(fc) {
+  if (!fc || fc.type !== "FeatureCollection" || !Array.isArray(fc.features)) {
+    return { type: "FeatureCollection", features: [] };
+  }
+
+  const normalizedFeatures = [];
+  fc.features.forEach((feat) => {
+    if (!feat || feat.type !== "Feature" || !feat.geometry) return;
+    const props = { ...(feat.properties || {}) };
+
+    if (!props.S57_CLASS) {
+      const candidateClass = String(
+        props.s57_class ||
+          props.LAYER ||
+          props.layer ||
+          props.CLASS ||
+          props.class ||
+          props.OBJCLASS ||
+          "",
+      )
+        .trim()
+        .toUpperCase();
+      if (candidateClass) {
+        props.S57_CLASS = candidateClass;
+      } else if (Number(props.OBJL) === 129) {
+        props.S57_CLASS = "SOUNDG";
+      } else if (Number(props.OBJL) === 42) {
+        props.S57_CLASS = "DEPARE";
+      } else if (Number(props.OBJL) === 71) {
+        props.S57_CLASS = "LNDARE";
+      }
+    }
+
+    const s57Class = String(props.S57_CLASS || "").toUpperCase();
+    const isSounding = s57Class === "SOUNDG" || Number(props.OBJL) === 129;
+
+    if (
+      isSounding &&
+      feat.geometry.type === "MultiPoint" &&
+      Array.isArray(feat.geometry.coordinates)
+    ) {
+      feat.geometry.coordinates.forEach((coord) => {
+        if (!Array.isArray(coord) || coord.length < 2) return;
+        const lon = Number(coord[0]);
+        const lat = Number(coord[1]);
+        if (!isFinite(lon) || !isFinite(lat)) return;
+        const rawDepth =
+          props.DEPTH ??
+          props.depth ??
+          props.VALSOU ??
+          props.valsou ??
+          props.DRVAL1 ??
+          props.Z ??
+          props.z ??
+          coord[2];
+        const depthNum = Number(rawDepth);
+        if (!isFinite(depthNum)) return;
+        normalizedFeatures.push({
+          type: "Feature",
+          properties: {
+            ...props,
+            S57_CLASS: "SOUNDG",
+            DEPTH: depthNum,
+          },
+          geometry: {
+            type: "Point",
+            coordinates: [lon, lat],
+          },
+        });
+      });
+      return;
+    }
+
+    if (
+      isSounding &&
+      feat.geometry.type === "Point" &&
+      Array.isArray(feat.geometry.coordinates)
+    ) {
+      const coord = feat.geometry.coordinates;
+      const lon = Number(coord[0]);
+      const lat = Number(coord[1]);
+      if (!isFinite(lon) || !isFinite(lat)) return;
+      const rawDepth =
+        props.DEPTH ??
+        props.depth ??
+        props.VALSOU ??
+        props.valsou ??
+        props.DRVAL1 ??
+        props.Z ??
+        props.z ??
+        coord[2];
+      const depthNum = Number(rawDepth);
+      normalizedFeatures.push({
+        type: "Feature",
+        properties: {
+          ...props,
+          S57_CLASS: "SOUNDG",
+          ...(isFinite(depthNum) ? { DEPTH: depthNum } : {}),
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [lon, lat],
+        },
+      });
+      return;
+    }
+
+    normalizedFeatures.push({
+      ...feat,
+      properties: props,
+    });
+  });
+
+  return {
+    type: "FeatureCollection",
+    features: normalizedFeatures,
+  };
+}
+
+export function setupChartSourcesAndLayers() {
+  const dayPal = getChartThemeColors("day");
+  State.chartData = normalizeChartGeoJson(State.chartData);
+  map.addSource("chart-source", {
+    type: "geojson",
+    data: State.chartData,
+  });
+
+  // 1. LOCAL DEPTH AREAS (DEPARE) & DEPTH CONTOURS (DEPARE / DEPCNT)
+  map.addLayer({
+    id: "depth-areas-fill",
+    type: "fill",
+    source: "chart-source",
+    filter: ["==", ["get", "S57_CLASS"], "DEPARE"],
+    paint: {
+      "fill-color": dayPal.deep,
+      "fill-opacity": 0.9,
+    },
+  });
+
+  map.addLayer({
+    id: "depth-areas-outline",
+    type: "line",
+    source: "chart-source",
+    filter: ["in", ["get", "S57_CLASS"], ["literal", ["DEPARE", "DEPCNT"]]],
+    paint: {
+      "line-color": dayPal.contour,
+      "line-width": 1.2,
+    },
+  });
+
+  // 2. LOCAL SCENARIO VECTOR LAND AREAS (LNDARE) - SOLID OPAQUE S-52 FILL
+  map.addLayer({
+    id: "land-areas-fill",
+    type: "fill",
+    source: "chart-source",
+    filter: ["==", ["get", "S57_CLASS"], "LNDARE"],
+    paint: {
+      "fill-color": dayPal.land,
+      "fill-opacity": 1,
+    },
+  });
+
+  map.addLayer({
+    id: "land-areas-outline",
+    type: "line",
+    source: "chart-source",
+    filter: ["==", ["get", "S57_CLASS"], "LNDARE"],
+    paint: {
+      "line-color": dayPal.landOutline,
+      "line-width": 1.5,
+    },
+  });
+
+  // 3. TRAFFIC SEPARATION SCHEME (TSS) LANES & SEPARATION ZONES
+  map.addLayer({
+    id: "tss-lanes-fill",
+    type: "fill",
+    source: "chart-source",
+    filter: [
+      "in",
+      ["get", "S57_CLASS"],
+      ["literal", ["TSSLPT", "TSEZNE", "PRCARE"]],
+    ],
+    paint: {
+      "fill-color": dayPal.tss,
+      "fill-opacity": [
+        "case",
+        ["==", ["get", "S57_CLASS"], "TSEZNE"],
+        0.28,
+        ["==", ["get", "S57_CLASS"], "PRCARE"],
+        0.12,
+        0.16,
+      ],
+    },
+  });
+
+  map.addLayer({
+    id: "tss-lanes-outline",
+    type: "line",
+    source: "chart-source",
+    filter: ["in", ["get", "S57_CLASS"], ["literal", ["TSSLPT", "PRCARE"]]],
+    paint: {
+      "line-color": dayPal.tss,
+      "line-width": 1.8,
+    },
+  });
+
+  map.addLayer({
+    id: "tss-separation-outline",
+    type: "line",
+    source: "chart-source",
+    filter: ["==", ["get", "S57_CLASS"], "TSEZNE"],
+    paint: {
+      "line-color": dayPal.tss,
+      "line-width": 1.8,
+      "line-dasharray": [4, 4],
+    },
+  });
+
+  map.addLayer({
+    id: "hazards-wrecks-circles",
+    type: "circle",
+    source: "chart-source",
+    filter: [
+      "in",
+      ["get", "S57_CLASS"],
+      ["literal", ["WRECKS", "UWTROC", "OBSTRN"]],
+    ],
+    paint: {
+      "circle-radius": 9,
+      "circle-color": dayPal.hazard,
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "atons-circles",
+    type: "circle",
+    source: "chart-source",
+    filter: [
+      "in",
+      ["get", "S57_CLASS"],
+      ["literal", ["BOYSAW", "BOYLAT", "BOYCAR", "PILBOP", "LIGHT"]],
+    ],
+    paint: {
+      "circle-radius": 7,
+      "circle-color": [
+        "case",
+        ["==", ["get", "S57_CLASS"], "BOYSAW"],
+        "#C82333",
+        ["==", ["get", "S57_CLASS"], "PILBOP"],
+        "#0284c7",
+        ["==", ["get", "S57_CLASS"], "BOYCAR"],
+        "#D97735",
+        ["==", ["get", "S57_CLASS"], "LIGHT"],
+        "#D97735",
+        "#0d9488",
+      ],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "soundings-labels",
+    type: "symbol",
+    source: "chart-source",
+    filter: [
+      "all",
+      ["==", ["get", "S57_CLASS"], "SOUNDG"],
+      ["any", ["has", "DEPTH"], ["has", "VALSOU"], ["has", "DRVAL1"]],
+    ],
+    layout: {
+      visibility:
+        State.layerVisibility?.soundings !== false &&
+        State.displayCategory !== "base"
+          ? "visible"
+          : "none",
+      "text-field": [
+        "case",
+        [
+          "<",
+          [
+            "to-number",
+            [
+              "coalesce",
+              ["get", "DEPTH"],
+              ["get", "VALSOU"],
+              ["get", "DRVAL1"],
+              0,
+            ],
+          ],
+          31,
+        ],
+        [
+          "number-format",
+          [
+            "to-number",
+            [
+              "coalesce",
+              ["get", "DEPTH"],
+              ["get", "VALSOU"],
+              ["get", "DRVAL1"],
+              0,
+            ],
+          ],
+          { "min-fraction-digits": 1, "max-fraction-digits": 1 },
+        ],
+        [
+          "number-format",
+          [
+            "to-number",
+            [
+              "coalesce",
+              ["get", "DEPTH"],
+              ["get", "VALSOU"],
+              ["get", "DRVAL1"],
+              0,
+            ],
+          ],
+          { "min-fraction-digits": 0, "max-fraction-digits": 0 },
+        ],
+      ],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 11,
+      "text-anchor": "center",
+      "text-padding": 6,
+      "text-allow-overlap": false,
+    },
+    paint: {
+      "text-color": dayPal.label,
+      "text-halo-color": "rgba(255, 255, 255, 0.90)",
+      "text-halo-width": 1.6,
+    },
+  });
+
+  map.addLayer({
+    id: "chart-labels",
+    type: "symbol",
+    source: "chart-source",
+    filter: [
+      "all",
+      ["!=", ["get", "S57_CLASS"], "DEPARE"],
+      ["!=", ["get", "S57_CLASS"], "SOUNDG"],
+      [
+        "any",
+        ["has", "NAME"],
+        ["has", "name"],
+        ["has", "OBJNAM"],
+        ["has", "LABEL"],
+      ],
+    ],
+    layout: {
+      "text-field": [
+        "coalesce",
+        ["get", "NAME"],
+        ["get", "name"],
+        ["get", "OBJNAM"],
+        ["get", "LABEL"],
+      ],
+      "text-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        7,
+        9.5,
+        10,
+        11,
+        14,
+        12.5,
+      ],
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [
+        "case",
+        [
+          "in",
+          ["get", "S57_CLASS"],
+          ["literal", ["TSS_LABEL", "TSSLPT", "TSEZNE", "PRCARE", "LNDARE"]],
+        ],
+        ["literal", [0, 0]],
+        ["literal", [0, 1.35]],
+      ],
+      "text-anchor": [
+        "case",
+        [
+          "in",
+          ["get", "S57_CLASS"],
+          ["literal", ["TSS_LABEL", "TSSLPT", "TSEZNE", "PRCARE", "LNDARE"]],
+        ],
+        "center",
+        "top",
+      ],
+      "text-max-width": 12,
+      "text-padding": 4,
+      "text-allow-overlap": false,
+    },
+    paint: {
+      "text-color": [
+        "case",
+        [
+          "in",
+          ["get", "S57_CLASS"],
+          ["literal", ["TSS_LABEL", "TSSLPT", "TSEZNE", "PRCARE"]],
+        ],
+        "#8B2D84",
+        [
+          "in",
+          ["get", "S57_CLASS"],
+          ["literal", ["WRECKS", "UWTROC", "OBSTRN"]],
+        ],
+        "#B85418",
+        dayPal.label,
+      ],
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2.0,
+    },
+  });
+
+  map.addLayer({
+    id: "depth-areas-labels",
+    type: "symbol",
+    source: "chart-source",
+    filter: ["all", ["==", ["get", "S57_CLASS"], "DEPARE"], ["has", "DRVAL1"]],
+    layout: {
+      visibility:
+        State.layerVisibility?.depthContours !== false ? "visible" : "none",
+      "text-field": [
+        "concat",
+        [
+          "number-format",
+          ["to-number", ["get", "DRVAL1"]],
+          { "min-fraction-digits": 1, "max-fraction-digits": 1 },
+        ],
+        " m",
+      ],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        7,
+        10,
+        10,
+        11.5,
+        14,
+        13,
+      ],
+      "text-anchor": "center",
+      "text-padding": 4,
+      "text-allow-overlap": false,
+    },
+    paint: {
+      "text-color": dayPal.label,
+      "text-halo-color": "rgba(255, 255, 255, 0.92)",
+      "text-halo-width": 2.0,
+    },
+  });
+}
+
+export function registerVesselHullImage() {
+  if (
+    !map ||
+    typeof map.hasImage !== "function" ||
+    map.hasImage("vessel-hull-2d")
+  )
+    return;
+  if (
+    typeof document === "undefined" ||
+    typeof document.createElement !== "function"
+  )
+    return;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext && canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, 128, 128);
+
+  // Heading reference bow pointer line extending from bow tip (0° North in canvas)
+  ctx.save();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(64, 22);
+  ctx.lineTo(64, 6);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#0f766e";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(64, 22);
+  ctx.lineTo(64, 6);
+  ctx.stroke();
+
+  // Bow arrowhead
+  ctx.fillStyle = "#0f766e";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(64, 3);
+  ctx.lineTo(59, 12);
+  ctx.lineTo(69, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // 2D Ship Hull Polygon (pointing North/up; rotated on map by initial heading e.g. 236°T)
+  const drawHullPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(64, 18); // Bow tip
+    ctx.quadraticCurveTo(75, 30, 75, 44); // Starboard bow shoulder
+    ctx.lineTo(75, 96); // Starboard parallel midbody
+    ctx.quadraticCurveTo(75, 105, 71, 108); // Starboard stern quarter
+    ctx.lineTo(57, 108); // Transom stern
+    ctx.quadraticCurveTo(53, 105, 53, 96); // Port stern quarter
+    ctx.lineTo(53, 44); // Port parallel midbody
+    ctx.quadraticCurveTo(53, 30, 64, 18); // Port bow shoulder
+    ctx.closePath();
+  };
+
+  // Outer white halo for Day/Dusk/Night chart contrast
+  drawHullPath();
+  ctx.fillStyle = "rgba(14, 165, 233, 0.28)";
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 5;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  // Crisp primary S-52 hull outline
+  drawHullPath();
+  ctx.strokeStyle = "#0369a1";
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  // Aft bridge/superstructure & athwartship conning line inside hull
+  ctx.strokeStyle = "#0369a1";
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(56.5, 86, 15, 10);
+
+  ctx.beginPath();
+  ctx.moveTo(56, 64);
+  ctx.lineTo(72, 64);
+  ctx.stroke();
+
+  const imgData = ctx.getImageData(0, 0, 128, 128);
+  map.addImage(
+    "vessel-hull-2d",
+    { width: 128, height: 128, data: imgData.data },
+    { pixelRatio: 2 },
+  );
+}
+
+export function buildStaticVesselHullFeatures(
+  startPoint,
+  vesselParticulars = {},
+  headingDeg = 236,
+) {
+  if (
+    !startPoint ||
+    !isFinite(Number(startPoint.lon)) ||
+    !isFinite(Number(startPoint.lat)) ||
+    !isFinite(Number(headingDeg))
+  ) {
+    return [];
+  }
+
+  const lon = Number(startPoint.lon);
+  const lat = Number(startPoint.lat);
+  const hdg = ((Number(headingDeg) % 360) + 360) % 360;
+  const loa =
+    Number(vesselParticulars?.loa) > 0 ? Number(vesselParticulars.loa) : 190.0;
+  const beam =
+    Number(vesselParticulars?.beam) > 0 ? Number(vesselParticulars.beam) : 32.2;
+  const halfLoa = loa / 2;
+  const halfBeam = beam / 2;
+
+  const rad = (hdg * Math.PI) / 180;
+  const metersPerDegLat = 111320;
+  const metersPerDegLon =
+    111320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+
+  const toLonLat = (rightM, forwardM) => {
+    const eastM = rightM * Math.cos(rad) + forwardM * Math.sin(rad);
+    const northM = -rightM * Math.sin(rad) + forwardM * Math.cos(rad);
+    return [
+      Number((lon + eastM / metersPerDegLon).toFixed(7)),
+      Number((lat + northM / metersPerDegLat).toFixed(7)),
+    ];
+  };
+
+  // True-scale 2D ship hull outline polygon oriented along headingDeg
+  const hullRatios = [
+    [0, 1.0],
+    [0.72, 0.68],
+    [1.0, 0.34],
+    [1.0, -0.78],
+    [0.78, -1.0],
+    [-0.78, -1.0],
+    [-1.0, -0.78],
+    [-1.0, 0.34],
+    [-0.72, 0.68],
+    [0, 1.0],
+  ];
+  const hullRing = hullRatios.map(([rx, fy]) =>
+    toLonLat(rx * halfBeam, fy * halfLoa),
+  );
+
+  // Static 0.40 NM heading reference line ahead of bow for laying out WP 1
+  const bowTip = toLonLat(0, halfLoa);
+  const headingAheadTip = toLonLat(0, halfLoa + 740.8);
+
+  const sharedProps = {
+    vesselName: vesselParticulars?.name || "OWN SHIP (STATIC REF)",
+    heading: hdg,
+    loa,
+    beam,
+    lat,
+    lon,
+  };
+
+  return [
+    {
+      type: "Feature",
+      properties: { ...sharedProps, part: "heading-vector" },
+      geometry: {
+        type: "LineString",
+        coordinates: [bowTip, headingAheadTip],
+      },
+    },
+    {
+      type: "Feature",
+      properties: { ...sharedProps, part: "hull-polygon" },
+      geometry: {
+        type: "Polygon",
+        coordinates: [hullRing],
+      },
+    },
+    {
+      type: "Feature",
+      properties: { ...sharedProps, part: "vessel-icon" },
+      geometry: {
+        type: "Point",
+        coordinates: [lon, lat],
+      },
+    },
+  ];
+}
+
+export function setupScenarioBoundsLayers() {
+  registerVesselHullImage();
+
+  map.addSource("scenario-vessel-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "scenario-vessel-heading-line",
+    type: "line",
+    source: "scenario-vessel-source",
+    filter: ["==", ["get", "part"], "heading-vector"],
+    paint: {
+      "line-color": "#0f766e",
+      "line-width": 2,
+      "line-dasharray": [4, 3],
+      "line-opacity": 0.88,
+    },
+  });
+
+  map.addLayer({
+    id: "scenario-vessel-hull-fill",
+    type: "fill",
+    source: "scenario-vessel-source",
+    filter: ["==", ["get", "part"], "hull-polygon"],
+    paint: {
+      "fill-color": "#0ea5e9",
+      "fill-opacity": 0.25,
+    },
+  });
+
+  map.addLayer({
+    id: "scenario-vessel-hull-outline",
+    type: "line",
+    source: "scenario-vessel-source",
+    filter: ["==", ["get", "part"], "hull-polygon"],
+    paint: {
+      "line-color": "#0369a1",
+      "line-width": 2,
+    },
+  });
+
+  map.addLayer({
+    id: "scenario-vessel-symbol",
+    type: "symbol",
+    source: "scenario-vessel-source",
+    filter: ["==", ["get", "part"], "vessel-icon"],
+    layout: {
+      "icon-image": "vessel-hull-2d",
+      "icon-rotate": ["get", "heading"],
+      "icon-rotation-alignment": "map",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        0.68,
+        10,
+        0.82,
+        12,
+        0.96,
+        14,
+        0.85,
+        15,
+        0.72,
+      ],
+    },
+  });
+
+  map.addSource("scenario-bounds-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "scenario-bounds-points",
+    type: "circle",
+    source: "scenario-bounds-source",
+    paint: {
+      "circle-radius": [
+        "case",
+        ["==", ["get", "pointRole"], "start-with-vessel"],
+        4.5,
+        11,
+      ],
+      "circle-color": ["get", "color"],
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "scenario-bounds-labels",
+    type: "symbol",
+    source: "scenario-bounds-source",
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [
+        "case",
+        ["==", ["get", "pointRole"], "start-with-vessel"],
+        ["literal", [0, -2.5]],
+        ["literal", [0, -1.8]],
+      ],
+      "text-anchor": "bottom",
+    },
+    paint: {
+      "text-color": ["get", "color"],
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
+  });
+}
+
+export function updateScenarioBoundsLayers() {
+  if (!map || !map.getSource("scenario-bounds-source")) return;
+
+  const bounds = State.currentScenario?.passageBounds;
+  if (!bounds) {
+    map.getSource("scenario-bounds-source").setData({
+      type: "FeatureCollection",
+      features: [],
+    });
+    if (map.getSource("scenario-vessel-source")) {
+      map.getSource("scenario-vessel-source").setData({
+        type: "FeatureCollection",
+        features: [],
+      });
+    }
+    return;
+  }
+
+  let startHeading = null;
+  if (
+    bounds.startPoint &&
+    bounds.startPoint.heading !== undefined &&
+    bounds.startPoint.heading !== null &&
+    isFinite(Number(bounds.startPoint.heading))
+  ) {
+    startHeading = ((Number(bounds.startPoint.heading) % 360) + 360) % 360;
+  } else if (
+    State.currentScenario?.scenarioId === "ESTI-MAR-0065-GIBRALTAR-WB" ||
+    State.currentScenario?.chartRegion === "gibraltar"
+  ) {
+    startHeading = 236;
+  }
+
+  if (map.getSource("scenario-vessel-source")) {
+    const vesselFeatures =
+      startHeading !== null
+        ? buildStaticVesselHullFeatures(
+            bounds.startPoint,
+            State.currentScenario?.vesselParticulars,
+            startHeading,
+          )
+        : [];
+    map.getSource("scenario-vessel-source").setData({
+      type: "FeatureCollection",
+      features: vesselFeatures,
+    });
+  }
+
+  const hdgText =
+    startHeading !== null
+      ? ` (HDG ${Math.round(startHeading).toString().padStart(3, "0")}°T)`
+      : "";
+
+  const features = [
+    {
+      type: "Feature",
+      properties: {
+        pointRole: startHeading !== null ? "start-with-vessel" : "start",
+        label: `[START] ${bounds.startPoint.name}${hdgText}`,
+        color: "#16a34a",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [bounds.startPoint.lon, bounds.startPoint.lat],
+      },
+    },
+    {
+      type: "Feature",
+      properties: {
+        pointRole: "destination",
+        label: `[DESTINATION] ${bounds.destinationPoint.name}`,
+        color: "#dc2626",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [bounds.destinationPoint.lon, bounds.destinationPoint.lat],
+      },
+    },
+  ];
+
+  const landmarks = State.currentScenario.referenceLandmarks || [];
+  landmarks.forEach((lm) => {
+    features.push({
+      type: "Feature",
+      properties: {
+        pointRole: "landmark",
+        label: `[REF] ${lm.name}`,
+        color: lm.color || "#0284c7",
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [lm.lon, lm.lat],
+      },
+    });
+  });
+
+  map.getSource("scenario-bounds-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function setupRouteSourcesAndLayers() {
+  const dayPal = getChartThemeColors("day");
+  map.addSource("route-corridors-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "route-corridors-fill",
+    type: "fill",
+    source: "route-corridors-source",
+    paint: {
+      "fill-color": dayPal.corridor,
+      "fill-outline-color": dayPal.corridorBorder,
+    },
+  });
+
+  map.addLayer({
+    id: "route-corridors-outline",
+    type: "line",
+    source: "route-corridors-source",
+    paint: {
+      "line-color": dayPal.corridorBorder,
+      "line-width": 1.5,
+      "line-dasharray": [4, 4],
+    },
+  });
+
+  map.addSource("route-legs-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "route-legs-line",
+    type: "line",
+    source: "route-legs-source",
+    paint: {
+      "line-color": dayPal.route,
+      "line-width": 3.5,
+      "line-opacity": 0.95,
+    },
+  });
+
+  map.addSource("route-hazards-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "route-hazards-legs",
+    type: "line",
+    source: "route-hazards-source",
+    filter: ["==", ["get", "kind"], "hazard-leg"],
+    paint: {
+      "line-color": [
+        "case",
+        ["==", ["get", "severity"], "CRITICAL"],
+        "#dc2626",
+        dayPal.hazard,
+      ],
+      "line-width": 7,
+      "line-opacity": 0.55,
+      "line-dasharray": [2, 2],
+    },
+  });
+
+  map.addLayer({
+    id: "route-hazards-points",
+    type: "circle",
+    source: "route-hazards-source",
+    filter: ["==", ["get", "kind"], "hazard-point"],
+    paint: {
+      "circle-radius": 12,
+      "circle-color": "rgba(217, 119, 53, 0.16)",
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": [
+        "case",
+        ["==", ["get", "severity"], "CRITICAL"],
+        "#dc2626",
+        dayPal.hazard,
+      ],
+    },
+  });
+
+  map.addSource("route-selection-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "route-leg-selected-line",
+    type: "line",
+    source: "route-selection-source",
+    filter: ["==", ["get", "kind"], "selected-leg"],
+    paint: {
+      "line-color": "#0284c7",
+      "line-width": 7,
+      "line-opacity": 0.55,
+    },
+  });
+
+  map.addLayer({
+    id: "route-waypoint-selected-ring",
+    type: "circle",
+    source: "route-selection-source",
+    filter: ["==", ["get", "kind"], "selected-wp"],
+    paint: {
+      "circle-radius": 17,
+      "circle-color": "rgba(2, 132, 199, 0.18)",
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": "#0284c7",
+    },
+  });
+
+  map.addSource("route-waypoints-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "route-waypoints-circles",
+    type: "circle",
+    source: "route-waypoints-source",
+    paint: {
+      "circle-radius": 11,
+      "circle-color": dayPal.route,
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "route-waypoints-labels",
+    type: "symbol",
+    source: "route-waypoints-source",
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, 0],
+    },
+    paint: {
+      "text-color": "#ffffff",
+    },
+  });
+
+  map.addSource("insert-preview-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "insert-preview-point",
+    type: "circle",
+    source: "insert-preview-source",
+    paint: {
+      "circle-radius": 8,
+      "circle-color": "#16a34a",
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "insert-preview-label",
+    type: "symbol",
+    source: "insert-preview-source",
+    filter: ["has", "label"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 10,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, -1.4],
+      "text-anchor": "bottom",
+    },
+    paint: {
+      "text-color": "#15803d",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
+  });
+
+  map.addSource("plotting-line-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "plotting-line",
+    type: "line",
+    source: "plotting-line-source",
+    paint: {
+      "line-color": dayPal.route,
+      "line-width": 2,
+      "line-dasharray": [3, 2],
+    },
+  });
+
+  map.addSource("measure-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "measure-line",
+    type: "line",
+    source: "measure-source",
+    paint: {
+      "line-color": "#0284c7",
+      "line-width": 2.5,
+      "line-dasharray": [4, 3],
+    },
+  });
+
+  map.addLayer({
+    id: "measure-labels",
+    type: "symbol",
+    source: "measure-source",
+    filter: ["has", "label"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, -1.2],
+      "text-anchor": "bottom",
+    },
+    paint: {
+      "text-color": "#0284c7",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2.5,
+    },
+  });
+
+  map.addSource("nogo-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "nogo-fill",
+    type: "fill",
+    source: "nogo-source",
+    paint: {
+      "fill-color": dayPal.nogo,
+      "fill-outline-color": dayPal.nogoBorder,
+    },
+  });
+
+  map.addLayer({
+    id: "nogo-line",
+    type: "line",
+    source: "nogo-source",
+    paint: {
+      "line-color": dayPal.nogoBorder,
+      "line-width": 2,
+      "line-dasharray": [3, 2],
+    },
+  });
+
+  map.addLayer({
+    id: "nogo-labels",
+    type: "symbol",
+    source: "nogo-source",
+    filter: ["has", "name"],
+    layout: {
+      "text-field": ["get", "name"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, 0],
+      "text-anchor": "center",
+    },
+    paint: {
+      "text-color": dayPal.nogoBorder,
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
+  });
+
+  map.addSource("nav-markers-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "nav-markers-pins",
+    type: "circle",
+    source: "nav-markers-source",
+    paint: {
+      "circle-radius": 8,
+      "circle-color": [
+        "match",
+        ["get", "markerType"],
+        "NO-GO AREA",
+        "#dc2626",
+        "PRECAUTIONARY AREA",
+        dayPal.hazard,
+        "TRAFFIC CONGESTION",
+        dayPal.hazard,
+        "VTS REPORTING POINT",
+        "#0284c7",
+        "#6d28d9",
+      ],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+
+  map.addLayer({
+    id: "nav-markers-text",
+    type: "symbol",
+    source: "nav-markers-source",
+    layout: {
+      "text-field": ["get", "name"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, 1.2],
+      "text-anchor": "top",
+    },
+    paint: {
+      "text-color": dayPal.label,
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
+  });
+
+  // PARALLEL INDEX (PI) RADAR CLEARING LINES & PERPENDICULAR RANGE TICKS
+  map.addSource("pi-lines-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "pi-perpendicular-ticks",
+    type: "line",
+    source: "pi-lines-source",
+    filter: ["==", ["get", "featureKind"], "pi-tick"],
+    paint: {
+      "line-color": S52_PALETTES.day.piTick,
+      "line-width": 1.8,
+      "line-dasharray": [2, 2],
+      "line-opacity": 0.9,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-lines-halo",
+    type: "line",
+    source: "pi-lines-source",
+    filter: ["==", ["get", "featureKind"], "pi-line"],
+    paint: {
+      "line-color": "#ffffff",
+      "line-width": 4.5,
+      "line-opacity": 0.55,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-lines-line",
+    type: "line",
+    source: "pi-lines-source",
+    filter: ["==", ["get", "featureKind"], "pi-line"],
+    paint: {
+      "line-color": S52_PALETTES.day.piLine,
+      "line-width": 2.6,
+      "line-dasharray": [5, 3],
+      "line-opacity": 0.98,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-landmark-rings",
+    type: "circle",
+    source: "pi-lines-source",
+    filter: ["==", ["get", "featureKind"], "pi-anchor"],
+    paint: {
+      "circle-radius": 8.5,
+      "circle-color": "rgba(6, 182, 212, 0.14)",
+      "circle-stroke-width": 2,
+      "circle-stroke-color": S52_PALETTES.day.piTick,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-lines-labels",
+    type: "symbol",
+    source: "pi-lines-source",
+    filter: ["==", ["get", "featureKind"], "pi-label"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, -1.2],
+      "text-anchor": "bottom",
+      "text-allow-overlap": true,
+    },
+    paint: {
+      "text-color": S52_PALETTES.day.piLine,
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2.2,
+    },
+  });
+
+  // INTERACTIVE PI SELECTION & LIVE PREVIEW SOURCE
+  map.addSource("pi-preview-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+
+  map.addLayer({
+    id: "pi-selected-leg-highlight",
+    type: "line",
+    source: "pi-preview-source",
+    filter: ["==", ["get", "featureKind"], "selected-leg"],
+    paint: {
+      "line-color": "#06b6d4",
+      "line-width": 6,
+      "line-opacity": 0.65,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-preview-tick",
+    type: "line",
+    source: "pi-preview-source",
+    filter: ["==", ["get", "featureKind"], "preview-tick"],
+    paint: {
+      "line-color": S52_PALETTES.day.piTick,
+      "line-width": 1.5,
+      "line-dasharray": [2, 2],
+      "line-opacity": 0.85,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-preview-line",
+    type: "line",
+    source: "pi-preview-source",
+    filter: ["==", ["get", "featureKind"], "preview-line"],
+    paint: {
+      "line-color": S52_PALETTES.day.piLine,
+      "line-width": 2.2,
+      "line-dasharray": [4, 3],
+      "line-opacity": 0.85,
+    },
+  });
+
+  map.addLayer({
+    id: "pi-preview-label",
+    type: "symbol",
+    source: "pi-preview-source",
+    filter: ["==", ["get", "featureKind"], "preview-label"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 11,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, -1.2],
+      "text-anchor": "bottom",
+      "text-allow-overlap": true,
+    },
+    paint: {
+      "text-color": S52_PALETTES.day.piLine,
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
+  });
+}
+
+export function applyDepthRecolor() {
+  if (!map || !map.getLayer("depth-areas-fill")) return;
+
+  const safetyDepth = parseFloat(State.safetyDepth) || 9.8;
+  const paletteKey = normalizePaletteKey(State.palette);
+  const pal = getChartThemeColors(paletteKey);
+  const shallowThreshold = safetyDepth * 0.5;
+
+  // Local scenario DEPARE dynamic S-52 Safety Depth shading using css/styles.css palette variables:
+  // --chart-intertidal (<= 0m), --chart-shallow (< 0.5*safetyDepth),
+  // --chart-safety (< safetyDepth), --chart-deep (>= safetyDepth)
+  map.setPaintProperty("depth-areas-fill", "fill-color", [
+    "case",
+    ["all", ["has", "DRVAL1"], ["<=", ["to-number", ["get", "DRVAL1"]], 0]],
+    pal.intertidal,
+    [
+      "<",
+      ["to-number", ["coalesce", ["get", "DRVAL1"], safetyDepth]],
+      shallowThreshold,
+    ],
+    pal.shallow,
+    [
+      "<",
+      ["to-number", ["coalesce", ["get", "DRVAL1"], safetyDepth]],
+      safetyDepth,
+    ],
+    pal.safety,
+    pal.deep,
+  ]);
+  map.setPaintProperty("depth-areas-fill", "fill-opacity", 0.9);
+  if (map.getLayer("depth-areas-outline")) {
+    map.setPaintProperty("depth-areas-outline", "line-color", pal.contour);
+    // Heavier line on shallower-than-safety-depth contours so the safety contour stands out
+    map.setPaintProperty("depth-areas-outline", "line-width", [
+      "case",
+      [
+        "<",
+        [
+          "to-number",
+          ["coalesce", ["get", "DRVAL1"], ["get", "VALDCO"], safetyDepth],
+        ],
+        safetyDepth,
+      ],
+      1.8,
+      1.0,
+    ]);
+  }
+
+  // Unified Light Nautical Chart Vector Base + Global Land Mask
+  map.setPaintProperty("background", "background-color", pal.globalLand);
+  if (map.getLayer("openfreemap-landcover")) {
+    map.setPaintProperty("openfreemap-landcover", "fill-color", pal.globalLand);
+    map.setPaintProperty("openfreemap-landcover", "fill-opacity", 1);
+  }
+  if (map.getLayer("openfreemap-water")) {
+    map.setPaintProperty("openfreemap-water", "fill-color", pal.oceanBg);
+    map.setPaintProperty("openfreemap-water", "fill-opacity", 1);
+  }
+  if (map.getLayer("openfreemap-waterway")) {
+    map.setPaintProperty("openfreemap-waterway", "line-color", pal.oceanBg);
+  }
+  if (map.getLayer("global-land-fill")) {
+    map.setPaintProperty("global-land-fill", "fill-color", pal.globalLand);
+    map.setPaintProperty("global-land-fill", "fill-opacity", 1);
+  }
+  if (map.getLayer("global-land-outline")) {
+    map.setPaintProperty(
+      "global-land-outline",
+      "line-color",
+      pal.globalLandOutline,
+    );
+  }
+  if (map.getLayer("openfreemap-coastline")) {
+    map.setPaintProperty(
+      "openfreemap-coastline",
+      "line-color",
+      pal.globalLandOutline,
+    );
+  }
+  [
+    "country-outline-line",
+    "country-border-land",
+    "country-border-maritime",
+  ].forEach((id) => {
+    if (map.getLayer(id))
+      map.setPaintProperty(id, "line-color", pal.countryBorder);
+  });
+  const baseLabelHalo =
+    State.palette === "night"
+      ? "rgba(8, 12, 20, 0.85)"
+      : State.palette === "dusk"
+        ? "rgba(24, 32, 45, 0.85)"
+        : "rgba(255, 255, 255, 0.88)";
+  if (map.getLayer("openfreemap-water-labels")) {
+    map.setPaintProperty(
+      "openfreemap-water-labels",
+      "text-color",
+      State.palette === "day" ? pal.label : "#93c5fd",
+    );
+    map.setPaintProperty(
+      "openfreemap-water-labels",
+      "text-halo-color",
+      baseLabelHalo,
+    );
+  }
+  if (map.getLayer("openfreemap-place-labels")) {
+    map.setPaintProperty(
+      "openfreemap-place-labels",
+      "text-color",
+      State.palette === "day" ? pal.label : "#e2e8f0",
+    );
+    map.setPaintProperty(
+      "openfreemap-place-labels",
+      "text-halo-color",
+      baseLabelHalo,
+    );
+  }
+
+  // Local Scenario Land Polygons (LNDARE)
+  map.setPaintProperty("land-areas-fill", "fill-color", pal.land);
+  map.setPaintProperty("land-areas-fill", "fill-opacity", 1);
+  if (map.getLayer("land-areas-outline")) {
+    map.setPaintProperty("land-areas-outline", "line-color", pal.landOutline);
+  }
+  if (map.getLayer("tss-lanes-fill"))
+    map.setPaintProperty("tss-lanes-fill", "fill-color", pal.tss);
+  if (map.getLayer("tss-lanes-outline"))
+    map.setPaintProperty("tss-lanes-outline", "line-color", pal.tss);
+  if (map.getLayer("tss-separation-outline"))
+    map.setPaintProperty("tss-separation-outline", "line-color", pal.tss);
+  if (map.getLayer("hazards-wrecks-circles"))
+    map.setPaintProperty("hazards-wrecks-circles", "circle-color", pal.hazard);
+  if (map.getLayer("route-legs-line"))
+    map.setPaintProperty("route-legs-line", "line-color", pal.route);
+  if (map.getLayer("route-waypoints-circles"))
+    map.setPaintProperty("route-waypoints-circles", "circle-color", pal.route);
+  if (map.getLayer("route-corridors-fill")) {
+    map.setPaintProperty("route-corridors-fill", "fill-color", pal.corridor);
+    map.setPaintProperty(
+      "route-corridors-fill",
+      "fill-outline-color",
+      pal.corridorBorder,
+    );
+  }
+  if (map.getLayer("route-corridors-outline"))
+    map.setPaintProperty(
+      "route-corridors-outline",
+      "line-color",
+      pal.corridorBorder,
+    );
+  if (map.getLayer("plotting-line"))
+    map.setPaintProperty("plotting-line", "line-color", pal.route);
+  if (map.getLayer("nogo-fill")) {
+    map.setPaintProperty("nogo-fill", "fill-color", pal.nogo);
+    map.setPaintProperty("nogo-fill", "fill-outline-color", pal.nogoBorder);
+  }
+  if (map.getLayer("nogo-line"))
+    map.setPaintProperty("nogo-line", "line-color", pal.nogoBorder);
+  if (map.getLayer("nogo-labels")) {
+    map.setPaintProperty("nogo-labels", "text-color", pal.nogoBorder);
+    map.setPaintProperty("nogo-labels", "text-halo-color", baseLabelHalo);
+  }
+  if (map.getLayer("nav-markers-text")) {
+    map.setPaintProperty("nav-markers-text", "text-color", pal.label);
+    map.setPaintProperty("nav-markers-text", "text-halo-color", baseLabelHalo);
+  }
+  if (map.getLayer("scenario-vessel-heading-line")) {
+    map.setPaintProperty(
+      "scenario-vessel-heading-line",
+      "line-color",
+      State.palette === "night" ? "#38bdf8" : "#0f766e",
+    );
+  }
+  if (map.getLayer("scenario-vessel-hull-outline")) {
+    map.setPaintProperty(
+      "scenario-vessel-hull-outline",
+      "line-color",
+      State.palette === "night" ? "#38bdf8" : "#0369a1",
+    );
+  }
+  const labelHalo =
+    State.palette === "night"
+      ? "#080c14"
+      : State.palette === "dusk"
+        ? "#18202d"
+        : "#ffffff";
+  if (map.getLayer("chart-labels")) {
+    const isDarkText = State.palette === "night" || State.palette === "dusk";
+    map.setPaintProperty("chart-labels", "text-color", [
+      "case",
+      [
+        "in",
+        ["get", "S57_CLASS"],
+        ["literal", ["TSS_LABEL", "TSSLPT", "TSEZNE", "PRCARE"]],
+      ],
+      isDarkText ? "#e879f9" : "#8B2D84",
+      ["in", ["get", "S57_CLASS"], ["literal", ["WRECKS", "UWTROC", "OBSTRN"]]],
+      isDarkText ? "#fb923c" : "#B85418",
+      pal.label,
+    ]);
+    map.setPaintProperty("chart-labels", "text-halo-color", labelHalo);
+  }
+  if (map.getLayer("depth-areas-labels")) {
+    map.setPaintProperty(
+      "depth-areas-labels",
+      "text-color",
+      State.palette === "day" ? pal.label : "#bae6fd",
+    );
+    map.setPaintProperty("depth-areas-labels", "text-halo-color", labelHalo);
+  }
+  if (map.getLayer("soundings-labels")) {
+    const isDay = State.palette === "day";
+    const safeSoundingColor = isDay
+      ? pal.label
+      : State.palette === "dusk"
+        ? "#cbd5e1"
+        : "#94a3b8";
+    const shallowSoundingColor = isDay ? pal.label : "#60a5fa";
+    const soundingHalo = isDay ? "rgba(255, 255, 255, 0.90)" : labelHalo;
+
+    map.setPaintProperty("soundings-labels", "text-color", [
+      "case",
+      [
+        "<",
+        [
+          "to-number",
+          [
+            "coalesce",
+            ["get", "DEPTH"],
+            ["get", "VALSOU"],
+            ["get", "DRVAL1"],
+            0,
+          ],
+        ],
+        safetyDepth,
+      ],
+      shallowSoundingColor,
+      safeSoundingColor,
+    ]);
+    map.setPaintProperty("soundings-labels", "text-halo-color", soundingHalo);
+    map.setLayoutProperty("soundings-labels", "text-font", [
+      "case",
+      [
+        "<",
+        [
+          "to-number",
+          [
+            "coalesce",
+            ["get", "DEPTH"],
+            ["get", "VALSOU"],
+            ["get", "DRVAL1"],
+            0,
+          ],
+        ],
+        safetyDepth,
+      ],
+      ["literal", ["Noto Sans Bold"]],
+      ["literal", ["Noto Sans Regular"]],
+    ]);
+  }
+  if (map.getLayer("pi-lines-line"))
+    map.setPaintProperty("pi-lines-line", "line-color", pal.piLine);
+  if (map.getLayer("pi-perpendicular-ticks"))
+    map.setPaintProperty("pi-perpendicular-ticks", "line-color", pal.piTick);
+  if (map.getLayer("pi-landmark-rings"))
+    map.setPaintProperty(
+      "pi-landmark-rings",
+      "circle-stroke-color",
+      pal.piTick,
+    );
+  if (map.getLayer("pi-lines-labels")) {
+    map.setPaintProperty("pi-lines-labels", "text-color", pal.piLine);
+    map.setPaintProperty("pi-lines-labels", "text-halo-color", labelHalo);
+  }
+  if (map.getLayer("pi-preview-line"))
+    map.setPaintProperty("pi-preview-line", "line-color", pal.piLine);
+  if (map.getLayer("pi-preview-tick"))
+    map.setPaintProperty("pi-preview-tick", "line-color", pal.piTick);
+  if (map.getLayer("pi-preview-label")) {
+    map.setPaintProperty("pi-preview-label", "text-color", pal.piLine);
+    map.setPaintProperty("pi-preview-label", "text-halo-color", labelHalo);
+  }
+}
+
+export function syncChartLabelsFilter() {
+  if (!map || !map.getLayer("chart-labels")) return;
+  const hiddenClasses = ["DEPARE", "SOUNDG"];
+  if (State.layerVisibility?.land === false) {
+    hiddenClasses.push("LNDARE");
+  }
+  if (
+    State.layerVisibility?.tss === false ||
+    State.displayCategory === "base"
+  ) {
+    hiddenClasses.push("TSS_LABEL", "TSSLPT", "TSEZNE", "PRCARE");
+  }
+  if (
+    State.layerVisibility?.hazards === false ||
+    State.displayCategory === "base"
+  ) {
+    hiddenClasses.push("WRECKS", "UWTROC", "OBSTRN");
+  }
+  if (
+    State.layerVisibility?.atons === false ||
+    State.displayCategory === "base"
+  ) {
+    hiddenClasses.push("LIGHT", "BOYSAW", "BOYLAT", "BOYCAR", "PILBOP");
+  }
+  map.setFilter("chart-labels", [
+    "all",
+    ["!", ["in", ["get", "S57_CLASS"], ["literal", hiddenClasses]]],
+    [
+      "any",
+      ["has", "NAME"],
+      ["has", "name"],
+      ["has", "OBJNAM"],
+      ["has", "LABEL"],
+    ],
+  ]);
+}
+
+export function syncSoundingsVisibility() {
+  if (!map || !map.getLayer("soundings-labels")) return;
+  const showStd = State.displayCategory !== "base";
+  const showSoundings = State.layerVisibility?.soundings !== false && showStd;
+  map.setLayoutProperty(
+    "soundings-labels",
+    "visibility",
+    showSoundings ? "visible" : "none",
+  );
+}
+
+export function syncChartLayersVisibility() {
+  if (!map) return;
+  const isBase = State.displayCategory === "base";
+  const stdGatedKeys = new Set(["soundings", "atons", "hazards", "tss"]);
+
+  Object.entries(CHART_LAYER_GROUPS).forEach(([key, layerIds]) => {
+    const enabled = State.layerVisibility?.[key] !== false;
+    const visible = enabled && (!isBase || !stdGatedKeys.has(key));
+    layerIds.forEach((layerId) => {
+      if (map.getLayer(layerId)) {
+        map.setLayoutProperty(
+          layerId,
+          "visibility",
+          visible ? "visible" : "none",
+        );
+      }
+    });
+  });
+
+  syncChartLabelsFilter();
+}
+
+let isSuppressingBaseLines = false;
+
+export function hideBaseMapAdminAndMaritimeBorders() {
+  if (!map || isSuppressingBaseLines || typeof map.getStyle !== "function")
+    return;
+  const style = map.getStyle();
+  if (!style || !Array.isArray(style.layers)) return;
+
+  const localProtectedSources = new Set([
+    "chart-source",
+    "route-corridors-source",
+    "route-legs-source",
+    "route-waypoints-source",
+    "route-selection-source",
+    "route-hazards-source",
+    "insert-preview-source",
+    "nogo-source",
+    "nav-markers-source",
+    "pi-lines-source",
+    "pi-preview-source",
+    "measure-source",
+    "plotting-line-source",
+    "scenario-bounds-source",
+    "scenario-vessel-source",
+    "country-border-source",
+    "country-outline-source",
+  ]);
+  const hiddenBasePattern =
+    /boundary|admin|border|maritime|country|state|province|rail|road|bridge|aeroway|waterway/i;
+
+  isSuppressingBaseLines = true;
+  try {
+    style.layers.forEach((layer) => {
+      if (!layer || !layer.id) return;
+      if (localProtectedSources.has(layer.source)) return;
+      const layerId = String(layer.id || "");
+      const sourceLayer = String(layer["source-layer"] || "");
+      if (
+        layer.type === "line" ||
+        hiddenBasePattern.test(layerId) ||
+        hiddenBasePattern.test(sourceLayer)
+      ) {
+        if (map.getLayoutProperty(layer.id, "visibility") !== "none") {
+          map.setLayoutProperty(layer.id, "visibility", "none");
+        }
+      }
+    });
+  } finally {
+    isSuppressingBaseLines = false;
+  }
+}
+
+export function applyDisplayCategory(cat) {
+  State.displayCategory = cat;
+  if (!map) return;
+
+  const showAll = cat === "all";
+  const showStd = cat === "standard" || showAll;
+
+  if (map.getLayer("openfreemap-water-labels"))
+    map.setLayoutProperty(
+      "openfreemap-water-labels",
+      "visibility",
+      showStd ? "visible" : "none",
+    );
+  if (map.getLayer("openfreemap-place-labels"))
+    map.setLayoutProperty(
+      "openfreemap-place-labels",
+      "visibility",
+      showStd ? "visible" : "none",
+    );
+  if (map.getLayer("chart-labels"))
+    map.setLayoutProperty(
+      "chart-labels",
+      "visibility",
+      showStd || State.layerVisibility?.land !== false ? "visible" : "none",
+    );
+  syncChartLayersVisibility();
+}
+
+export function updatePlottingLine(p1, p2) {
+  if (!map || !map.getSource("plotting-line-source")) return;
+  map.getSource("plotting-line-source").setData({
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [p1, p2] },
+      },
+    ],
+  });
+}
+
+export function clearPlottingLine() {
+  if (!map || !map.getSource("plotting-line-source")) return;
+  map
+    .getSource("plotting-line-source")
+    .setData({ type: "FeatureCollection", features: [] });
+}
+
+export function updateMeasureLine(p1, p2, brg = 0, dist = 0) {
+  if (!map || !map.getSource("measure-source")) return;
+
+  const lineFeature = {
+    type: "Feature",
+    geometry: { type: "LineString", coordinates: [p1, p2] },
+  };
+
+  const midPoint = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+  const labelFeature = {
+    type: "Feature",
+    properties: {
+      label: dist > 0.01 ? `${brg.toFixed(1)}°T · ${dist.toFixed(2)} NM` : "",
+    },
+    geometry: { type: "Point", coordinates: midPoint },
+  };
+
+  map.getSource("measure-source").setData({
+    type: "FeatureCollection",
+    features: [lineFeature, labelFeature],
+  });
+}
+
+export function renderNoGoAreas() {
+  if (!map || !map.getSource("nogo-source")) return;
+  const features = (State.noGoAreas || [])
+    .map((ng) => ng?.feature || ng?.polygon)
+    .filter((f) => f && f.geometry);
+  map.getSource("nogo-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function renderInProgressNoGo(vertices, cursorCoord = null) {
+  if (!map || !map.getSource("nogo-source")) return;
+  const features = (State.noGoAreas || [])
+    .map((ng) => ng?.feature || ng?.polygon)
+    .filter((f) => f && f.geometry);
+  const previewVerts =
+    Array.isArray(cursorCoord) &&
+    cursorCoord.length >= 2 &&
+    vertices.length >= 1
+      ? [...vertices, cursorCoord]
+      : [...vertices];
+
+  if (previewVerts.length >= 2) {
+    features.push({
+      type: "Feature",
+      properties: { name: "DRAWING NO-GO AREA" },
+      geometry: {
+        type: previewVerts.length >= 3 ? "Polygon" : "LineString",
+        coordinates:
+          previewVerts.length >= 3
+            ? [[...previewVerts, previewVerts[0]]]
+            : previewVerts,
+      },
+    });
+  }
+
+  map.getSource("nogo-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function updateInsertPreview(coord, label = "INSERT WP") {
+  if (!map || !map.getSource("insert-preview-source")) return;
+  map.getSource("insert-preview-source").setData({
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { label },
+        geometry: { type: "Point", coordinates: coord },
+      },
+    ],
+  });
+}
+
+export function clearInsertPreview() {
+  if (!map || !map.getSource("insert-preview-source")) return;
+  map.getSource("insert-preview-source").setData({
+    type: "FeatureCollection",
+    features: [],
+  });
+}
+
+export function updateRouteSelectionLayer() {
+  if (!map || !map.getSource("route-selection-source")) return;
+  const features = [];
+
+  if (
+    State.selectedWaypointIndex !== null &&
+    State.selectedWaypointIndex >= 0 &&
+    State.selectedWaypointIndex < State.waypoints.length
+  ) {
+    const wp = State.waypoints[State.selectedWaypointIndex];
+    features.push({
+      type: "Feature",
+      properties: { kind: "selected-wp", index: State.selectedWaypointIndex },
+      geometry: { type: "Point", coordinates: [wp.lon, wp.lat] },
+    });
+  }
+
+  if (
+    State.selectedLegIndex !== null &&
+    State.selectedLegIndex >= 0 &&
+    State.selectedLegIndex < State.waypoints.length - 1
+  ) {
+    const wp1 = State.waypoints[State.selectedLegIndex];
+    const wp2 = State.waypoints[State.selectedLegIndex + 1];
+    features.push({
+      type: "Feature",
+      properties: { kind: "selected-leg", legIndex: State.selectedLegIndex },
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [wp1.lon, wp1.lat],
+          [wp2.lon, wp2.lat],
+        ],
+      },
+    });
+  }
+
+  map.getSource("route-selection-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function updateRouteHazardOverlay(alerts = []) {
+  if (!map || !map.getSource("route-hazards-source")) return;
+  const features = [];
+  const addedLegIndices = new Set();
+
+  (alerts || []).forEach((alert) => {
+    if (
+      !alert ||
+      (alert.severity !== "CRITICAL" && alert.severity !== "WARNING")
+    ) {
+      return;
+    }
+    if (
+      typeof alert.legIndex === "number" &&
+      alert.legIndex >= 0 &&
+      alert.legIndex < State.waypoints.length - 1 &&
+      !addedLegIndices.has(alert.legIndex)
+    ) {
+      addedLegIndices.add(alert.legIndex);
+      const wp1 = State.waypoints[alert.legIndex];
+      const wp2 = State.waypoints[alert.legIndex + 1];
+      features.push({
+        type: "Feature",
+        properties: {
+          kind: "hazard-leg",
+          severity: alert.severity,
+          legIndex: alert.legIndex,
+        },
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [wp1.lon, wp1.lat],
+            [wp2.lon, wp2.lat],
+          ],
+        },
+      });
+    }
+    if (
+      Array.isArray(alert.coord) &&
+      alert.coord.length >= 2 &&
+      isFinite(Number(alert.coord[0])) &&
+      isFinite(Number(alert.coord[1]))
+    ) {
+      features.push({
+        type: "Feature",
+        properties: {
+          kind: "hazard-point",
+          severity: alert.severity,
+          title: alert.title || "",
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [Number(alert.coord[0]), Number(alert.coord[1])],
+        },
+      });
+    }
+  });
+
+  map.getSource("route-hazards-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function renderNavMarkers() {
+  if (!map || !map.getSource("nav-markers-source")) return;
+  map.getSource("nav-markers-source").setData({
+    type: "FeatureCollection",
+    features: State.navMarkers,
+  });
+}
+
+export function renderParallelIndexLines() {
+  if (!map || !map.getSource("pi-lines-source")) return;
+  const features = [];
+
+  (State.parallelIndexLines || []).forEach((pi) => {
+    if (
+      !pi ||
+      !Array.isArray(pi.lineCoordinates) ||
+      pi.lineCoordinates.length < 2
+    )
+      return;
+
+    const sharedMeta = {
+      id: pi.id,
+      legIndex: pi.legIndex,
+      legLabel: pi.legLabel,
+      landmarkName: pi.landmarkName,
+      landmarkCoord: JSON.stringify(pi.landmarkCoord),
+      crossRangeNM: pi.crossRangeNM,
+      side: pi.side,
+      course: pi.course,
+      label: pi.label,
+    };
+
+    if (Array.isArray(pi.abeamFootCoord) && Array.isArray(pi.landmarkCoord)) {
+      features.push({
+        type: "Feature",
+        properties: { ...sharedMeta, featureKind: "pi-tick" },
+        geometry: {
+          type: "LineString",
+          coordinates: [pi.abeamFootCoord, pi.landmarkCoord],
+        },
+      });
+    }
+
+    features.push({
+      type: "Feature",
+      properties: { ...sharedMeta, featureKind: "pi-line" },
+      geometry: {
+        type: "LineString",
+        coordinates: pi.lineCoordinates,
+      },
+    });
+
+    if (Array.isArray(pi.landmarkCoord)) {
+      features.push({
+        type: "Feature",
+        properties: { ...sharedMeta, featureKind: "pi-anchor" },
+        geometry: {
+          type: "Point",
+          coordinates: pi.landmarkCoord,
+        },
+      });
+    }
+
+    const labelPt = Array.isArray(pi.labelCoord)
+      ? pi.labelCoord
+      : pi.landmarkCoord;
+    if (Array.isArray(labelPt)) {
+      features.push({
+        type: "Feature",
+        properties: { ...sharedMeta, featureKind: "pi-label" },
+        geometry: {
+          type: "Point",
+          coordinates: labelPt,
+        },
+      });
+    }
+  });
+
+  map.getSource("pi-lines-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function updatePiPreview(legInfo, previewGeom = null) {
+  if (!map || !map.getSource("pi-preview-source")) return;
+  const features = [];
+
+  if (legInfo && Array.isArray(legInfo.p1) && Array.isArray(legInfo.p2)) {
+    features.push({
+      type: "Feature",
+      properties: { featureKind: "selected-leg" },
+      geometry: {
+        type: "LineString",
+        coordinates: [legInfo.p1, legInfo.p2],
+      },
+    });
+  }
+
+  if (
+    previewGeom &&
+    Array.isArray(previewGeom.lineCoordinates) &&
+    previewGeom.lineCoordinates.length >= 2
+  ) {
+    features.push({
+      type: "Feature",
+      properties: { featureKind: "preview-line" },
+      geometry: {
+        type: "LineString",
+        coordinates: previewGeom.lineCoordinates,
+      },
+    });
+    if (
+      Array.isArray(previewGeom.abeamFootCoord) &&
+      Array.isArray(previewGeom.landmarkCoord)
+    ) {
+      features.push({
+        type: "Feature",
+        properties: { featureKind: "preview-tick" },
+        geometry: {
+          type: "LineString",
+          coordinates: [previewGeom.abeamFootCoord, previewGeom.landmarkCoord],
+        },
+      });
+    }
+    const labelPt = Array.isArray(previewGeom.labelCoord)
+      ? previewGeom.labelCoord
+      : previewGeom.landmarkCoord;
+    if (Array.isArray(labelPt)) {
+      features.push({
+        type: "Feature",
+        properties: {
+          featureKind: "preview-label",
+          label: `PI: ${previewGeom.crossRangeNM.toFixed(2)} NM`,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: labelPt,
+        },
+      });
+    }
+  }
+
+  map.getSource("pi-preview-source").setData({
+    type: "FeatureCollection",
+    features,
+  });
+}
+
+export function clearPiPreview() {
+  if (!map || !map.getSource("pi-preview-source")) return;
+  map.getSource("pi-preview-source").setData({
+    type: "FeatureCollection",
+    features: [],
+  });
+}
+
+export function getMapFitPadding() {
+  const drawer =
+    typeof document !== "undefined"
+      ? document.getElementById("right-drawer")
+      : null;
+  const leftSidebar =
+    typeof document !== "undefined"
+      ? document.getElementById("left-toolbar")
+      : null;
+  const isRightDrawerOpen = !!(
+    drawer && !drawer.classList.contains("collapsed")
+  );
+  const isLeftCollapsed = !!(
+    leftSidebar && leftSidebar.classList.contains("collapsed")
+  );
+  const maxSafeRight =
+    typeof window !== "undefined" && window.innerWidth
+      ? Math.max(100, Math.floor(window.innerWidth - 180))
+      : 440;
+  const maxSafeLeft =
+    typeof window !== "undefined" && window.innerWidth
+      ? Math.max(80, Math.floor(window.innerWidth * 0.3))
+      : 262;
+  return {
+    top: 96,
+    bottom: 80,
+    left: isLeftCollapsed ? 84 : Math.min(262, maxSafeLeft),
+    right: isRightDrawerOpen ? Math.min(440, maxSafeRight) : 80,
+  };
+}
+
+export function buildScenarioFitBounds(scenario) {
+  const bounds = new maplibregl.LngLatBounds();
+  if (!scenario) return bounds;
+
+  const extendIfValid = (pt) => {
+    if (!pt) return;
+    const lon = Number(pt.lon ?? pt.lng ?? pt.longitude);
+    const lat = Number(pt.lat ?? pt.latitude);
+    if (isFinite(lon) && isFinite(lat)) {
+      bounds.extend([lon, lat]);
+    }
+  };
+
+  if (scenario.passageBounds) {
+    extendIfValid(scenario.passageBounds.startPoint);
+    extendIfValid(scenario.passageBounds.destinationPoint);
+  }
+  if (Array.isArray(scenario.requiredWaypoints)) {
+    scenario.requiredWaypoints.forEach(extendIfValid);
+  }
+  if (Array.isArray(scenario.referenceLandmarks)) {
+    scenario.referenceLandmarks.forEach(extendIfValid);
+  }
+
+  return bounds;
+}
+
+export function fitRouteInView() {
+  if (!map) return;
+  const padding = getMapFitPadding();
+  const maxZoom = State.activeMapConstraints?.isScenarioLocked
+    ? State.activeMapConstraints.maxZoom
+    : 16;
+
+  if (State.currentScenario?.isLoaded) {
+    const scenarioBounds = buildScenarioFitBounds(State.currentScenario);
+    if (!scenarioBounds.isEmpty()) {
+      const sw = scenarioBounds.getSouthWest();
+      const ne = scenarioBounds.getNorthEast();
+      if (sw.lng === ne.lng && sw.lat === ne.lat) {
+        map.flyTo({
+          center: [sw.lng, sw.lat],
+          zoom: Math.min(maxZoom, 11.5),
+          padding,
+          duration: 800,
+        });
+      } else {
+        map.fitBounds(scenarioBounds, { padding, duration: 800, maxZoom });
+      }
+      return;
+    }
+  }
+
+  const bounds = new maplibregl.LngLatBounds();
+  if (State.waypoints.length > 0) {
+    State.waypoints.forEach((wp) => bounds.extend([wp.lon, wp.lat]));
+    const sw = bounds.getSouthWest();
+    const ne = bounds.getNorthEast();
+    if (sw.lng === ne.lng && sw.lat === ne.lat) {
+      map.flyTo({
+        center: [sw.lng, sw.lat],
+        zoom: Math.min(maxZoom, 11.5),
+        padding,
+        duration: 800,
+      });
+    } else {
+      map.fitBounds(bounds, { padding, duration: 800, maxZoom });
+    }
+  } else if (State.chartData?.features?.length > 0) {
+    try {
+      const bbox = turf.bbox(State.chartData);
+      if (
+        isFinite(bbox[0]) &&
+        isFinite(bbox[1]) &&
+        isFinite(bbox[2]) &&
+        isFinite(bbox[3])
+      ) {
+        map.fitBounds(
+          [
+            [bbox[0], bbox[1]],
+            [bbox[2], bbox[3]],
+          ],
+          { padding, duration: 800, maxZoom },
+        );
+      }
+    } catch (e) {
+      // ignore empty geometry bbox
+    }
+  }
+}

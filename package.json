@@ -1,0 +1,59 @@
+{
+  "name": "mist",
+  "version": "1.0.0",
+  "description": "MIST: Maritime Interactive Simulation Training - Voyage Planning System",
+  "author": "Jemima Saez",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "desktop": "electron .",
+    "test": "node tests/verify_mist.mjs && node tests/verify_server.mjs",
+    "lint": "node --check server.js && node --check server/createServer.js && node --check server/libraryStore.js && node --check server/backupStore.js && node --check js/app.js && node --check js/maplibreGlobal.js && node --check js/libraryValidation.js && node --check js/storage/cachedStorage.js && node --check js/storage/settingsStore.js && node --check js/storage/serverBackupBridge.js && node --check js/storage/persistenceBootstrap.js && node --check js/ui/libraryUI.js && node --check js/data/staticChartData.js && node --check js/state.js && node --check js/persistenceManager.js && node --check js/evaluationEngine.js && node --check js/chartEngine.js && node --check js/chartInspector.js && node --check js/safetySetup.js && node --check js/scheduleManager.js && node --check js/validationEngine.js && node --check js/scenarioManager.js && node --check js/assessmentManager.js && node --check js/ui/toastUI.js && node --check js/ui/toolbarUI.js && node --check js/ui/drawerUI.js && node --check js/ui/assessmentUI.js && node --check js/tools/createRouteTool.js && node --check js/tools/deleteWaypointTool.js && node --check js/tools/historyManager.js && node --check js/tools/insertWaypointTool.js && node --check js/tools/measureTool.js && node --check js/tools/navMarkerTool.js && node --check js/tools/noGoAreaTool.js && node --check js/tools/piLineTool.js && node --check js/tools/selectPanTool.js && node --check electron/main.cjs",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.0.0",
+    "@fontsource/montserrat": "^5.3.0",
+    "@turf/turf": "^7.1.0",
+    "express": "^5.3.0",
+    "maplibre-contour": "^0.1.0",
+    "maplibre-gl": "^6.20.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.mist.voyageplanning",
+    "productName": "MIST",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "css/**/*",
+      "js/**/*",
+      "server/**/*",
+      "server.js",
+      "electron/**/*",
+      "package.json",
+      "!data/**",
+      "!tests/**",
+      "!dist/**",
+      "!**/*.md"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    }
+  }
+}

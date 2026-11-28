@@ -1,0 +1,1365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MIST — Voyage Planning System</title>
+    <meta name="description" content="MIST Maritime Navigation Planner — S-52 voyage plotting, UKC calculations, and automated route safety checking simulator." />
+    <meta property="og:title" content="MIST — Voyage Planning System" />
+    <meta property="og:description" content="MIST Maritime Navigation Planner with S-52 nautical chart plotting, UKC calculations, and automated route safety checks." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Local fonts, MapLibre and Turf (bundled via npm, no CDN) -->
+    <link rel="stylesheet" href="node_modules/@fontsource/jetbrains-mono/500.css" />
+    <link rel="stylesheet" href="node_modules/@fontsource/jetbrains-mono/600.css" />
+    <link rel="stylesheet" href="node_modules/@fontsource/jetbrains-mono/700.css" />
+    <link rel="stylesheet" href="node_modules/@fontsource/montserrat/400.css" />
+    <link rel="stylesheet" href="node_modules/@fontsource/montserrat/500.css" />
+    <link rel="stylesheet" href="node_modules/@fontsource/montserrat/600.css" />
+    <link rel="stylesheet" href="node_modules/@fontsource/montserrat/700.css" />
+    <link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css" />
+    <!-- MapLibre 6 is ESM-only; this module publishes it as window.maplibregl and must stay before js/app.js -->
+    <script type="module" src="js/maplibreGlobal.js"></script>
+    <script src="node_modules/maplibre-contour/dist/index.min.js"></script>
+    <script src="node_modules/@turf/turf/turf.min.js"></script>
+
+    <!-- Application Styles & Day/Dusk/Night S-52 Themes -->
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body class="theme-day">
+    <div id="app-container">
+      <!-- 1. TOP MIST COMMAND BAR -->
+      <header id="top-bar">
+        <div class="brand-group ecdis-brand-zone">
+          <div class="app-title mist-brand-badge" title="MIST — Voyage Planning System">
+            <span class="mist-brand-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+              </svg>
+            </span>
+            <span class="mist-brand-text">
+              <span class="mist-brand-name">MIST</span>
+              <span class="mist-brand-sub">VOYAGE PLANNING SYSTEM</span>
+            </span>
+          </div>
+
+          <div class="ecdis-telemetry-group" id="vesselParticularsBadge" title="Scenario vessel particulars">
+            <span class="name" id="vesselNameBadge">NO SCENARIO LOADED</span>
+            <span class="sep" aria-hidden="true">/</span>
+            <span id="vesselDraftBadge">--m</span>
+            <span class="sep" aria-hidden="true">/</span>
+            <span id="vesselSpeedBadge">-- kts</span>
+          </div>
+
+          <div class="ecdis-telemetry-group passage-bounds-badge" id="passageBoundsBadge" title="Assigned Passage Limits">
+            <span class="readout-key">RTE:</span>
+            <strong id="scenarioStartBadge">UNASSIGNED</strong>
+            <span aria-hidden="true">&rarr;</span>
+            <strong id="scenarioDestBadge">UPLOAD .JSON</strong>
+          </div>
+
+          <div class="ecdis-clock" id="examTimer" title="Assessment Session Countdown">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span id="timerDisplay">00:00</span>
+            <button id="timerToggleBtn" class="row-action-btn" title="Pause/Resume Timer">
+              <svg id="timerIcon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="top-center-controls ecdis-safety-zone">
+          <button type="button" id="safetyReadoutBtn" class="ecdis-digital-btn" title="Click to open UKC &amp; Safety Setup">
+            <span class="readout-key">SAFETY:</span>
+            <span class="readout-val" id="safetyDepthVal">9.8m</span>
+          </button>
+
+          <button type="button" id="xteReadoutBtn" class="ecdis-digital-btn" title="Click to open UKC &amp; XTE Safety Setup">
+            <span class="readout-key">XTE:</span>
+            <span class="readout-val" id="defaultXteVal">0.20 NM</span>
+          </button>
+
+          <button type="button" id="ukcModalBtn" class="ecdis-console-btn" title="Open UKC Calculator &amp; Safety Setup">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 19h16"></path>
+              <path d="M4 15h16"></path>
+              <path d="M12 3v8"></path>
+              <path d="m8 7 4 4 4-4"></path>
+            </svg>
+            <span>UKC</span>
+            <span id="ukcStatusIndicator" class="ukc-mode-tag">[Req]</span>
+          </button>
+        </div>
+
+        <div class="brand-group top-right-controls ecdis-display-zone" aria-label="Chart Controls">
+          <button type="button" id="topChartLayersBtn" class="ecdis-console-btn" title="Open Chart Layers &amp; Visibility Settings (L)">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 12 12 17 22 12"></polyline>
+              <polyline points="2 17 12 22 22 17"></polyline>
+            </svg>
+            <span>Layers</span>
+          </button>
+
+          <div class="segmented-control ecdis-console-group" id="paletteControl" title="ECDIS S-52 Display Palette">
+            <button type="button" class="active" data-palette="day">Day</button>
+            <button type="button" data-palette="dusk">Dusk</button>
+            <button type="button" data-palette="night">Night</button>
+          </div>
+
+          <div class="segmented-control ecdis-console-group" id="displayCategoryControl" title="ECDIS S-52 Display Category">
+            <button type="button" data-cat="base">Base</button>
+            <button type="button" class="active" data-cat="standard">Standard</button>
+            <button type="button" data-cat="all">All</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. CENTER STAGE (DOCKED EXPANDED LEFT SIDEBAR + MAP VIEWPORT + RIGHT WORKSPACE DRAWER) -->
+      <div id="toast-container"></div>
+      <main id="center-stage" class="drawer-collapsed">
+        <!-- FLOATING LEFT VOYAGE-PLANNING TOOLBAR (EXPANDED BY DEFAULT) -->
+        <aside id="left-toolbar" aria-label="Voyage Planning Toolbar">
+          <div class="left-toolbar-header">
+            <span class="left-toolbar-title">Voyage Planning</span>
+            <button type="button" id="leftSidebarToggleBtn" class="left-sidebar-toggle-btn" title="Collapse Sidebar" aria-label="Collapse Sidebar" aria-expanded="true" aria-controls="left-toolbar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <div class="left-toolbar-scroll">
+            <!-- A. NAVIGATION TOOLS -->
+            <div class="tool-group" data-group="navigation">
+              <div class="tool-group-label">Navigation Tools</div>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn active" id="toolSelect" data-mode="select" data-tooltip="Select / Pan (Esc)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"></path>
+                  </svg>
+                  <span class="tool-label">Select / Pan</span>
+                </button>
+                <button type="button" class="tool-btn" id="zoomInBtn" data-tooltip="Zoom In (+)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="11" y1="8" x2="11" y2="14"></line>
+                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span class="tool-label">Zoom In</span>
+                </button>
+                <button type="button" class="tool-btn" id="zoomOutBtn" data-tooltip="Zoom Out (-)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <span class="tool-label">Zoom Out</span>
+                </button>
+                <button type="button" class="tool-btn" id="fitRouteBtn" data-tooltip="Center Chart (F)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                    <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+                    <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+                    <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                    <circle cx="12" cy="12" r="2"></circle>
+                  </svg>
+                  <span class="tool-label">Center Chart</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolCoordInspect" data-mode="coord-inspect" data-tooltip="Coordinate Inspection (C)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="2" x2="12" y2="6"></line>
+                    <line x1="12" y1="18" x2="12" y2="22"></line>
+                    <line x1="2" y1="12" x2="6" y2="12"></line>
+                    <line x1="18" y1="12" x2="22" y2="12"></line>
+                  </svg>
+                  <span class="tool-label">Coordinate Inspection</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-divider"></div>
+
+            <!-- B. ROUTE PLOTTING & WAYPOINT TOOLS -->
+            <div class="tool-group" data-group="route-plotting">
+              <div class="tool-group-label">Route &amp; Waypoint Tools</div>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn" id="toolCreateRoute" data-mode="create-route" data-tooltip="Plot Route (Ctrl+R)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="5" cy="19" r="2"></circle>
+                    <circle cx="19" cy="5" r="2"></circle>
+                    <path d="M7 17 17 7"></path>
+                    <polyline points="13 7 17 7 17 11"></polyline>
+                  </svg>
+                  <span class="tool-label">Plot Route</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolAddWp" data-mode="add-wp" data-tooltip="Add Waypoint (W)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="3" x2="12" y2="7"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                    <line x1="3" y1="12" x2="7" y2="12"></line>
+                    <line x1="17" y1="12" x2="21" y2="12"></line>
+                  </svg>
+                  <span class="tool-label">Add Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolInsertWp" data-mode="insert-wp" data-tooltip="Insert Waypoint (I)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="18" x2="9" y2="12"></line>
+                    <line x1="15" y1="12" x2="21" y2="6"></line>
+                    <path d="M12 7v10"></path>
+                    <path d="M7 12h10"></path>
+                  </svg>
+                  <span class="tool-label">Insert Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolDeleteWp" data-mode="delete-wp" data-tooltip="Delete Waypoint (Del)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                  <span class="tool-label">Delete Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolEditWp" data-mode="edit-wp" data-tooltip="Edit / Select Waypoint (E)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                  </svg>
+                  <span class="tool-label">Edit / Select Waypoint</span>
+                </button>
+                <button type="button" class="tool-btn" id="clearRouteBtn" data-tooltip="Clear Route">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                  </svg>
+                  <span class="tool-label">Clear Route</span>
+                </button>
+                <button type="button" class="tool-btn" id="undoBtn" data-tooltip="Undo (Ctrl+Z)" disabled>
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 7v6h6"></path>
+                    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+                  </svg>
+                  <span class="tool-label">Undo</span>
+                </button>
+                <button type="button" class="tool-btn" id="redoBtn" data-tooltip="Redo (Ctrl+Y)" disabled>
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 7v6h-6"></path>
+                    <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"></path>
+                  </svg>
+                  <span class="tool-label">Redo</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-divider"></div>
+
+            <!-- C. MEASUREMENT & TACTICAL OVERLAYS -->
+            <div class="tool-group" data-group="measurement">
+              <div class="tool-group-label">Measurement &amp; Tactical</div>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn" id="toolMeasureDist" data-mode="measure-dist" data-tooltip="Distance Measurement (M)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 6H3v12h18V6z"></path>
+                    <path d="M7 6v4"></path>
+                    <path d="M12 6v6"></path>
+                    <path d="M17 6v4"></path>
+                  </svg>
+                  <span class="tool-label">Distance Measurement</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolMeasureBrg" data-mode="measure-brg" data-tooltip="Bearing Measurement (B)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polygon points="15.5 8.5 13 13 8.5 15.5 11 11 15.5 8.5"></polygon>
+                  </svg>
+                  <span class="tool-label">Bearing Measurement</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolPiLine" data-mode="pi-line" data-tooltip="Parallel Index Line (X)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="4" y1="18" x2="18" y2="4"></line>
+                    <line x1="8" y1="21" x2="21" y2="8" stroke-dasharray="3 2"></line>
+                    <circle cx="14.5" cy="14.5" r="2.2" fill="currentColor"></circle>
+                  </svg>
+                  <span class="tool-label">Parallel Index Line</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolNoGo" data-mode="no-go" data-tooltip="No-Go Area (N)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 21 8.5 18 20 6 20 3 8.5"></polygon>
+                    <line x1="9" y1="10" x2="15" y2="16"></line>
+                    <line x1="15" y1="10" x2="9" y2="16"></line>
+                  </svg>
+                  <span class="tool-label">No-Go Area</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolMarker" data-mode="marker" data-tooltip="Tactical Nav Marker (P)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  <span class="tool-label">Tactical Nav Marker</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-divider"></div>
+
+            <!-- D. CHART CONTROLS -->
+            <div class="tool-group" data-group="chart-inspection">
+              <div class="tool-group-label">Chart Controls</div>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn" id="toolChartLayers" data-panel="layers" data-tooltip="Chart Layers &amp; Visibility (L)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                    <polyline points="2 12 12 17 22 12"></polyline>
+                    <polyline points="2 17 12 22 22 17"></polyline>
+                  </svg>
+                  <span class="tool-label">Chart Layers &amp; Visibility</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolObjectInfo" data-panel="objects" data-tooltip="Object Information (O)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                  </svg>
+                  <span class="tool-label">Object Information</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolFeatureInspect" data-mode="inspect-feature" data-tooltip="Chart Feature Inspection (K)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    <circle cx="11" cy="11" r="2" fill="currentColor"></circle>
+                  </svg>
+                  <span class="tool-label">Chart Feature Inspection</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolInspectHazards" data-panel="hazards" data-tooltip="Inspect Navigational Hazards (H)">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                  </svg>
+                  <span class="tool-label">Inspect Navigational Hazards</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-divider"></div>
+
+            <!-- E. SCHEDULE & ASSESSMENT REVIEW -->
+            <div class="tool-group" data-group="route-review">
+              <div class="tool-group-label">Schedule &amp; Review</div>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn" id="toolWaypointList" data-panel="wp-list" data-tooltip="Waypoint List">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                    <line x1="8" y1="18" x2="21" y2="18"></line>
+                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                  </svg>
+                  <span class="tool-label">Waypoint List</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolRouteInfo" data-panel="route-info" data-tooltip="Route Information">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <line x1="7" y1="9" x2="17" y2="9"></line>
+                    <line x1="7" y1="13" x2="13" y2="13"></line>
+                    <line x1="7" y1="17" x2="11" y2="17"></line>
+                  </svg>
+                  <span class="tool-label">Route Information</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolRouteReview" data-panel="route-review" data-tooltip="Route Review">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 11l3 3L22 4"></path>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                  </svg>
+                  <span class="tool-label">Route Review</span>
+                </button>
+                <button type="button" class="tool-btn" id="toolHazardWarnings" data-panel="warnings" data-tooltip="Route-Hazard Warnings">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                  <span class="tool-label">Route-Hazard Warnings</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="tool-divider"></div>
+
+            <!-- F. DATA, LIBRARY & BACKUPS -->
+            <div class="tool-group" data-group="data-library">
+              <div class="tool-group-label">Data &amp; Library</div>
+              <div class="tool-group-list">
+                <button type="button" class="tool-btn" id="toolLibrary" data-panel="library" data-tooltip="JSON Library &amp; Backups">
+                  <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                    <line x1="9" y1="7" x2="16" y2="7"></line>
+                    <line x1="9" y1="11" x2="14" y2="11"></line>
+                  </svg>
+                  <span class="tool-label">JSON Library &amp; Backups</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <div id="sidebar-floating-tooltip" role="tooltip" aria-hidden="true"></div>
+
+        <div id="map-viewport">
+          <div id="map"></div>
+
+          <!-- MEASURE EBL & VRM HUD -->
+          <div id="caliper-hud">
+            <div id="caliperHudTitle" style="font-weight:700; color:var(--text-primary); margin-bottom:2px;">EBL / VRM MEASUREMENT</div>
+            <div id="caliperRowDist" class="caliper-row">Range: <span id="caliperDist" style="color:var(--accent); font-weight:700;">0.00 NM</span> (<span id="caliperMeters">0 m</span>)</div>
+            <div id="caliperRowBrg" class="caliper-row">True Bearing: <span id="caliperBearing" style="color:var(--text-primary); font-weight:700;">000.0°T</span> (Recip: <span id="caliperRecip">180.0°T</span>)</div>
+            <div>Steaming Time @ <span id="caliperSpeedRef">10.0</span> kts: <span id="caliperTime">00h 00m</span></div>
+          </div>
+
+        <!-- FLOATING BOTTOM-LEFT CURSOR STATUS PILL -->
+        <div id="cursor-nav-pill">
+          <div class="coord-item">
+            <span>POS:</span>
+            <span class="val" id="cursorLatLon">13° 25.800' N, 121° 50.400' E</span>
+          </div>
+          <div class="coord-item" id="plottingHud" style="display:none;">
+            <span>LEG:</span>
+            <span class="val" id="plotBearingDist">085.4°T · 2.15 NM</span>
+          </div>
+          <div class="coord-item">
+            <span>SCALE:</span>
+            <span class="val" id="chartScaleDisplay">1:50,000</span>
+          </div>
+          <div class="coord-item zoom-lock-item" id="zoomLimitIndicator" style="display:none;">
+            <span class="zoom-lock-badge" id="zoomLimitBadge"></span>
+          </div>
+        </div>
+
+          <!-- Toggle Button for Right Workspace Drawer -->
+          <button type="button" id="drawer-toggle-btn" title="Expand Workspace Drawer" aria-expanded="false" aria-controls="right-drawer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 3. RIGHT COLLAPSIBLE WORKSPACE DRAWER (COLLAPSED BY DEFAULT, TAB 1: ASSESSMENT PANEL) -->
+        <aside id="right-drawer" class="collapsed">
+          <div class="drawer-tabs">
+            <button type="button" class="drawer-tab active" data-tab="briefing">
+              <span>Assessment</span>
+            </button>
+            <button type="button" class="drawer-tab" data-tab="schedule">
+              <span>Schedule</span>
+              <span class="badge" id="wpCountBadge">0</span>
+            </button>
+            <button type="button" class="drawer-tab" data-tab="safety">
+              <span>Route Review</span>
+              <span class="badge" id="safetyAlertsBadge">0</span>
+            </button>
+            <button type="button" class="drawer-tab" data-tab="export">
+              <span>Submit &amp; Export</span>
+            </button>
+          </div>
+
+          <!-- TAB 1: ASSESSMENT PANEL (IMPORT, INSTRUCTIONS, DURATION, START, TIMER) -->
+          <div class="drawer-content active" id="tabBriefing">
+            <div class="drawer-area-banner">
+              <span>Assessment Panel</span>
+              <span class="scenario-status-pill" id="scenLoadedStatusBadge">NO SCENARIO</span>
+            </div>
+
+            <!-- 1. Trainee & Scenario Setup -->
+            <div class="scenario-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="scenario-section-title">1. Import Assessment &amp; Trainee Info</span>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="scenTraineeNameInput">Trainee Name</label>
+                  <input type="text" id="scenTraineeNameInput" class="form-input" placeholder="e.g. Cdt. Juan Dela Cruz" />
+                </div>
+                <div class="form-field">
+                  <label for="scenStudentIdInput">Student ID</label>
+                  <input type="text" id="scenStudentIdInput" class="form-input font-mono" placeholder="e.g. MAR-2026-0142" />
+                </div>
+              </div>
+
+              <div class="scenario-dropzone scenario-dropzone-compact" id="scenarioDropzone" tabindex="0" role="button" aria-label="Upload Scenario File (.json)">
+                <div class="scenario-dropzone-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span class="scenario-dropzone-hint">Drop <code>.json</code> file or</span>
+                  <button type="button" class="btn btn-primary btn-sm" id="browseLocalScenarioBtn">
+                    Upload Scenario File (.json)
+                  </button>
+                </div>
+                <input type="file" id="localScenarioFileInput" accept=".json" style="display:none;" />
+              </div>
+
+              <div class="scenario-practice-row">
+                <button type="button" class="btn btn-sm scenario-practice-btn" id="loadPracticeEstiMarBtn" title="Load built-in ESTI-MAR 0065 Gibraltar Strait practice scenario">
+                  Load Practice: ESTI-MAR 0065
+                </button>
+                <button type="button" class="btn btn-sm scenario-download-icon-btn" id="downloadTemplateScenarioBtn" title="Download ESTI-MAR 0065 as .json" aria-label="Download ESTI-MAR 0065 as .json">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                </button>
+              </div>
+
+              <div class="upload-feedback" id="localScenarioFeedback" role="alert"></div>
+            </div>
+
+            <!-- 2. Scenario Instructions, Duration & Start Assessment -->
+            <div class="scenario-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span class="scenario-section-title">2. Instructions, Duration &amp; Start Assessment</span>
+              </div>
+
+              <div id="briefingEmptyNotice" class="briefing-empty-prompt">
+                Select or upload an assessment JSON file above to view scenario instructions, duration, and vessel details.
+              </div>
+
+              <div id="briefingDetailsWrapper" style="display:none; flex-direction:column; gap:10px;">
+                <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); line-height:1.35;" id="briefingScenarioTitle">&mdash;</div>
+
+                <div class="briefing-grid-2">
+                  <div class="briefing-card">
+                    <span class="briefing-label">VESSEL NAME</span>
+                    <strong class="briefing-value" id="briefingVesselName">&mdash;</strong>
+                  </div>
+                  <div class="briefing-card">
+                    <span class="briefing-label">DRAFT</span>
+                    <strong class="briefing-value accent font-mono" id="briefingVesselDraft">&mdash;</strong>
+                  </div>
+                  <div class="briefing-card">
+                    <span class="briefing-label">SPEED</span>
+                    <strong class="briefing-value font-mono" id="briefingVesselSpeed">&mdash;</strong>
+                  </div>
+                  <div class="briefing-card">
+                    <span class="briefing-label">DEPARTURE TIME</span>
+                    <strong class="briefing-value font-mono" id="briefingDepartureTime">&mdash;</strong>
+                  </div>
+                  <div class="briefing-card">
+                    <span class="briefing-label">ASSESSMENT DURATION</span>
+                    <strong class="briefing-value accent font-mono" id="briefingDuration">&mdash;</strong>
+                  </div>
+                  <div class="briefing-card">
+                    <span class="briefing-label">ASSESSMENT TIMER</span>
+                    <strong class="briefing-value font-mono" id="briefingTimerReadout">00:00</strong>
+                  </div>
+                </div>
+
+                <ul class="briefing-instructions-list" id="briefingScenarioInstructions"></ul>
+
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:2px;">
+                  <button type="button" class="btn btn-primary btn-sm" id="briefingStartTimerBtn">
+                    Start Assessment &amp; Plot Route &rarr;
+                  </button>
+                  <button type="button" class="btn btn-sm" id="clearScenarioBtn" title="Unload scenario and return to free-plot mode (zoom 3–18)">
+                    Clear Scenario
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Advanced: Load Separate GeoJSON Chart -->
+            <details class="advanced-chart-details">
+              <summary class="advanced-chart-summary">Advanced: Load Separate GeoJSON Chart</summary>
+              <div class="advanced-chart-body">
+                <div style="font-size:11px; color:var(--text-secondary);">
+                  Active Chart: <strong id="scenChartSourceName" style="color:var(--text-primary);">Base Chart: Marinduque / Tayabas Bay</strong>
+                  <span id="scenChartFeatureCount" style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted);">(0 features)</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" id="scenImportChartBtn" title="Upload a separate custom S-57 converted GeoJSON chart file">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span>Upload Chart (.geojson)</span>
+                  </button>
+                  <button type="button" class="btn btn-sm" id="scenClearChartBtn" style="display:none;" title="Revert to default Marinduque / Tayabas Bay base chart">
+                    Reset Base Chart
+                  </button>
+                  <input type="file" id="chartFileInput" accept=".json,.geojson" style="display:none;" />
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- TAB 2: PASSAGE PLAN SCHEDULE -->
+          <div class="drawer-content" id="tabSchedule">
+            <div class="summary-banner">
+              <div class="summary-item">
+                <span class="label">Total Dist</span>
+                <span class="val" id="totalDistVal">0.00 NM</span>
+              </div>
+              <div class="summary-item">
+                <span class="label">Time Underway</span>
+                <span class="val" id="totalTimeVal">00h 00m</span>
+              </div>
+              <div class="summary-item">
+                <span class="label">Final ETA</span>
+                <span class="val" id="finalEtaVal">08:00</span>
+              </div>
+            </div>
+
+            <div id="selectedWpInfoPanel" class="wp-inspector-panel"></div>
+
+            <div class="table-wrapper">
+              <table class="passage-table" id="passageTable">
+                <thead>
+                  <tr>
+                    <th style="width: 28px; text-align:center;">#</th>
+                    <th style="width: 82px;">Name</th>
+                    <th style="width: 110px;">Lat / Lon</th>
+                    <th style="width: 48px;">Co (°T)</th>
+                    <th style="width: 52px;">Dist</th>
+                    <th style="width: 48px;">Spd</th>
+                    <th style="width: 96px;">XTE (P / S)</th>
+                    <th style="width: 48px;">ETA</th>
+                    <th style="width: 48px; text-align:center;">Seq</th>
+                  </tr>
+                </thead>
+                <tbody id="passageTableBody">
+                  <!-- Dynamically populated rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-size:11px; color:var(--text-muted);">Edit cells directly or use &uarr;/&darr; to resequence.</span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" id="reverseRouteBtn" class="btn btn-sm" title="Reverse waypoint order">Reverse</button>
+                <button type="button" id="addWpManualBtn" class="btn">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add WP</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: ASSESSMENT CONTROLS — ROUTE VALIDATION -->
+          <div class="drawer-content" id="tabSafety">
+            <div class="drawer-area-banner">
+              <span>Assessment Controls · Route Validation</span>
+            </div>
+
+            <div class="safety-summary-strip">
+              <div>
+                <div style="font-size:12px; font-weight:700; color:var(--text-primary);" id="safetyStatusTitle">Safety Status: Unchecked</div>
+                <div style="font-size:11px; color:var(--text-secondary);" id="safetyStatusSubtitle">Run spatial check to validate against bathymetry and hazards</div>
+              </div>
+              <button type="button" id="runSafetyCheckBtn" class="btn btn-primary">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                <span>Run Check</span>
+              </button>
+            </div>
+
+            <div id="safetyMatrixCompact" class="safety-matrix-compact" style="display:none;"></div>
+
+            <div style="display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span style="font-size:11px; font-weight:600; color:var(--text-muted);">Filter:</span>
+                <div class="segmented-control" id="safetyFilterControl">
+                  <button type="button" class="active" data-filter="all">All</button>
+                  <button type="button" data-filter="critical">Critical</button>
+                  <button type="button" data-filter="warning">Warning</button>
+                </div>
+              </div>
+              <button type="button" id="safetyProceedSubmitBtn" class="btn btn-sm" title="Go to Assessment Submission, Results &amp; Reports">
+                Submit &amp; Results &rarr;
+              </button>
+            </div>
+
+            <div id="safetyAlertsList" style="display:flex; flex-direction:column; gap:8px; overflow-y:auto;">
+              <!-- Safety alerts injected here -->
+              <div style="text-align:center; padding:30px 10px; color:var(--text-muted); font-size:11px;">
+                No route safety checks performed yet. Click "Run Check" to evaluate legs and XTE corridors.
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: ASSESSMENT CONTROLS — SUBMISSION, RESULTS, REPORTS & GPX -->
+          <div class="drawer-content" id="tabExport">
+            <div class="drawer-area-banner">
+              <span>Assessment Controls · Submission &amp; Reports</span>
+            </div>
+
+            <div class="export-group" style="border-color:var(--accent);">
+              <div class="export-group-title" style="color:var(--accent);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <span>Practical Assessment Submission &amp; Results</span>
+              </div>
+              <div class="export-group-desc">
+                Finalize appraisal and planning. Executes the 9-point Turf.js spatial safety checks, evaluates against the loaded rubric, locks the route, and opens results.
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="submitAssessmentBtn" class="btn btn-primary" style="background-color:#0284c7; border-color:#0284c7; flex:1;">
+                  Submit Assessment
+                </button>
+                <button type="button" id="viewResultsBtn" class="btn" title="Open latest assessment results and rubric breakdown">
+                  View Results
+                </button>
+              </div>
+            </div>
+
+            <div class="export-group">
+              <div class="export-group-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                  <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                <span>IMO A.893(21) Passage Plan Report</span>
+              </div>
+              <div class="export-group-desc">
+                Generate official printable passage plan documentation with under-keel clearance calculation summary, waypoint schedule, and assessor sign-off sheets.
+              </div>
+              <button type="button" id="exportReportBtn" class="btn">View Printable Plan (PDF)</button>
+            </div>
+
+            <div class="export-group">
+              <div class="export-group-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export Nautical Route (.GPX)</span>
+              </div>
+              <div class="export-group-desc">
+                Export standard maritime GPS Exchange Format containing waypoints, leg courses, speeds, and cross-track error corridors for import into OpenCPN, Furuno, or Transas ECDIS consoles.
+              </div>
+              <button type="button" id="exportGpxBtn" class="btn">Download .GPX File</button>
+            </div>
+          </div>
+      </main>
+
+      <!-- MODAL: UKC CALCULATOR -->
+      <div class="modal-overlay" id="ukcModal">
+        <div class="modal-box" style="max-width: 600px;">
+          <div class="modal-header">
+            <div class="modal-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 19h16"></path>
+                <path d="M4 15h16"></path>
+                <path d="M12 3v8"></path>
+                <path d="m8 7 4 4 4-4"></path>
+              </svg>
+              <span>UKC &amp; Safety Depth / XTE Setup</span>
+            </div>
+            <button class="modal-close" id="ukcCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body">
+            <!-- UKC Requirement Toggle -->
+            <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-panel-subtle); padding:8px 12px; border-radius:4px; border:1px solid var(--border-color);">
+              <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="ukcModalEnforceCheckbox" checked />
+                <span>Require UKC Calculation in Practical Assessment Evaluation</span>
+              </label>
+              <span id="ukcModalPolicyText" style="font-size:11px; color:var(--accent); font-weight:700;">Mandatory Policy</span>
+            </div>
+
+            <!-- Mathematical Formulation Banner -->
+            <div class="formula-display" style="border-color:var(--accent); background:var(--accent-bg);">
+              <div style="font-weight:700; color:var(--text-primary); font-size:11px; text-transform:uppercase; letter-spacing:0.04em;">
+                IHO &amp; IMO Standard Safety Depth Equation:
+              </div>
+              <div style="font-size:13px; font-weight:700; color:var(--accent);">
+                Safety Depth = Static Draft + Gross UKC Margin + Squat + CATZOC Allowance &minus; Height of Tide
+              </div>
+            </div>
+
+            <!-- Configurable Input Parameters -->
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+              <div class="form-field">
+                <label style="font-size:11px; font-weight:600;">Static Vessel Draft (m):</label>
+                <input type="number" id="ukcDraftInput" value="7.5" step="0.1" min="1" max="25" class="form-input font-mono" />
+              </div>
+
+              <div class="form-field">
+                <label style="font-size:11px; font-weight:600;">Gross UKC Policy:</label>
+                <select id="ukcPolicyTypeSelect" class="form-input" style="font-size:11px;">
+                  <option value="percent">Percentage of Draft (15% Fairway / 10% Berth)</option>
+                  <option value="fixed">Fixed Minimum Clearance Margin</option>
+                </select>
+              </div>
+
+              <div class="form-field" id="ukcPercentField">
+                <label style="font-size:11px; font-weight:600;">Required UKC (%):</label>
+                <input type="number" id="ukcPercentInput" value="15" step="1" min="5" max="30" class="form-input font-mono" />
+              </div>
+
+              <div class="form-field" id="ukcFixedField" style="display:none;">
+                <label style="font-size:11px; font-weight:600;">Fixed UKC Margin (m):</label>
+                <input type="number" id="ukcFixedInput" value="1.50" step="0.1" min="0.5" max="5.0" class="form-input font-mono" />
+              </div>
+
+              <div class="form-field">
+                <label style="font-size:11px; font-weight:600;">Estimated Hydrodynamic Squat (m):</label>
+                <input type="number" id="ukcSquatInput" value="0.6" step="0.1" min="0" max="3" class="form-input font-mono" />
+              </div>
+
+              <div class="form-field">
+                <label style="font-size:11px; font-weight:600;">CATZOC Bathymetric Allowance (m):</label>
+                <select id="ukcCatzocSelect" class="form-input font-mono" style="font-size:11px;">
+                  <option value="0.50">CATZOC A1 (±0.50m - Full Seafloor Search)</option>
+                  <option value="1.00">CATZOC A2 (±1.00m - Controlled Bathymetry)</option>
+                  <option value="1.50">CATZOC B (±1.50m - Unsystematic Survey)</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label style="font-size:11px; font-weight:600;">Height of Tide (m) [LAT Datum]:</label>
+                <input type="number" id="ukcTideInput" value="0.0" step="0.1" min="-2" max="10" class="form-input font-mono" />
+              </div>
+
+              <div class="form-field">
+                <label style="font-size:11px; font-weight:600;">Default XTE Corridor Limit (NM):</label>
+                <input type="number" id="ukcDefaultXteInput" value="0.20" step="0.05" min="0.01" max="2.0" class="form-input font-mono" />
+              </div>
+
+              <div class="form-field" style="grid-column:span 2;">
+                <label style="font-size:11px; font-weight:600;">Applied Chart Safety Depth (m) <span style="font-weight:400; color:var(--text-muted);">(auto-filled by UKC equation or enter direct value)</span>:</label>
+                <input type="number" id="ukcManualDepthInput" value="9.8" step="0.1" min="1.0" max="40.0" class="form-input font-mono" />
+              </div>
+            </div>
+
+            <!-- Calculation Breakdown -->
+            <div class="formula-display">
+              <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px; font-size:11px; text-transform:uppercase;">
+                STEP-BY-STEP CALCULATION BREAKDOWN
+              </div>
+              <div class="formula-row">
+                <span>1. Static Summer Draft (T):</span>
+                <span id="formulaDraftVal">7.50 m</span>
+              </div>
+              <div class="formula-row">
+                <span>2. Gross UKC Safety Margin:</span>
+                <span id="formulaUkcMarginVal">+ 1.13 m</span>
+              </div>
+              <div class="formula-row">
+                <span>3. Estimated Shallow Water Squat (Sq):</span>
+                <span id="formulaSquatVal">+ 0.60 m</span>
+              </div>
+              <div class="formula-row">
+                <span>4. CATZOC Bathymetric Uncertainty (Z):</span>
+                <span id="formulaCatzocVal">+ 0.50 m</span>
+              </div>
+              <div class="formula-row">
+                <span>5. Height of Tide Deduction (H_tide):</span>
+                <span id="formulaTideVal">&minus; 0.00 m</span>
+              </div>
+              <div class="formula-row formula-total">
+                <span>Required Minimum Safety Depth:</span>
+                <span id="formulaResultVal">9.73 m (9.8 m)</span>
+              </div>
+            </div>
+
+            <!-- Exact Assumptions Box -->
+            <div style="background:var(--bg-panel-subtle); border:1px solid var(--border-color); border-radius:4px; padding:10px; font-size:11px; line-height:1.4; color:var(--text-secondary);">
+              <strong>Assumptions &amp; Formulation Notes:</strong>
+              <ul style="margin-left:16px; margin-top:4px;">
+                <li><em>Draft:</em> Measured at summer load water line (even keel, zero heel).</li>
+                <li><em>Squat Formulation:</em> Squat &approx; (Cb &times; V&sup2;) / 50 for confined waters (Cb &approx; 0.75, V = 12 kts &rarr; 0.60m).</li>
+                <li><em>CATZOC:</em> Zone of Confidence A1 survey specification ensures full bathymetric feature detection.</li>
+                <li><em>Tide Datum:</em> Conservative LAT baseline assumes zero tide window buffer.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn" id="ukcCancelBtn">Cancel</button>
+            <button class="btn btn-primary" id="ukcApplyBtn">Apply to Chart &amp; Scenario</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: ADD TACTICAL NAV MARKER -->
+      <div class="modal-overlay" id="markerModal">
+        <div class="modal-box" style="max-width:400px;">
+          <div class="modal-header">
+            <div class="modal-title">Drop Navigational Marker</div>
+            <button class="modal-close" id="markerCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div style="font-size:12px; color:var(--text-secondary);">Select the tactical passage marker to drop at the clicked coordinate:</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Marker Type:</label>
+              <select id="markerTypeSelect" class="btn" style="text-align:left; padding:8px;">
+                <option value="NO-GO AREA">NO-GO AREA (Charted Hazard / Shoal Restriction)</option>
+                <option value="PRECAUTIONARY AREA">PRECAUTIONARY AREA (Traffic Convergence / Caution)</option>
+                <option value="TRAFFIC CONGESTION">TRAFFIC CONGESTION (High Density Shipping Area)</option>
+                <option value="VTS REPORTING POINT">VTS REPORTING POINT (Mandatory Call-In Gate)</option>
+                <option value="ABORT POINT">ABORT POINT (No Return / Safe Exit)</option>
+                <option value="WHEEL OVER POINT">WHEEL OVER POINT (Turn Initiation)</option>
+                <option value="PILOT STN">PILOT BOARDING STATION</option>
+                <option value="ANCHORAGE">EMERGENCY ANCHORAGE</option>
+                <option value="FAIRWAY BUOY">FAIRWAY APPROACH POINT</option>
+                <option value="BERTH">BERTH POSITION</option>
+              </select>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Custom Label / Notes:</label>
+              <input type="text" id="markerLabelInput" class="input-pill" style="padding:8px;" placeholder="e.g. Call Harbour Control VHF Ch 12" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn" id="markerCancelBtn">Cancel</button>
+            <button class="btn btn-primary" id="markerConfirmBtn">Place Marker</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: DEFINE NO-GO HAZARD AREA -->
+      <div class="modal-overlay" id="nogoModal">
+        <div class="modal-box" style="max-width: 440px;">
+          <div class="modal-header">
+            <div class="modal-title" style="display:flex; align-items:center; gap:8px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Designate No-Go Hazard Area</span>
+            </div>
+            <button class="modal-close" id="nogoCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div style="font-size:12px; color:var(--text-secondary);">
+              Polygon vertices recorded. Specify hazard title and navigational safety remarks:
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Hazard Area Name:</label>
+              <input type="text" id="nogoNameInput" class="input-pill" style="padding:8px;" value="NO-GO HAZARD 1" />
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Hazard Description / Reason:</label>
+              <input type="text" id="nogoDescInput" class="input-pill" style="padding:8px;" placeholder="e.g. Shallow coral pinnacle / Uncharted shoal / Foul ground" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn" id="nogoCancelBtn">Cancel Area</button>
+            <button class="btn btn-primary" id="nogoConfirmBtn" style="background-color:var(--danger); border-color:var(--danger);">Save No-Go Hazard</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: CHART LAYERS & OBJECT INSPECTOR -->
+      <div class="modal-overlay" id="chartInspectorModal">
+        <div class="modal-box" style="max-width: 720px;">
+          <div class="modal-header">
+            <div class="modal-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+              <span>S-57 Chart Layers &amp; Object Inspector</span>
+            </div>
+            <button class="modal-close" id="chartInspectorCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body" style="gap:12px;">
+            <div id="chartInspectorSummary" class="inspector-summary-grid"></div>
+
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span class="scenario-section-title">Chart Layers</span>
+                <button type="button" class="btn btn-sm" id="chartInspectorResetLayersBtn">Show All Layers</button>
+              </div>
+              <div id="chartInspectorLayersList" class="inspector-layers-grid"></div>
+            </div>
+
+            <div style="border-top:1px solid var(--border-color); padding-top:10px;">
+              <div class="scenario-section-title" style="margin-bottom:6px;">Coordinate Inspection &amp; Jump</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="chartInspectorLatInput" class="form-input font-mono" style="flex:1; min-width:140px;" placeholder="Lat e.g. 36° 02.000' N" />
+                <input type="text" id="chartInspectorLonInput" class="form-input font-mono" style="flex:1; min-width:140px;" placeholder="Lon e.g. 005° 23.000' W" />
+                <button type="button" class="btn btn-primary btn-sm" id="chartInspectorCoordGoBtn">Inspect Coordinate</button>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border-color); padding-top:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <span class="scenario-section-title">Charted Objects &amp; Hazards (<span id="chartInspectorObjectCount">0</span>)</span>
+                <input type="text" id="chartInspectorSearch" class="form-input" style="width:210px; padding:4px 8px; font-size:11px;" placeholder="Search object, S-57 class, depth..." />
+              </div>
+              <div class="segmented-control" id="chartInspectorFilterControl" style="margin-bottom:8px; flex-wrap:wrap;">
+                <button type="button" class="active" data-cat="all">All</button>
+                <button type="button" data-cat="hazards">Wrecks &amp; Rocks</button>
+                <button type="button" data-cat="shoals">Depths &amp; Soundings</button>
+                <button type="button" data-cat="tss">TSS &amp; PRCARE</button>
+                <button type="button" data-cat="atons">AtoNs &amp; Refs</button>
+              </div>
+              <div id="chartInspectorObjectsList" class="inspector-objects-list"></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-primary" id="chartInspectorDoneBtn">Close</button>
+          </div>
+        </div>
+      </div>
+
+
+
+      <!-- MODAL: JSON LIBRARY & BACKUPS -->
+      <div class="modal-overlay" id="libraryModal">
+        <div class="modal-box" style="max-width: 760px;">
+          <div class="modal-header">
+            <div class="modal-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+              </svg>
+              <span>JSON Library &amp; Backups</span>
+            </div>
+            <button class="modal-close" id="libraryCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body" style="gap:10px;">
+            <div class="segmented-control" id="libraryTabControl" style="flex-wrap:wrap;">
+              <button type="button" class="active" data-tab="scenarios">Scenarios</button>
+              <button type="button" data-tab="rubrics">Rubrics</button>
+              <button type="button" data-tab="charts">Charts</button>
+              <button type="button" data-tab="trash">Trash</button>
+              <button type="button" data-tab="backups">Backups</button>
+            </div>
+            <div id="libraryToolbar" class="library-toolbar"></div>
+            <div id="libraryStatus" class="upload-feedback" role="status" aria-live="polite"></div>
+            <div id="libraryList" class="library-list"></div>
+            <input type="file" id="libraryFileInput" accept=".json" style="display:none;" />
+          </div>
+          <div class="modal-footer">
+            <span style="flex:1; font-size:10.5px; color:var(--text-muted);">Library files live in <span class="font-mono">data/library/</span> on the computer running MIST.</span>
+            <button type="button" class="btn btn-primary" id="libraryDoneBtn">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: SUBMISSION CONFIRMATION (STAGE 5) -->
+      <div class="modal-overlay" id="submitConfirmModal">
+        <div class="modal-box" style="max-width:520px;">
+          <div class="modal-header">
+            <div class="modal-title" style="color:var(--danger);">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              <span>Confirm Passage Plan Submission</span>
+            </div>
+            <button class="modal-close" id="submitConfirmCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body" style="gap:12px;">
+            <div style="font-size:12px; color:var(--text-primary); line-height:1.5;">
+              Submitting will execute the <strong>9-Point Turf.js Spatial Assessment Engine</strong> and generate your Practical Assessment Results.
+            </div>
+
+            <div style="background:var(--bg-panel-subtle); border:1px solid var(--border-color); border-radius:6px; padding:10px; display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:11px;">
+              <div>Plotted Waypoints: <strong id="submitConfirmWpCount">0</strong></div>
+              <div>Total Distance: <strong id="submitConfirmDist">0.00 NM</strong></div>
+              <div>Estimated Transit Time: <strong id="submitConfirmTime">00h 00m</strong></div>
+              <div>Safety Alerts: <strong id="submitConfirmAlerts">0 detected</strong></div>
+            </div>
+
+            <div style="font-size:11px; color:var(--text-muted);">
+              Confirm your planned route satisfies bathymetric safety depth, clears charted wrecks/rocks, conforms with COLREGs Rule 10, and reports at mandatory gates.
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn" id="submitConfirmCancelBtn">Return to Planning</button>
+            <button class="btn btn-primary" id="submitConfirmExecuteBtn" style="background-color:var(--accent); border-color:var(--accent);">
+              Confirm &amp; Evaluate
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: ASSESSMENT EVALUATION RESULTS (STAGE 6) -->
+      <div class="modal-overlay" id="assessmentModal">
+        <div class="modal-box" style="max-width:760px; max-height:92vh; overflow-y:auto;">
+          <div class="modal-header">
+            <div class="modal-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="8" r="7"></circle>
+                <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
+              </svg>
+              <span>Practical Assessment Results &amp; Spatial Debrief</span>
+            </div>
+            <button class="modal-close" id="assessmentCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body" style="gap:14px;">
+            <!-- Assessment Score / Mode Banner Section -->
+            <div id="assessmentScoreSection" style="text-align:center; padding:10px 0; border-bottom:1px solid var(--border-color);">
+              <!-- Injected by renderAssessmentModal (Raw mode or Rubric mode) -->
+            </div>
+
+            <!-- 9-Check Compliance Matrix -->
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
+                  9-Point Spatial Hydrographic Validation Matrix
+                </span>
+                <span style="font-size:10px; font-family:var(--font-mono); color:var(--text-muted);" id="matrixPassedRatio">9 Checks Evaluated</span>
+              </div>
+              <div style="overflow-x:auto;">
+                <table class="check-matrix-table" id="assessmentMatrixTable">
+                  <thead>
+                    <tr>
+                      <th style="width:24px; text-align:center;">#</th>
+                      <th style="width:200px;">Validation Check</th>
+                      <th style="width:80px; text-align:center;">Status</th>
+                      <th style="width:65px; text-align:center;">Findings</th>
+                      <th>Hydrographic Observation / Standard</th>
+                    </tr>
+                  </thead>
+                  <tbody id="assessmentMatrixTbody">
+                    <!-- Injected rows -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Rubric Deductions Table (Only rendered if rubric loaded) -->
+            <div id="assessmentRubricDetailsContainer" style="display:none;">
+              <!-- Injected rubric criteria breakdown -->
+            </div>
+
+            <!-- Itemized Spatial Findings List -->
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
+                  Itemized Spatial Findings &amp; Hazard Details
+                </span>
+                <span style="font-size:10px; color:var(--text-muted);" id="assessmentFindingsCountLabel">0 findings</span>
+              </div>
+              <div id="assessmentFindingsList" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;">
+                <!-- Injected cards -->
+              </div>
+            </div>
+
+            <!-- Rubric Management & Assessor Tools -->
+            <div class="rubric-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <div style="font-size:11px; font-weight:700; color:var(--text-primary);" id="rubricStatusTitle">Instructor Grading Rubric</div>
+                  <div style="font-size:10px; color:var(--text-muted);" id="rubricStatusSubtitle">No rubric loaded — displaying objective spatial findings without invented grade.</div>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="loadDefaultRubricBtn" title="Apply standard STCW Model Course 1.27 100-point rubric">
+                    Apply STCW Rubric
+                  </button>
+                  <button class="btn btn-sm" id="importRubricBtn" title="Load custom Instructor Rubric JSON file">
+                    Import Rubric (.json)
+                  </button>
+                  <button class="btn btn-sm" id="unloadRubricBtn" style="display:none;" title="Unload rubric and view raw findings">
+                    Unload Rubric
+                  </button>
+                  <button class="btn btn-sm" id="exportRubricBtn" style="display:none;" title="Export current rubric as JSON">
+                    Export Rubric
+                  </button>
+                </div>
+              </div>
+              <input type="file" id="rubricFileInput" accept=".json" style="display:none;" />
+            </div>
+
+            <!-- Exercise Debriefing Acknowledgment -->
+            <div class="rubric-box" id="debriefAcknowledgmentSection" style="background:var(--bg-panel-subtle);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
+                  Exercise Debriefing Acknowledgment
+                </span>
+                <span id="debriefAckStatus" style="font-size:10px; font-family:var(--font-mono); color:var(--text-muted); font-weight:700;">
+                  PENDING ACKNOWLEDGMENT
+                </span>
+              </div>
+              <div class="form-grid" style="margin-bottom:8px;">
+                <div class="form-field">
+                  <label>Trainee / Candidate Name:</label>
+                  <input type="text" id="debriefTraineeInput" class="form-input" placeholder="e.g. Cdt. / 2/O Candidate Name" />
+                </div>
+                <div class="form-field">
+                  <label>Assessor / Instructor Name:</label>
+                  <input type="text" id="debriefAssessorInput" class="form-input" placeholder="e.g. Capt. Instructor Name" />
+                </div>
+                <div class="form-field" style="grid-column:span 2;">
+                  <label>Debriefing Remarks &amp; Corrective Notes:</label>
+                  <textarea id="debriefNotesInput" class="form-input" rows="2" style="resize:vertical;" placeholder="Summarize chart appraisal strengths, TSS alignment observations, and remedial guidance..."></textarea>
+                </div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary); cursor:pointer;">
+                  <input type="checkbox" id="debriefAckCheckbox" />
+                  <span>Trainee &amp; Assessor acknowledge the practical assessment outcome and chart-planning debriefing.</span>
+                </label>
+                <button type="button" class="btn btn-sm btn-primary" id="debriefSaveBtn">Record Acknowledgment</button>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer" style="justify-content:space-between;">
+            <div style="display:flex; gap:6px;">
+              <button class="btn" id="assessmentReturnBtn" title="Close results and return to chart planning workspace">
+                Return to Workspace
+              </button>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn" id="assessmentExportGpxBtn">Export .GPX</button>
+              <button class="btn btn-primary" id="assessmentPrintBtn">View Printable Report (PDF)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: PRINTABLE IMO A.893(21) PASSAGE PLAN REPORT -->
+      <div class="modal-overlay" id="reportModal">
+        <div class="modal-box" style="max-width:850px;">
+          <div class="modal-header">
+            <div class="modal-title">MIST — IMO Resolution A.893(21) Passage Plan Document</div>
+            <button class="modal-close" id="reportCloseBtn">&times;</button>
+          </div>
+          <div class="modal-body" id="reportContent" style="background:#ffffff; color:#0f172a; font-family:'Montserrat',sans-serif; padding:24px;">
+            <!-- Document Header -->
+            <div style="display:flex; justify-content:space-between; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:16px;">
+              <div>
+                <div style="font-size:10px; font-weight:700; letter-spacing:0.12em; color:#0369a1; text-transform:uppercase; margin-bottom:2px;">MIST · VOYAGE PLANNING SYSTEM</div>
+                <h1 style="font-size:18px; font-weight:700; text-transform:uppercase; letter-spacing:0.01em; color:#0f172a;">VESSEL PASSAGE PLAN SCHEDULE</h1>
+                <p style="font-size:11px; color:#475569;">Prepared in accordance with IMO Res. A.893(21) &amp; STCW Code Section A-VIII/2</p>
+              </div>
+              <div style="text-align:right; font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; font-size:11px;">
+                <div id="reportDocRef">DOC REF: PP-2026-MDS-01</div>
+                <div id="reportTraineeMeta" style="font-size:10px; color:#334155;"></div>
+                <div id="reportDateMeta">DATE: —</div>
+              </div>
+            </div>
+
+            <!-- Particulars Grid -->
+            <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:4px; font-size:11px;">
+              <div><strong>Vessel:</strong> <span id="reportVesselName">M/V MARINDUQUE STAR</span></div>
+              <div><strong>Max Draft:</strong> <span id="reportDraft" class="font-mono">7.50 m</span></div>
+              <div><strong>Service Speed:</strong> <span id="reportSpeed" class="font-mono">12.0 kts</span></div>
+              <div><strong>UKC Policy:</strong> <span id="reportUkcPolicy">15% (1.13m)</span></div>
+              <div><strong>Squat Est:</strong> <span id="reportSquat" class="font-mono">0.60 m</span></div>
+              <div><strong>CATZOC Margin:</strong> <span id="reportCatzoc" class="font-mono">0.50 m</span></div>
+              <div><strong>Safety Depth:</strong> <span id="reportSafetyDepth" class="font-mono">9.8 m</span></div>
+              <div><strong>Chart Datum:</strong> LAT (WGS84)</div>
+            </div>
+
+            <!-- Waypoint Schedule Table -->
+            <div style="margin-bottom:20px;">
+              <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px;">Waypoints &amp; Leg Breakdown</h3>
+              <table style="width:100%; border-collapse:collapse; font-size:10px; font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; border:1px solid #94a3b8;">
+                <thead>
+                  <tr style="background:#e2e8f0; text-align:left;">
+                    <th style="padding:5px; border:1px solid #cbd5e1;">WP</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Name</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Position</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Co (°T)</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Dist (NM)</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Spd (kts)</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">XTE (NM)</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">ETA</th>
+                  </tr>
+                </thead>
+                <tbody id="reportTableBody">
+                  <!-- Injected via JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Parallel Index (PI) Lines Summary -->
+            <div id="reportPiSection" style="margin-bottom:20px;">
+              <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px;">Parallel Index (PI) Radar Clearing Lines</h3>
+              <table style="width:100%; border-collapse:collapse; font-size:10px; font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; border:1px solid #94a3b8;">
+                <thead>
+                  <tr style="background:#e2e8f0; text-align:left;">
+                    <th style="padding:5px; border:1px solid #cbd5e1;">PI #</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Route Leg</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Reference Landmark / Headland</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Course (°T)</th>
+                    <th style="padding:5px; border:1px solid #cbd5e1;">Cross-Index Range</th>
+                  </tr>
+                </thead>
+                <tbody id="reportPiTableBody">
+                  <!-- Injected via JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Safety & Hazards Validation -->
+            <div style="margin-bottom:20px; font-size:11px; line-height:1.5;">
+              <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px;">Navigational Safety &amp; Contingency Checks</h3>
+              <div id="reportSafetySummary" style="background:#f1f5f9; border:1px solid #cbd5e1; padding:8px 12px; border-radius:4px;">
+                Verified zero critical landmass conflicts. Minimum sounding along fairway centerline exceeds vessel safety depth.
+              </div>
+            </div>
+
+            <!-- Assessment Score & Exercise Debriefing Acknowledgment (when recorded) -->
+            <div id="reportDebriefBlock" style="display:none; margin-bottom:20px; font-size:11px; line-height:1.5; background:#f8fafc; border:1px solid #94a3b8; padding:10px 12px; border-radius:4px;">
+            </div>
+
+            <!-- Signatures -->
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; margin-top:30px; padding-top:16px; border-top:1px dashed #94a3b8; font-size:11px;">
+              <div>
+                <div style="margin-bottom:30px; font-weight:600;">Prepared By (2nd Officer / Navigational Officer):</div>
+                <div style="border-bottom:1px solid #0f172a; width:80%;"></div>
+                <div style="font-size:10px; color:#64748b; margin-top:4px;">Signature &amp; Date</div>
+              </div>
+              <div>
+                <div style="margin-bottom:30px; font-weight:600;">Checked By (Chief Mate):</div>
+                <div style="border-bottom:1px solid #0f172a; width:80%;"></div>
+                <div style="font-size:10px; color:#64748b; margin-top:4px;">Signature &amp; Date</div>
+              </div>
+              <div>
+                <div style="margin-bottom:30px; font-weight:600;">Approved By (Master):</div>
+                <div style="border-bottom:1px solid #0f172a; width:80%;"></div>
+                <div style="font-size:10px; color:#64748b; margin-top:4px;">Signature &amp; Date</div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn" id="reportCloseBottomBtn">Close</button>
+            <button class="btn btn-primary" id="reportPrintTriggerBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              <span>Print to PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modular MIST Voyage Planning & Assessment Entry Point -->
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

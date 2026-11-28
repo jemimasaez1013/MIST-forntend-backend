@@ -1,0 +1,907 @@
+/**
+ * js/validationEngine.js
+ * Automated 9-point Turf.js hydrographic spatial validation engine and
+ * Safety Drawer alerts panel renderer.
+ * Scoring, rubric grading, and assessment modal rendering live in evaluationEngine.js & assessmentManager.js.
+ */
+
+import {
+  State,
+  turf,
+  escapeHtml,
+  calculateBearing,
+  calculateDistanceNM,
+  getAuthoritativeSafetyConfig
+} from './state.js';
+
+import {
+  getMap,
+  updateRouteHazardOverlay
+} from './chartEngine.js';
+
+import {
+  createLegCorridor,
+  selectWaypoint,
+  selectLeg
+} from './scheduleManager.js';
+
+import { evaluateDeclarativeNavRules } from './evaluationEngine.js';
+
+let safetyTabSwitchHandler = null;
+
+export function setSafetyTabSwitchHandler(fn) {
+  safetyTabSwitchHandler = typeof fn === 'function' ? fn : null;
+}
+
+function computeIntersectionCoord(legLine, polygonFeature, fallbackCoord) {
+  try {
+    const hits = turf.lineIntersect(legLine, polygonFeature);
+    if (hits && Array.isArray(hits.features) && hits.features.length > 0) {
+      const c = hits.features[0]?.geometry?.coordinates;
+      if (Array.isArray(c) && c.length >= 2 && isFinite(c[0]) && isFinite(c[1])) {
+        return c;
+      }
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const coords = legLine?.geometry?.coordinates;
+    if (Array.isArray(coords) && coords.length >= 2) {
+      return [(coords[0][0] + coords[1][0]) / 2, (coords[0][1] + coords[1][1]) / 2];
+    }
+  } catch {
+    // ignore
+  }
+  return fallbackCoord || null;
+}
+
+function safeTurfDifference(polyA, polyB) {
+  try {
+    return turf.difference(turf.featureCollection([polyA, polyB]));
+  } catch {
+    try {
+      return turf.difference(polyA, polyB);
+    } catch {
+      return polyA;
+    }
+  }
+}
+
+/**
+ * Pure 9-point spatial hydrographic validation computation.
+ * Safe for both browser runtime and headless Node verification suites.
+ */
+export function computeSpatialValidation({
+  waypoints = State.waypoints,
+  scenario = State.currentScenario,
+  rubric = State.rubric,
+  chartData = State.chartData,
+  noGoAreas = State.noGoAreas,
+  safetyConfig = getAuthoritativeSafetyConfig(State)
+} = {}) {
+  const wpList = Array.isArray(waypoints) ? waypoints : [];
+  const nogoList = Array.isArray(noGoAreas) ? noGoAreas : [];
+  const safetyDepth = Number(safetyConfig?.safetyDepth) || 9.8;
+  const maxAllowedXte = Number(safetyConfig?.maxAllowedXte ?? scenario?.safetyParameters?.maxAllowedXte) || 0.50;
+  const routeAdvisories = [];
+
+  const checks = [
+    { number: 1, id: 'route_geometry', name: 'Route Geometry & Topology', findings: [] },
+    { number: 2, id: 'start_dest_proximity', name: 'Departure & Berth Limits', findings: [] },
+    { number: 3, id: 'required_waypoints', name: 'Mandatory Passage Gates (Pilot Stn)', findings: [] },
+    { number: 4, id: 'land_intersection', name: 'Landmass Clearance (LNDARE)', findings: [] },
+    { number: 5, id: 'unsafe_depth', name: 'Bathymetric Safety Depth Clearance', findings: [] },
+    { number: 6, id: 'isolated_dangers', name: 'Isolated Dangers in Safety Corridor', findings: [] },
+    { number: 7, id: 'corridor_encroachment', name: 'Cross-Track Safety Corridor Encroachment', findings: [] },
+    { number: 8, id: 'restricted_tss', name: 'TSS Traffic Flow (Rule 10) & No-Go Zones', findings: [] },
+    { number: 9, id: 'sharp_alterations', name: 'Course Alterations & Maneuvering Limits', findings: [] }
+  ];
+
+  // CHECK 1: Route Geometry & Topology
+  if (wpList.length < 2) {
+    checks[0].findings.push({
+      id: 'geom-too-few-wps',
+      checkId: 'route_geometry',
+      checkNumber: 1,
+      checkName: checks[0].name,
+      severity: 'CRITICAL',
+      leg: 'Route Initialization',
+      title: 'Incomplete Route (< 2 Waypoints)',
+      featureName: 'Passage Route',
+      explanation: 'A navigable voyage plan requires at minimum an initial departure point and a destination terminal/berth.',
+      desc: 'Route has fewer than 2 waypoints. Plot departure and destination waypoints on chart.',
+      coord: wpList.length === 1 ? [wpList[0].lon, wpList[0].lat] : null
+    });
+  } else {
+    for (let i = 0; i < wpList.length; i++) {
+      const wp = wpList[i];
+      if (!isFinite(wp.lat) || !isFinite(wp.lon) || wp.lat < -90 || wp.lat > 90 || wp.lon < -180 || wp.lon > 180) {
+        checks[0].findings.push({
+          id: `geom-invalid-coord-${i}`,
+          checkId: 'route_geometry',
+          checkNumber: 1,
+          checkName: checks[0].name,
+          severity: 'CRITICAL',
+          leg: `WP ${(i + 1).toString().padStart(2, '0')} (${wp.name})`,
+          title: 'Invalid Geographic Coordinates',
+          featureName: wp.name,
+          explanation: `Coordinates [${wp.lat}, ${wp.lon}] exceed valid WGS84 range limits.`,
+          desc: 'Latitude must be between -90° and +90°; Longitude between -180° and +180°.',
+          coord: null
+        });
+      }
+      if (i < wpList.length - 1) {
+        const nextWp = wpList[i + 1];
+        const distToNext = calculateDistanceNM([wp.lon, wp.lat], [nextWp.lon, nextWp.lat]);
+        if (distToNext < 0.05) {
+          checks[0].findings.push({
+            id: `geom-duplicate-wp-${i}`,
+            checkId: 'route_geometry',
+            checkNumber: 1,
+            checkName: checks[0].name,
+            severity: 'CRITICAL',
+            leg: `WP ${(i + 1).toString().padStart(2, '0')} → WP ${(i + 2).toString().padStart(2, '0')}`,
+            title: 'Coincident / Duplicate Waypoints (< 0.05 NM)',
+            featureName: `${wp.name} / ${nextWp.name}`,
+            explanation: `Consecutive waypoints are spaced only ${(distToNext * 1852).toFixed(0)} meters apart.`,
+            desc: 'Redundant consecutive waypoint nodes create mathematical singularities and track steering anomalies.',
+            coord: [wp.lon, wp.lat]
+          });
+        }
+      }
+    }
+
+    try {
+      const coords = wpList.map(w => [w.lon, w.lat]);
+      if (coords.length >= 4) {
+        const routeLine = turf.lineString(coords);
+        const kinks = turf.kinks(routeLine);
+        if (kinks && kinks.features && kinks.features.length > 0) {
+          kinks.features.forEach((kink, kIdx) => {
+            checks[0].findings.push({
+              id: `geom-kink-${kIdx}`,
+              checkId: 'route_geometry',
+              checkNumber: 1,
+              checkName: checks[0].name,
+              severity: 'CRITICAL',
+              leg: 'Route Track Line',
+              title: 'Route Self-Intersection (Kink Detected)',
+              featureName: 'Self-Crossing Leg',
+              explanation: 'The planned passage track crosses over itself without an established holding anchorage or turning basin.',
+              desc: 'Self-crossing route geometry violates standard ECDIS route topology guidelines.',
+              coord: kink.geometry.coordinates
+            });
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Kinks check exception:', e);
+    }
+  }
+
+  // CHECK 2: Start / Destination Proximity
+  const bounds = scenario?.passageBounds;
+  if (bounds && wpList.length >= 2) {
+    if (bounds.startPoint) {
+      const firstWp = wpList[0];
+      const distStart = calculateDistanceNM([firstWp.lon, firstWp.lat], [bounds.startPoint.lon, bounds.startPoint.lat]);
+      if (distStart > 0.6) {
+        checks[1].findings.push({
+          id: 'bounds-start-divergence',
+          checkId: 'start_dest_proximity',
+          checkNumber: 2,
+          checkName: checks[1].name,
+          severity: 'WARNING',
+          leg: `WP 01 (${firstWp.name})`,
+          title: 'Departure Divergence from Scenario Anchor',
+          featureName: bounds.startPoint.name,
+          explanation: `First waypoint is ${distStart.toFixed(2)} NM away from assigned starting boundary (${bounds.startPoint.name}).`,
+          desc: `Passage appraisal requires beginning navigation at designated departure gate ${bounds.startPoint.name}.`,
+          coord: [bounds.startPoint.lon, bounds.startPoint.lat]
+        });
+      }
+    }
+    if (bounds.destinationPoint) {
+      const lastWp = wpList[wpList.length - 1];
+      const distDest = calculateDistanceNM([lastWp.lon, lastWp.lat], [bounds.destinationPoint.lon, bounds.destinationPoint.lat]);
+      if (distDest > 0.6) {
+        checks[1].findings.push({
+          id: 'bounds-dest-divergence',
+          checkId: 'start_dest_proximity',
+          checkNumber: 2,
+          checkName: checks[1].name,
+          severity: 'WARNING',
+          leg: `WP ${wpList.length.toString().padStart(2, '0')} (${lastWp.name})`,
+          title: 'Destination Divergence from Designated Berth',
+          featureName: bounds.destinationPoint.name,
+          explanation: `Final waypoint is ${distDest.toFixed(2)} NM away from assigned destination (${bounds.destinationPoint.name}).`,
+          desc: `Vessel must safely terminate track at designated berth / mooring facility: ${bounds.destinationPoint.name}.`,
+          coord: [bounds.destinationPoint.lon, bounds.destinationPoint.lat]
+        });
+      }
+    }
+  }
+
+  // CHECK 3: Required Waypoints / Mandatory Passage Gates
+  const reqWps = scenario?.requiredWaypoints || [];
+  if (reqWps.length > 0 && wpList.length >= 2) {
+    const coords = wpList.map(w => [w.lon, w.lat]);
+    const routeLine = turf.lineString(coords);
+
+    reqWps.forEach((reqGate, rIdx) => {
+      const gatePt = turf.point([reqGate.lon, reqGate.lat]);
+      const allowedRadius = reqGate.radiusNM || 0.5;
+
+      let wpCleared = false;
+      for (const wp of wpList) {
+        const d = calculateDistanceNM([wp.lon, wp.lat], [reqGate.lon, reqGate.lat]);
+        if (d <= allowedRadius) {
+          wpCleared = true;
+          break;
+        }
+      }
+
+      let lineDist = 999;
+      try {
+        lineDist = turf.pointToLineDistance(gatePt, routeLine, { units: 'nauticalmiles' });
+      } catch {
+        lineDist = 999;
+      }
+
+      if (!wpCleared && lineDist > allowedRadius) {
+        checks[2].findings.push({
+          id: `req-wp-missed-${rIdx}`,
+          checkId: 'required_waypoints',
+          checkNumber: 3,
+          checkName: checks[2].name,
+          severity: 'CRITICAL',
+          leg: 'Passage Route Compliance',
+          title: `Mandatory Passage Gate Omitted: ${reqGate.name}`,
+          featureName: reqGate.name,
+          explanation: `Route bypasses required gate ${reqGate.name} by ${lineDist.toFixed(2)} NM (Permitted tolerance: ±${allowedRadius} NM).`,
+          desc: `${reqGate.desc || 'Mandatory navigational or regulatory control point.'} Vessel failed to route through required position.`,
+          coord: [reqGate.lon, reqGate.lat]
+        });
+      }
+    });
+  }
+
+  // Spatial features from chart
+  const chartFeatures = Array.isArray(chartData?.features) ? chartData.features : [];
+  const landPolygons = chartFeatures.filter(f => f.properties?.S57_CLASS === 'LNDARE');
+  const depthPolygons = chartFeatures.filter(f => f.properties?.S57_CLASS === 'DEPARE');
+  const spotSoundings = chartFeatures.filter(f => f.properties?.S57_CLASS === 'SOUNDG');
+  const hazardPoints = chartFeatures.filter(f => ['WRECKS', 'UWTROC', 'OBSTRN'].includes(f.properties?.S57_CLASS));
+  const tssLanes = chartFeatures.filter(f => f.properties?.S57_CLASS === 'TSSLPT');
+  const tssSepZones = chartFeatures.filter(f => f.properties?.S57_CLASS === 'TSEZNE');
+  const precautionaryAreas = chartFeatures.filter(f => f.properties?.S57_CLASS === 'PRCARE');
+
+  // Subtract deeper navigable contours (DRVAL1 >= safetyDepth) from overlapping shallower DEPARE polygons
+  const safeDepthPolygons = depthPolygons.filter(d => Number(d.properties.DRVAL1) >= safetyDepth);
+  const effectiveShallowPolygons = [];
+
+  depthPolygons.forEach(depth => {
+    const minDepth = Number(depth.properties.DRVAL1);
+    if (!isNaN(minDepth) && minDepth < safetyDepth) {
+      let effectiveGeom = depth;
+      for (const safePoly of safeDepthPolygons) {
+        if (!effectiveGeom) break;
+        try {
+          if (turf.booleanIntersects(effectiveGeom, safePoly)) {
+            effectiveGeom = safeTurfDifference(effectiveGeom, safePoly);
+          }
+        } catch {
+          // Retain effectiveGeom if imported polygon geometry fails boolean operation
+        }
+      }
+      if (effectiveGeom && effectiveGeom.geometry) {
+        effectiveShallowPolygons.push({
+          minDepth,
+          label: depth.properties.LABEL || depth.properties.OBJNAM || `DEPARE ${minDepth}m`,
+          feature: effectiveGeom
+        });
+      }
+    }
+  });
+
+  // Route legs evaluation for Checks 4 through 9
+  if (wpList.length >= 2) {
+    for (let i = 0; i < wpList.length - 1; i++) {
+      const wp1 = wpList[i];
+      const wp2 = wpList[i + 1];
+      const p1 = [wp1.lon, wp1.lat];
+      const p2 = [wp2.lon, wp2.lat];
+      if (calculateDistanceNM(p1, p2) < 0.001) continue;
+
+      const legLine = turf.lineString([p1, p2]);
+      const corridor = createLegCorridor(p1, p2, wp1.xtePort, wp1.xteStbd);
+      const legBearing = calculateBearing(p1, p2);
+      const legLabel = `Leg ${(i + 1).toString().padStart(2, '0')} (${wp1.name} → ${wp2.name})`;
+
+      // CHECK 4: Landmass Clearance (LNDARE) - Centerline intersection
+      landPolygons.forEach((land, landIdx) => {
+        let centerIntersects = false;
+        try {
+          centerIntersects = turf.booleanIntersects(legLine, land);
+        } catch {
+          centerIntersects = false;
+        }
+        if (centerIntersects) {
+          checks[3].findings.push({
+            id: `land-center-${i}-${landIdx}`,
+            checkId: 'land_intersection',
+            checkNumber: 4,
+            checkName: checks[3].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: `Direct Landmass Collision: ${land.properties.OBJNAM || 'Charted Coastline'}`,
+            featureName: land.properties.OBJNAM || 'LNDARE',
+            explanation: `Route centerline slices across dry landmass of ${land.properties.OBJNAM || 'shoreline'}. Immediate stranding and structural loss hazard.`,
+            desc: 'Vessel track must remain seaward of coastal high-water line.',
+            coord: computeIntersectionCoord(legLine, land, p1)
+          });
+        }
+      });
+
+      // CHECK 5: Bathymetric Safety Depth Clearance (DRVAL1 < safetyDepth & SOUNDG centerline)
+      effectiveShallowPolygons.forEach((shallowItem, shIdx) => {
+        const minDepth = shallowItem.minDepth;
+        let centerCrosses = false;
+        try {
+          centerCrosses = turf.booleanIntersects(legLine, shallowItem.feature);
+        } catch {
+          centerCrosses = false;
+        }
+        if (centerCrosses) {
+          checks[4].findings.push({
+            id: `depth-center-${i}-${shIdx}-${minDepth}`,
+            checkId: 'unsafe_depth',
+            checkNumber: 5,
+            checkName: checks[4].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: `Shoal Water on Centerline (${minDepth}m < ${safetyDepth}m)`,
+            featureName: shallowItem.label,
+            explanation: `Track enters depth contour with minimum sounding of ${minDepth}m, breaching Safety Depth of ${safetyDepth}m.`,
+            desc: 'Under-Keel Clearance policy violated. Risk of hull bottom contact with seabed.',
+            coord: computeIntersectionCoord(legLine, shallowItem.feature, p1)
+          });
+        }
+      });
+
+      spotSoundings.forEach((snd, sIdx) => {
+        const sDepth = Number(snd.properties.DEPTH ?? snd.properties.VALSOU ?? snd.properties.DRVAL1);
+        if (!isFinite(sDepth) || sDepth >= safetyDepth || !snd.geometry?.coordinates) return;
+        const pt = turf.point(snd.geometry.coordinates);
+        let distToCenter = Infinity;
+        try {
+          distToCenter = turf.pointToLineDistance(pt, legLine, { units: 'nauticalmiles' });
+        } catch {
+          distToCenter = Infinity;
+        }
+        if (distToCenter < 0.05) {
+          checks[4].findings.push({
+            id: `soundg-center-${i}-${sIdx}`,
+            checkId: 'unsafe_depth',
+            checkNumber: 5,
+            checkName: checks[4].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: `Shallow Spot Sounding on Track (${sDepth.toFixed(1)}m < ${safetyDepth}m)`,
+            featureName: `SOUNDG ${sDepth.toFixed(1)}m`,
+            explanation: `Charted spot sounding of ${sDepth.toFixed(1)}m lies within 0.05 NM of track centerline (Safety Depth ${safetyDepth}m).`,
+            desc: 'Alter track clear of shoal sounding or verify tidal height allowance.',
+            coord: snd.geometry.coordinates
+          });
+        } else {
+          let inCorridor = false;
+          try {
+            inCorridor = turf.booleanPointInPolygon(pt, corridor);
+          } catch {
+            inCorridor = false;
+          }
+          if (inCorridor) {
+            checks[6].findings.push({
+              id: `soundg-corridor-${i}-${sIdx}`,
+              checkId: 'corridor_encroachment',
+              checkNumber: 7,
+              checkName: checks[6].name,
+              severity: 'WARNING',
+              legIndex: i,
+              leg: legLabel,
+              title: `Shallow Spot Sounding in XTE Corridor (${sDepth.toFixed(1)}m < ${safetyDepth}m)`,
+              featureName: `SOUNDG ${sDepth.toFixed(1)}m`,
+              explanation: `Spot sounding of ${sDepth.toFixed(1)}m lies inside the port/starboard XTE corridor.`,
+              desc: 'Narrow XTE margin or adjust leg away from shallow sounding.',
+              coord: snd.geometry.coordinates
+            });
+          }
+        }
+      });
+
+      // CHECK 6: Isolated Dangers & Wrecks in Safety Corridor
+      hazardPoints.forEach((hazard, hIdx) => {
+        const pt = turf.point(hazard.geometry.coordinates);
+        let inCorridor = false;
+        try {
+          inCorridor = turf.booleanPointInPolygon(pt, corridor);
+        } catch {
+          inCorridor = false;
+        }
+        if (inCorridor) {
+          const depthVal = hazard.properties.VALSOU || hazard.properties.DRVAL1 || 0;
+          const s57Type = hazard.properties.S57_CLASS === 'WRECKS'
+            ? 'Submerged Wreck'
+            : (hazard.properties.S57_CLASS === 'UWTROC' ? 'Underwater Rock' : 'Obstruction');
+          checks[5].findings.push({
+            id: `hazard-${i}-${hIdx}`,
+            checkId: 'isolated_dangers',
+            checkNumber: 6,
+            checkName: checks[5].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: `${s57Type} in Safety Corridor: ${hazard.properties.OBJNAM}`,
+            featureName: hazard.properties.OBJNAM,
+            explanation: `Charted hazard (${s57Type}, sounding clearance: ${depthVal}m) lies inside the designated XTE corridor.`,
+            desc: 'Safety margin inadequate for cross-track deviation. Re-route track or narrow corridor clear of hazard.',
+            coord: hazard.geometry.coordinates
+          });
+        }
+      });
+
+      // CHECK 7: Cross-Track Safety Corridor Encroachment
+      if (wp1.xtePort > maxAllowedXte || wp1.xteStbd > maxAllowedXte) {
+        checks[6].findings.push({
+          id: `xte-limit-exceeded-${i}`,
+          checkId: 'corridor_encroachment',
+          checkNumber: 7,
+          checkName: checks[6].name,
+          severity: 'WARNING',
+          legIndex: i,
+          wpIndex: i,
+          leg: legLabel,
+          title: `XTE Buffer Exceeds Scenario Max Limit (${maxAllowedXte} NM)`,
+          featureName: 'XTE Corridor Limit',
+          explanation: `Assigned corridor (Port: ${wp1.xtePort} NM, Stbd: ${wp1.xteStbd} NM) exceeds maximum permitted corridor width of ${maxAllowedXte} NM.`,
+          desc: 'Excessive XTE in confined waters defeats purpose of precise track control.',
+          coord: p1
+        });
+      }
+
+      landPolygons.forEach((land, landIdx) => {
+        let centerIntersects = false;
+        let corridorIntersects = false;
+        try {
+          centerIntersects = turf.booleanIntersects(legLine, land);
+          if (!centerIntersects) {
+            corridorIntersects = turf.booleanIntersects(corridor, land);
+          }
+        } catch {
+          corridorIntersects = false;
+        }
+        if (!centerIntersects && corridorIntersects) {
+          checks[6].findings.push({
+            id: `land-corridor-${i}-${landIdx}`,
+            checkId: 'corridor_encroachment',
+            checkNumber: 7,
+            checkName: checks[6].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: `XTE Safety Buffer Overlaps Shoreline: ${land.properties.OBJNAM || 'Coastline'}`,
+            featureName: land.properties.OBJNAM || 'LNDARE',
+            explanation: 'Port or starboard cross-track error envelope encroaches onto dry land.',
+            desc: `If vessel drifts to the outer limit of its XTE corridor, grounding on ${land.properties.OBJNAM || 'coastline'} is inevitable. Narrow XTE or alter track.`,
+            coord: computeIntersectionCoord(legLine, land, p1)
+          });
+        }
+      });
+
+      effectiveShallowPolygons.forEach((shallowItem, shIdx) => {
+        const minDepth = shallowItem.minDepth;
+        let centerCrosses = false;
+        let corridorCrosses = false;
+        try {
+          centerCrosses = turf.booleanIntersects(legLine, shallowItem.feature);
+          if (!centerCrosses) {
+            corridorCrosses = turf.booleanIntersects(corridor, shallowItem.feature);
+          }
+        } catch {
+          corridorCrosses = false;
+        }
+        if (!centerCrosses && corridorCrosses) {
+          checks[6].findings.push({
+            id: `depth-corridor-${i}-${shIdx}-${minDepth}`,
+            checkId: 'corridor_encroachment',
+            checkNumber: 7,
+            checkName: checks[6].name,
+            severity: 'WARNING',
+            legIndex: i,
+            leg: legLabel,
+            title: `XTE Safety Buffer Encroaches Shallow Water (${minDepth}m < ${safetyDepth}m)`,
+            featureName: shallowItem.label,
+            explanation: `Corridor boundary extends into shoal contour with minimum sounding of ${minDepth}m.`,
+            desc: 'Lateral leeway or cross-track displacement exposes vessel to under-keel clearance violation.',
+            coord: computeIntersectionCoord(legLine, shallowItem.feature, p1)
+          });
+        }
+      });
+
+      // CHECK 8: TSS Traffic Flow, Separation Zones (Rule 10) & No-Go Zones
+      nogoList.forEach((nogo, nogoIdx) => {
+        let intersectsNoGo = false;
+        try {
+          intersectsNoGo = turf.booleanIntersects(corridor, nogo.polygon || nogo.feature);
+        } catch {
+          intersectsNoGo = false;
+        }
+        if (intersectsNoGo) {
+          checks[7].findings.push({
+            id: `nogo-${i}-${nogoIdx}`,
+            checkId: 'restricted_tss',
+            checkNumber: 8,
+            checkName: checks[7].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: `Encroachment into Designated No-Go Area: ${nogo.name}`,
+            featureName: nogo.name,
+            explanation: 'Route track or safety corridor cuts into student-marked or instructor-designated No-Go hazard area.',
+            desc: 'No-Go hazard zones represent prohibitive navigation risks and must be completely avoided.',
+            coord: computeIntersectionCoord(legLine, nogo.polygon || nogo.feature, p1)
+          });
+        }
+      });
+
+      tssSepZones.forEach((zone, zIdx) => {
+        let intersectsZone = false;
+        try {
+          intersectsZone = turf.booleanIntersects(legLine, zone) || turf.booleanIntersects(corridor, zone);
+        } catch {
+          intersectsZone = false;
+        }
+        if (intersectsZone) {
+          checks[7].findings.push({
+            id: `tss-sepzone-${i}-${zIdx}`,
+            checkId: 'restricted_tss',
+            checkNumber: 8,
+            checkName: checks[7].name,
+            severity: 'CRITICAL',
+            legIndex: i,
+            leg: legLabel,
+            title: 'COLREGs Rule 10 Violation: Separation Zone Intrusion',
+            featureName: zone.properties.OBJNAM || 'TSS Separation Zone (TSEZNE)',
+            explanation: `Route leg or XTE safety corridor enters the prohibited traffic separation zone (${zone.properties.OBJNAM || 'TSEZNE'}).`,
+            desc: 'Vessels must keep clear of TSS separation zones except in emergency or crossing situations.',
+            coord: computeIntersectionCoord(legLine, zone, p1)
+          });
+        }
+      });
+
+      precautionaryAreas.forEach((prc, pIdx) => {
+        let crossesPrc = false;
+        try {
+          crossesPrc = turf.booleanIntersects(legLine, prc);
+        } catch {
+          crossesPrc = false;
+        }
+        if (crossesPrc) {
+          routeAdvisories.push({
+            id: `prc-area-${i}-${pIdx}`,
+            checkId: 'restricted_tss',
+            checkNumber: 8,
+            checkName: checks[7].name,
+            severity: 'INFO',
+            legIndex: i,
+            leg: legLabel,
+            title: `Precautionary Area Transit: ${prc.properties.OBJNAM || 'PRCARE'}`,
+            featureName: prc.properties.OBJNAM || 'Precautionary Area',
+            explanation: 'Planned track transits a charted precautionary convergence zone. Maintain heightened bridge lookout and VHF watch.',
+            desc: 'Advisory observation — permitted transit when entering/leaving adjacent TSS gates.',
+            coord: computeIntersectionCoord(legLine, prc, p1)
+          });
+        }
+      });
+
+      tssLanes.forEach((lane, lIdx) => {
+        let inLane = false;
+        try {
+          inLane = turf.booleanIntersects(legLine, lane);
+        } catch {
+          inLane = false;
+        }
+        if (inLane && lane.properties.FLOW_DIR) {
+          const flow = lane.properties.FLOW_DIR;
+          let angleDiff = Math.abs(legBearing - flow);
+          if (angleDiff > 180) angleDiff = 360 - angleDiff;
+
+          if (angleDiff > 90) {
+            checks[7].findings.push({
+              id: `tss-violation-${i}-${lIdx}`,
+              checkId: 'restricted_tss',
+              checkNumber: 8,
+              checkName: checks[7].name,
+              severity: 'CRITICAL',
+              legIndex: i,
+              leg: legLabel,
+              title: 'COLREGs Rule 10 Violation: Opposing TSS Traffic Flow',
+              featureName: lane.properties.OBJNAM || 'Traffic Separation Scheme',
+              explanation: `Vessel heading of ${legBearing.toFixed(1)}°T is directly opposing charted lane traffic flow (${flow}°T) in ${lane.properties.OBJNAM}.`,
+              desc: 'Navigating against the established traffic flow in a TSS constitutes a grave violation of Rule 10 and creates severe head-on collision danger.',
+              coord: computeIntersectionCoord(legLine, lane, p1)
+            });
+          }
+        }
+      });
+
+      // CHECK 9: Course Alterations & Maneuvering Limits (>75°)
+      if (i > 0) {
+        const prevWp = wpList[i - 1];
+        if (calculateDistanceNM([prevWp.lon, prevWp.lat], p1) >= 0.001) {
+          const prevBearing = calculateBearing([prevWp.lon, prevWp.lat], p1);
+          let alteration = Math.abs(legBearing - prevBearing);
+          if (alteration > 180) alteration = 360 - alteration;
+
+          if (alteration > 75) {
+            checks[8].findings.push({
+              id: `turn-angle-${i}`,
+              checkId: 'sharp_alterations',
+              checkNumber: 9,
+              checkName: checks[8].name,
+              severity: 'WARNING',
+              wpIndex: i,
+              leg: `WP ${(i + 1).toString().padStart(2, '0')} (${wp1.name})`,
+              title: `Excessive Course Alteration: ${alteration.toFixed(1)}° (> 75°)`,
+              featureName: 'Waypoint Rudder Turn',
+              explanation: `Course change of ${alteration.toFixed(1)}° at waypoint exceeds the recommended 75° maximum threshold.`,
+              desc: 'Sharp rudder turns at speed risk steering instability, heavy hydrodynamic drag, and pronounced squat in confined waters. Split the alteration using intermediate waypoints.',
+              coord: p1
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Evaluate declarative navigation rules declared on the active rubric (no scenario ID hardcoding)
+  const { navResultsByCheckId, findingsToAttach } = evaluateDeclarativeNavRules({
+    scenario,
+    rubric,
+    waypoints: wpList,
+    chartFeatures
+  });
+
+  findingsToAttach.forEach(({ targetCheckIndex, finding }) => {
+    const idx = Math.max(0, Math.min(checks.length - 1, Number(targetCheckIndex) || 2));
+    const existingList = checks[idx].findings;
+
+    // Avoid duplicate findings for the exact same waypoint/gate/leg already caught by spatial checks
+    if (finding.id === 'rule-wp1_initial_position' && idx === 1) {
+      const genericIdx = existingList.findIndex(f => f.id === 'bounds-start-divergence');
+      if (genericIdx !== -1) {
+        existingList.splice(genericIdx, 1);
+      }
+    } else if (idx === 2) {
+      const duplicateGate = existingList.find((f) => {
+        if (!String(f.id || '').startsWith('req-wp-missed-')) return false;
+        if (f.featureName && finding.featureName && f.featureName === finding.featureName) return true;
+        if (Array.isArray(f.coord) && Array.isArray(finding.coord)) {
+          return calculateDistanceNM(f.coord, finding.coord) <= 0.1;
+        }
+        return false;
+      });
+      if (duplicateGate) {
+        if (finding.desc && !String(duplicateGate.desc || '').includes(finding.desc)) {
+          duplicateGate.desc = `${duplicateGate.desc} (${finding.desc})`;
+        }
+        return;
+      }
+    } else if (idx === 7 && String(finding.id || '').includes('tss_leg_course')) {
+      const hasOpposingTss = existingList.some(f => {
+        const fid = String(f.id || '');
+        return fid === 'tss-violation-2' || fid.startsWith('tss-violation-2-');
+      });
+      if (hasOpposingTss) {
+        return;
+      }
+    }
+
+    if (existingList.some(f => f.id === finding.id)) {
+      return;
+    }
+
+    existingList.push({
+      ...finding,
+      checkNumber: checks[idx].number,
+      checkName: checks[idx].name
+    });
+  });
+
+  const validationSummary = checks.map(c => {
+    const critCount = c.findings.filter(f => f.severity === 'CRITICAL').length;
+    const warnCount = c.findings.filter(f => f.severity === 'WARNING').length;
+    const status = critCount > 0 ? 'FAILED' : (warnCount > 0 ? 'WARNING' : 'PASSED');
+    return {
+      number: c.number,
+      id: c.id,
+      name: c.name,
+      status,
+      findingsCount: c.findings.length,
+      criticalCount: critCount,
+      warningCount: warnCount,
+      findings: c.findings
+    };
+  });
+
+  const safetyAlerts = [];
+  checks.forEach(c => {
+    safetyAlerts.push(...c.findings);
+  });
+
+  return {
+    checks,
+    validationSummary,
+    safetyAlerts,
+    routeAdvisories,
+    scenarioNavChecks: Object.keys(navResultsByCheckId).length > 0 ? navResultsByCheckId : null
+  };
+}
+
+export function runAutomatedSafetyCheck() {
+  const result = computeSpatialValidation({
+    waypoints: State.waypoints,
+    scenario: State.currentScenario,
+    rubric: State.rubric,
+    chartData: State.chartData,
+    noGoAreas: State.noGoAreas,
+    safetyConfig: getAuthoritativeSafetyConfig(State)
+  });
+
+  State.validationSummary = result.validationSummary;
+  State.safetyAlerts = result.safetyAlerts;
+  State.routeAdvisories = result.routeAdvisories;
+  State.scenarioNavChecks = result.scenarioNavChecks;
+
+  updateRouteHazardOverlay(State.safetyAlerts);
+  renderSafetyAlerts();
+  return result;
+}
+
+// RENDER SAFETY ALERTS DRAWER PANEL & 9-CHECK MATRIX
+export function renderSafetyAlerts() {
+  if (typeof document === 'undefined') return;
+  const map = getMap();
+  const list = document.getElementById('safetyAlertsList');
+  const matrixCompact = document.getElementById('safetyMatrixCompact');
+  const badge = document.getElementById('safetyAlertsBadge');
+  const title = document.getElementById('safetyStatusTitle');
+  const subtitle = document.getElementById('safetyStatusSubtitle');
+
+  const criticalCount = State.safetyAlerts.filter(a => a.severity === 'CRITICAL').length;
+  const warningCount = State.safetyAlerts.filter(a => a.severity === 'WARNING').length;
+  const advisories = Array.isArray(State.routeAdvisories) ? State.routeAdvisories : [];
+
+  if (badge) badge.textContent = State.safetyAlerts.length;
+  if (title && subtitle) {
+    if (criticalCount > 0) {
+      if (badge) badge.className = 'badge danger';
+      title.textContent = `${criticalCount} Critical Hazard(s) Found`;
+      title.style.color = 'var(--danger)';
+      subtitle.textContent = 'Revise route legs before submitting passage plan.';
+    } else if (warningCount > 0) {
+      if (badge) badge.className = 'badge';
+      title.textContent = `Safety Verified with ${warningCount} Warning(s)`;
+      title.style.color = 'var(--warning)';
+      subtitle.textContent = 'Check XTE buffers and course alterations.';
+    } else {
+      if (badge) badge.className = 'badge';
+      title.textContent = 'Passage Safety Cleared';
+      title.style.color = 'var(--success)';
+      subtitle.textContent = advisories.length > 0
+        ? `All checks passed (${advisories.length} advisory note).`
+        : 'All legs and corridors clear of bathymetric and collision hazards.';
+    }
+  }
+
+  if (matrixCompact) {
+    if (Array.isArray(State.validationSummary) && State.validationSummary.length > 0) {
+      matrixCompact.style.display = 'grid';
+      matrixCompact.innerHTML = State.validationSummary.map((c) => {
+        const cls = c.status === 'PASSED' ? 'passed' : (c.status === 'FAILED' ? 'failed' : 'warning');
+        const label = c.status === 'PASSED' ? 'PASS' : (c.status === 'FAILED' ? `FAIL (${c.criticalCount})` : `WARN (${c.warningCount})`);
+        return `
+          <div class="safety-matrix-chip ${cls}" title="${escapeHtml(c.name)}: ${c.findingsCount} finding(s)">
+            <span class="chip-num">#${c.number}</span>
+            <span class="chip-name">${escapeHtml(c.name)}</span>
+            <span class="chip-status">${label}</span>
+          </div>
+        `;
+      }).join('');
+    } else {
+      matrixCompact.style.display = 'none';
+      matrixCompact.innerHTML = '';
+    }
+  }
+
+  const baseItems = State.activeSafetyFilter === 'all'
+    ? [...State.safetyAlerts, ...advisories]
+    : State.safetyAlerts.filter(a => {
+        if (State.activeSafetyFilter === 'critical') return a.severity === 'CRITICAL';
+        if (State.activeSafetyFilter === 'warning') return a.severity === 'WARNING';
+        return true;
+      });
+
+  if (!list) return;
+
+  if (baseItems.length === 0) {
+    list.innerHTML = `
+      <div style="text-align:center; padding:26px 10px; color:var(--text-muted); font-size:11px;">
+        ${State.safetyAlerts.length === 0 ? 'No hazards detected. Passage conforms to 9-point spatial safety criteria.' : 'No alerts match current filter.'}
+      </div>
+    `;
+    return;
+  }
+
+  list.innerHTML = '';
+  baseItems.forEach(alert => {
+    const sevClass = (alert.severity || 'INFO').toLowerCase();
+    const hasLeg = typeof alert.legIndex === 'number' && alert.legIndex >= 0 && alert.legIndex < State.waypoints.length - 1;
+    const hasWp = typeof alert.wpIndex === 'number' && alert.wpIndex >= 0 && alert.wpIndex < State.waypoints.length;
+
+    const card = document.createElement('div');
+    card.className = `alert-card ${sevClass}`;
+    card.innerHTML = `
+      <div class="alert-header">
+        <span class="alert-title">${escapeHtml(alert.title)}</span>
+        <span class="alert-badge ${sevClass}">${escapeHtml(alert.severity)}</span>
+      </div>
+      <div class="alert-loc">${escapeHtml(alert.leg)} · ${escapeHtml(alert.featureName || alert.checkName)}</div>
+      <div class="alert-desc">${escapeHtml(alert.desc || alert.explanation)}</div>
+      <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; margin-top:2px;">
+        ${(hasLeg || hasWp) ? `<button type="button" class="btn btn-sm inspect-target-btn" style="padding:2px 8px; font-size:10px;">${hasWp ? 'Edit WP' : 'Inspect Leg'}</button>` : ''}
+        ${alert.coord ? `<button type="button" class="btn btn-sm fly-hazard-btn" style="padding:2px 8px; font-size:10px;">Fly to Point</button>` : ''}
+      </div>
+    `;
+
+    card.addEventListener('click', () => {
+      if (alert.coord && map) {
+        map.flyTo({ center: alert.coord, zoom: Math.max(map.getZoom(), 14) });
+      }
+    });
+
+    const flyBtn = card.querySelector('.fly-hazard-btn');
+    if (flyBtn) {
+      flyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (alert.coord && map) {
+          map.flyTo({ center: alert.coord, zoom: Math.max(map.getZoom(), 14.5) });
+        }
+      });
+    }
+
+    const inspectBtn = card.querySelector('.inspect-target-btn');
+    if (inspectBtn) {
+      inspectBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (hasWp) {
+          selectWaypoint(alert.wpIndex, { flyTo: true, scrollTable: true });
+        } else if (hasLeg) {
+          selectLeg(alert.legIndex, { flyTo: true });
+        }
+        if (typeof safetyTabSwitchHandler === 'function') {
+          safetyTabSwitchHandler('schedule');
+        } else {
+          const scheduleTabBtn = document.querySelector('.drawer-tab[data-tab="schedule"]');
+          if (scheduleTabBtn) scheduleTabBtn.click();
+        }
+      });
+    }
+
+    list.appendChild(card);
+  });
+}
