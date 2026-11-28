@@ -5,13 +5,21 @@
  * session recovery, and submission-locked tool gating.
  */
 
-import { EMPTY_SCENARIO } from './data/staticChartData.js';
+import {
+  EMPTY_SCENARIO,
+  ESTI_MAR_0065_TEMPLATE_SCENARIO,
+  ESTI_MAR_0065_RUBRIC,
+  STCW_DEFAULT_RUBRIC,
+  GIBRALTAR_CHART_GEOJSON,
+  MARINDUQUE_BASE_CHART_GEOJSON
+} from './data/staticChartData.js';
 
 import {
   State,
   isRouteLocked,
   ensureRouteEditable,
-  setToastHandler
+  setToastHandler,
+  turf
 } from './state.js';
 
 import { showToast } from './ui/toastUI.js';
@@ -45,7 +53,9 @@ import {
   renderNavMarkers,
   renderParallelIndexLines,
   clearPiPreview,
-  setZoomButtonHandlers
+  setZoomButtonHandlers,
+  applyScenarioMapConstraints,
+  resetMapConstraints
 } from './chartEngine.js';
 
 import {
@@ -57,12 +67,13 @@ import {
   importSessionRecords
 } from './persistenceManager.js';
 import { initPersistence, getStorageInfo } from './storage/persistenceBootstrap.js';
-import { getBackupStatus } from './storage/serverBackupBridge.js';
+import { getBackupStatus, fetchServerBackupList } from './storage/serverBackupBridge.js';
 import { loadSettings, setSetting } from './storage/settingsStore.js';
 import {
   openLibraryModal,
   closeLibraryModal,
-  wireLibraryEvents
+  wireLibraryEvents,
+  libraryApi
 } from './ui/libraryUI.js';
 import { initFloatingPanel } from './ui/floatingPanel.js';
 
@@ -188,8 +199,12 @@ import {
   applyCustomChart,
   buildLocalScenarioPackage,
   validateTraineeDetails,
-  syncAssessStepper
+  syncAssessStepper,
+  loadEstiMar0065Preset,
+  clearScenario
 } from './scenarioManager.js';
+import { showWelcome, hideWelcome, wireWelcome, refreshExercises } from './ui/welcomeUI.js';
+import { wireScenarioCreator } from './ui/scenarioCreatorUI.js';
 
 import {
   setAssessmentToolResetHandler,
@@ -501,6 +516,7 @@ export function setupInteractions() {
   if (!map) return;
 
   map.on('click', (e) => {
+    if (document.body.classList.contains('welcome-open')) return; // welcome screen: map is only a preview
     const { lng, lat } = e.lngLat;
 
     switch (State.activeTool) {
@@ -582,6 +598,7 @@ export function setupInteractions() {
   });
 
   map.on('dblclick', (e) => {
+    if (document.body.classList.contains('welcome-open')) return; // welcome screen: map is only a preview
     if (State.activeTool === 'no-go') {
       e.preventDefault();
       finishNoGoArea();
@@ -591,6 +608,7 @@ export function setupInteractions() {
   });
 
   map.on('contextmenu', (e) => {
+    if (document.body.classList.contains('welcome-open')) return; // welcome screen: map is only a preview
     e.preventDefault();
     if (State.activeTool === 'create-route') {
       exitCreateRouteTool(true);
@@ -617,6 +635,7 @@ export function setupInteractions() {
   // KEYBOARD SHORTCUTS (including Undo/Redo, guarded when submitted)
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+    if (document.body.classList.contains('welcome-open')) return; // no tool shortcuts on the welcome screen
 
     const keyLower = (e.key || '').toLowerCase();
 
@@ -784,6 +803,186 @@ function zoomOutAction() {
   }, 300);
 }
 
+// WELCOME SCREEN + INSTRUCTOR SCENARIO CREATOR
+const PRACTICE_ID = ESTI_MAR_0065_TEMPLATE_SCENARIO.scenarioId;
+
+function setWelcomeMapPadding(on) {
+  const map = getMap();
+  if (!map) return;
+  const side = document.querySelector('.welcome-side');
+  const left = on && side && window.innerWidth > 900 ? side.getBoundingClientRect().right : 0;
+  map.setPadding({ left, top: 0, right: 0, bottom: 0 });
+}
+
+function restoreScenarioView() {
+  const c = State.activeMapConstraints;
+  if (c?.isScenarioLocked) applyScenarioMapConstraints(c);
+  else resetMapConstraints();
+}
+
+async function getKnownTrainees() {
+  const byKey = new Map();
+  const add = (name, id, t) => {
+    const n = String(name || '').trim();
+    if (!n) return;
+    const i = String(id || '').trim();
+    const k = `${n.toLowerCase()}|${i.toLowerCase()}`;
+    const prev = byKey.get(k);
+    if (!prev || (t || 0) > prev.savedAtMs) byKey.set(k, { name: n, id: i, savedAtMs: t || 0 });
+  };
+  listSessionRecords().forEach((r) => add(r.candidate?.traineeName, r.candidate?.studentId, r.savedAtMs));
+  try {
+    (await fetchServerBackupList()).forEach((it) => add(it.traineeName, it.studentId, it.savedAtMs));
+  } catch {
+    // server backup unavailable: local trainees only
+  }
+  add(State.candidate?.traineeName, State.candidate?.studentId, Date.now());
+  return [...byKey.values()].sort((a, b) => b.savedAtMs - a.savedAtMs);
+}
+
+async function getWelcomeExercises() {
+  const t = ESTI_MAR_0065_TEMPLATE_SCENARIO;
+  const list = [{
+    key: 'practice',
+    scenarioId: PRACTICE_ID,
+    title: t.title,
+    subtitle: `Built-in practice · ${t.examDurationMinutes} min`
+  }];
+  try {
+    for (const it of await libraryApi.list('scenarios')) {
+      if (!it.valid) continue;
+      const scenarioId = String(it.summary || '').split(' · ')[0];
+      if (scenarioId === PRACTICE_ID) continue; // the seeded copy of the practice scenario
+      list.push({ key: `lib:${it.id}`, scenarioId, title: it.title, subtitle: `JSON Library · ${it.summary}` });
+    }
+  } catch {
+    // library unavailable (e.g. opened without the server): built-in exercises only
+  }
+  const cur = State.currentScenario;
+  if (cur?.isLoaded && !list.some((e) => e.scenarioId === cur.scenarioId)) {
+    list.unshift({ key: 'current', scenarioId: cur.scenarioId, title: cur.title, subtitle: 'Currently loaded' });
+  }
+  list.push({ key: 'free', scenarioId: null, title: 'Free plotting', subtitle: 'No scenario · no timer · base chart' });
+  return list;
+}
+
+function getWelcomeCurrent() {
+  const cur = State.currentScenario;
+  const s = State.session || {};
+  let attemptText = '';
+  if (cur?.isLoaded && isRouteLocked(State)) {
+    attemptText = `Your attempt on “${cur.title}” is submitted. Results are in Submit & Export.`;
+  } else if (cur?.isLoaded && s.status === 'in_progress' && s.startedAtMs) {
+    const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
+    attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Enter to resume.`;
+  }
+  return {
+    trainee: { name: State.candidate?.traineeName || '', id: State.candidate?.studentId || '' },
+    scenarioId: cur?.isLoaded ? cur.scenarioId : null,
+    attemptText
+  };
+}
+
+async function previewWelcomeExercise(key) {
+  if (key === 'practice') {
+    loadEstiMar0065Preset();
+  } else if (key.startsWith('lib:')) {
+    const item = await libraryApi.get('scenarios', key.slice(4));
+    const res = applyLocalScenarioPackage(item.content, item.title);
+    if (res && res.ok === false) throw new Error(res.error);
+  } else if (key === 'free') {
+    if (State.currentScenario?.isLoaded) clearScenario();
+  }
+  document.querySelectorAll('.toast-msg').forEach((t) => t.remove());
+}
+
+function enterFromWelcome({ name, id }) {
+  if (!isRouteLocked(State)) {
+    State.candidate.traineeName = name;
+    State.candidate.studentId = id;
+    saveActiveSession(State);
+  }
+  populateScenarioModal(State.currentScenario);
+  syncAssessStepper();
+  if (State.currentScenario?.isLoaded) switchDrawerTab('briefing');
+  showToast(`Welcome, ${name}.`, 'success', 2400);
+}
+
+function wireWelcomeScreen() {
+  wireWelcome({
+    getKnownTrainees,
+    getExercises: getWelcomeExercises,
+    getCurrent: getWelcomeCurrent,
+    onPreviewExercise: previewWelcomeExercise,
+    onEnter: enterFromWelcome,
+    onOpen: () => setWelcomeMapPadding(true),
+    onClose: () => setWelcomeMapPadding(false)
+  });
+
+  const builtinCharts = [
+    { value: 'builtin:gibraltar', label: 'Strait of Gibraltar (built-in)', data: GIBRALTAR_CHART_GEOJSON },
+    { value: 'builtin:marinduque', label: 'Marinduque / Tayabas Bay (built-in)', data: MARINDUQUE_BASE_CHART_GEOJSON }
+  ];
+  const builtinRubrics = [
+    { value: 'builtin:stcw', label: STCW_DEFAULT_RUBRIC.title, data: STCW_DEFAULT_RUBRIC },
+    { value: 'builtin:estimar', label: ESTI_MAR_0065_RUBRIC.title, data: ESTI_MAR_0065_RUBRIC }
+  ];
+  const libraryOptions = async (kind, builtins) => {
+    let items = [];
+    try {
+      items = (await libraryApi.list(kind)).filter((it) => it.valid);
+    } catch {
+      items = [];
+    }
+    const builtinTitles = new Set(builtins.map((b) => b.label.replace(/ \(built-in\)$/, '').toLowerCase()));
+    return [
+      ...builtins.map(({ value, label }) => ({ value, label })),
+      ...items
+        .filter((it) => !builtinTitles.has(String(it.title).toLowerCase()) && !/^(strait of gibraltar|marinduque)/i.test(it.title))
+        .map((it) => ({ value: `lib:${it.id}`, label: `${it.title} (library)` }))
+    ];
+  };
+  const resolve = async (kind, value, builtins) => {
+    const b = builtins.find((x) => x.value === value);
+    if (b) return JSON.parse(JSON.stringify(b.data));
+    if (String(value).startsWith('lib:')) return (await libraryApi.get(kind, value.slice(4))).content;
+    return null;
+  };
+
+  wireScenarioCreator({
+    getMap,
+    listCharts: () => libraryOptions('charts', builtinCharts),
+    listRubrics: () => libraryOptions('rubrics', builtinRubrics),
+    getChart: (value) => resolve('charts', value, builtinCharts),
+    getRubric: (value) => resolve('rubrics', value, builtinRubrics),
+    previewChart: (chart) => {
+      const map = getMap();
+      if (!map || !chart?.features?.length) return;
+      map.setMaxBounds(null);
+      map.setMinZoom(3);
+      const [w, s, e, n] = turf.bbox(chart);
+      map.fitBounds([[w, s], [e, n]], { padding: 40, duration: 600 });
+    },
+    save: (pkg, fileName) => libraryApi.create('scenarios', pkg, fileName),
+    onClose: async ({ savedId }) => {
+      restoreScenarioView();
+      await refreshExercises(savedId ? `lib:${savedId}` : null);
+    }
+  });
+
+  const badge = document.getElementById('mistBrandBadge');
+  badge?.addEventListener('click', () => showWelcome());
+  badge?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      showWelcome();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (document.body.classList.contains('welcome-open')) setWelcomeMapPadding(true);
+  });
+}
+
 // JSON LIBRARY BRIDGE (apply library items to the running app)
 function applyLibraryItem(kind, content, title) {
   if (kind === 'scenarios') {
@@ -900,6 +1099,9 @@ window.addEventListener('DOMContentLoaded', () => {
     refreshChartInspector();
     const m = getMap();
     if (m) m.resize();
+
+    // Start on the welcome screen: pick trainee + exercise, with a live chart preview
+    showWelcome();
   }));
 
   startCountdownTimer();
@@ -1014,6 +1216,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Workspace panel floats over the map: drag, resize, dock, minimise (position remembered)
   initFloatingPanel();
+
+  // Welcome screen (shown after startup restore) + instructor scenario creator
+  wireWelcomeScreen();
 
   // Tactical Marker Modal
   document.getElementById('markerCloseBtn')?.addEventListener('click', cancelNavMarker);

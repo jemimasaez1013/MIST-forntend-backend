@@ -31,7 +31,7 @@
       <!-- 1. TOP MIST COMMAND BAR -->
       <header id="top-bar">
         <div class="brand-group ecdis-brand-zone">
-          <div class="app-title mist-brand-badge" title="MIST — Voyage Planning System">
+          <div class="app-title mist-brand-badge" id="mistBrandBadge" role="button" tabindex="0" title="Welcome screen: switch trainee or exercise">
             <span class="mist-brand-icon" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -951,6 +951,144 @@
       </div>
 
 
+
+      <!-- WELCOME SCREEN: trainee + exercise, with a live chart preview on the right -->
+      <div id="welcomeScreen" class="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" hidden>
+        <div class="welcome-side">
+          <div class="welcome-frame">
+            <button type="button" class="welcome-close" id="welcomeCloseBtn" title="Close" aria-label="Close welcome screen">&times;</button>
+            <div class="welcome-brand">
+              <span class="welcome-logo" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                </svg>
+              </span>
+              <span class="welcome-brand-text">
+                <span class="welcome-brand-name">MIST</span>
+                <span class="welcome-brand-sub">Voyage Planning System</span>
+              </span>
+            </div>
+
+            <div class="welcome-card">
+             <div id="welcomeMainView" class="welcome-view">
+              <h1 class="welcome-title" id="welcomeTitle">Welcome to MIST</h1>
+              <div class="welcome-attempt" id="welcomeAttempt" hidden></div>
+
+              <section class="welcome-section">
+                <label class="welcome-label" for="welcomeNameInput"><span class="welcome-step" aria-hidden="true">1</span> Enter your name</label>
+                <input type="text" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Type or pick your name" aria-controls="welcomeUserList" />
+                <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-label="Trainees"></ul>
+                <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>
+                <button type="button" class="welcome-newuser" id="welcomeNewUserBtn" aria-expanded="false" aria-controls="welcomeNewUserFields">I am a new user…</button>
+                <div class="welcome-newuser-fields" id="welcomeNewUserFields" hidden>
+                  <label class="welcome-sublabel" for="welcomeIdInput">Student ID</label>
+                  <input type="text" id="welcomeIdInput" class="form-input welcome-input font-mono" autocomplete="off" placeholder="e.g. MAR-2026-0142" />
+                </div>
+              </section>
+
+              <section class="welcome-section">
+                <div class="welcome-label welcome-label-row">
+                  <span><span class="welcome-step" aria-hidden="true">2</span> Choose an exercise</span>
+                  <button type="button" class="welcome-create-btn" id="welcomeCreateBtn" title="For instructors: build a new scenario and save it to the JSON Library">+ Create scenario</button>
+                </div>
+                <ul id="welcomeExerciseList" class="welcome-list welcome-exercises" role="listbox" aria-label="Exercises"></ul>
+              </section>
+
+              <div class="welcome-error" id="welcomeError" role="alert" hidden></div>
+
+              <div class="welcome-actions">
+                <button type="button" class="btn btn-primary btn-lg welcome-enter" id="welcomeEnterBtn">Enter</button>
+              </div>
+             </div>
+
+             <!-- Instructor: create a scenario (saved to the JSON Library) -->
+             <div id="welcomeCreateView" class="welcome-view create-view" hidden>
+              <div class="create-head">
+                <button type="button" class="link-btn" id="createBackBtn">&larr; Back</button>
+                <h2 class="welcome-title">Create scenario</h2>
+                <span class="create-for">Instructor</span>
+              </div>
+
+              <fieldset class="create-group">
+                <legend>Scenario</legend>
+                <label class="create-field create-wide"><span>Title <span class="field-required">*</span></span>
+                  <input type="text" id="createTitle" class="form-input" placeholder="e.g. Verde Island Passage Eastbound" /></label>
+                <label class="create-field">Exam ID
+                  <input type="text" id="createExamId" class="form-input font-mono" placeholder="auto from title" /></label>
+                <label class="create-field"><span>Chart <span class="field-required">*</span></span>
+                  <select id="createChart" class="form-input"></select></label>
+              </fieldset>
+
+              <fieldset class="create-group">
+                <legend>Start</legend>
+                <label class="create-field">Name
+                  <input type="text" id="createStartName" class="form-input" value="INITIAL POSITION" /></label>
+                <label class="create-field">Heading °T
+                  <input type="number" id="createHeading" class="form-input font-mono" min="0" max="359" placeholder="optional" /></label>
+                <label class="create-field"><span>Latitude <span class="field-required">*</span></span>
+                  <input type="text" id="createStartLat" class="form-input font-mono" placeholder="36° 05.600' N" /></label>
+                <label class="create-field"><span>Longitude <span class="field-required">*</span></span>
+                  <input type="text" id="createStartLon" class="form-input font-mono" placeholder="005° 12.000' W" /></label>
+                <button type="button" class="btn btn-sm create-pick-btn create-wide" data-pick="start">Pick start on the map</button>
+              </fieldset>
+
+              <fieldset class="create-group">
+                <legend>Destination</legend>
+                <label class="create-field create-wide">Name
+                  <input type="text" id="createDestName" class="form-input" value="DESTINATION" /></label>
+                <label class="create-field"><span>Latitude <span class="field-required">*</span></span>
+                  <input type="text" id="createDestLat" class="form-input font-mono" placeholder="35° 58.000' N" /></label>
+                <label class="create-field"><span>Longitude <span class="field-required">*</span></span>
+                  <input type="text" id="createDestLon" class="form-input font-mono" placeholder="005° 48.000' W" /></label>
+                <button type="button" class="btn btn-sm create-pick-btn create-wide" data-pick="dest">Pick destination on the map</button>
+              </fieldset>
+
+              <fieldset class="create-group">
+                <legend>Vessel &amp; timing</legend>
+                <label class="create-field create-wide"><span>Vessel name <span class="field-required">*</span></span>
+                  <input type="text" id="createVesselName" class="form-input" placeholder="e.g. M/V SUNSHINE" /></label>
+                <label class="create-field">Draft (m)
+                  <input type="number" id="createDraft" class="form-input font-mono" step="0.1" min="0.5" value="7.5" /></label>
+                <label class="create-field">Speed (kn)
+                  <input type="number" id="createSpeed" class="form-input font-mono" step="0.5" min="1" value="10" /></label>
+                <label class="create-field">Departure (HH:MM)
+                  <input type="text" id="createDeparture" class="form-input font-mono" value="08:00" /></label>
+                <label class="create-field">Time limit (min)
+                  <input type="number" id="createDuration" class="form-input font-mono" min="5" step="5" value="60" /></label>
+              </fieldset>
+
+              <fieldset class="create-group">
+                <legend>Safety &amp; marking</legend>
+                <label class="create-field">Safety depth (m)
+                  <input type="number" id="createSafetyDepth" class="form-input font-mono" step="0.1" min="1" value="10" /></label>
+                <label class="create-field">Default XTE (NM)
+                  <input type="number" id="createDefaultXte" class="form-input font-mono" step="0.05" min="0.05" value="0.25" /></label>
+                <label class="create-field">Max XTE (NM)
+                  <input type="number" id="createMaxXte" class="form-input font-mono" step="0.05" min="0.05" value="0.5" /></label>
+                <label class="create-field">Rubric
+                  <select id="createRubric" class="form-input"></select></label>
+                <label class="create-field create-wide">Instructions for the trainee
+                  <textarea id="createInstructions" class="form-input" rows="4" placeholder="One instruction per line"></textarea></label>
+              </fieldset>
+
+              <div class="welcome-error" id="createStatus" role="status" hidden></div>
+              <div class="welcome-actions">
+                <button type="button" class="btn btn-primary btn-lg" id="createSaveBtn">Save to library</button>
+              </div>
+             </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="welcome-preview" aria-hidden="true">
+          <div class="welcome-preview-caption">
+            <span class="welcome-preview-kicker">Chart preview</span>
+            <span class="welcome-preview-title" id="welcomePreviewTitle"></span>
+            <span class="welcome-preview-loading">Loading chart…</span>
+          </div>
+        </div>
+      </div>
 
       <!-- MODAL: JSON LIBRARY & BACKUPS -->
       <div class="modal-overlay" id="libraryModal">
