@@ -2589,6 +2589,7 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     "country-outline-source",
     "depth-contours-source",
     "tss-arrows-source",
+    "create-route-preview", // scenario creator route preview (js/ui/scenarioCreatorUI.js)
   ]);
   // Base-map lines that MIST draws on purpose (the real coastline replaces traced land outlines).
   const keepBaseLayers = new Set(["openfreemap-coastline"]);

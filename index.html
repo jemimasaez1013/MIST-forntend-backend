@@ -946,75 +946,117 @@
              <!-- Instructor: create a scenario (saved to the JSON Library) -->
              <div id="welcomeCreateView" class="welcome-view create-view" hidden>
               <div class="create-head">
-                <button type="button" class="link-btn" id="createBackBtn">&larr; Back</button>
+                <button type="button" class="link-btn" id="createBackBtn">&larr; Cancel</button>
                 <h2 class="welcome-title">Create scenario</h2>
                 <span class="create-for">Instructor</span>
               </div>
 
-              <fieldset class="create-group">
-                <legend>Scenario</legend>
-                <label class="create-field create-wide"><span>Title <span class="field-required">*</span></span>
-                  <input type="text" id="createTitle" class="form-input" placeholder="e.g. Verde Island Passage Eastbound" /></label>
-                <label class="create-field">Exam ID
-                  <input type="text" id="createExamId" class="form-input font-mono" placeholder="auto from title" /></label>
-                <label class="create-field"><span>Chart <span class="field-required">*</span></span>
-                  <select id="createChart" class="form-input"></select></label>
-              </fieldset>
+              <ol class="wizard-steps" id="createSteps" aria-label="Create scenario steps">
+                <li data-step="1"><span class="wizard-num">1</span><span>Basics</span></li>
+                <li data-step="2"><span class="wizard-num">2</span><span>Route</span></li>
+                <li data-step="3"><span class="wizard-num">3</span><span>Vessel</span></li>
+                <li data-step="4"><span class="wizard-num">4</span><span>Rules</span></li>
+              </ol>
 
-              <fieldset class="create-group">
-                <legend>Start</legend>
-                <label class="create-field">Name
-                  <input type="text" id="createStartName" class="form-input" value="INITIAL POSITION" /></label>
-                <label class="create-field">Heading °T
-                  <input type="number" id="createHeading" class="form-input font-mono" min="0" max="359" placeholder="optional" /></label>
-                <label class="create-field"><span>Latitude <span class="field-required">*</span></span>
-                  <input type="text" id="createStartLat" class="form-input font-mono" placeholder="36° 05.600' N" /></label>
-                <label class="create-field"><span>Longitude <span class="field-required">*</span></span>
-                  <input type="text" id="createStartLon" class="form-input font-mono" placeholder="005° 12.000' W" /></label>
-                <button type="button" class="btn btn-sm create-pick-btn create-wide" data-pick="start">Pick start on the map</button>
-              </fieldset>
+              <!-- Step 1: title + chart -->
+              <section class="wizard-panel" data-step="1">
+                <label class="create-field"><span>Scenario title <span class="field-required">*</span></span>
+                  <input type="text" id="createTitle" class="form-input create-title-input" placeholder="e.g. Verde Island Passage Eastbound" autocomplete="off" /></label>
+                <div class="create-label">Chart <span class="create-label-hint">the map shows it on the right</span></div>
+                <div class="choice-list" id="createChartChoices" role="radiogroup" aria-label="Chart"></div>
+                <input type="hidden" id="createChart" />
+                <details class="create-advanced">
+                  <summary>Exam ID <span class="create-label-hint" id="createExamIdPreview"></span></summary>
+                  <input type="text" id="createExamId" class="form-input font-mono" placeholder="made from the title" />
+                </details>
+              </section>
 
-              <fieldset class="create-group">
-                <legend>Destination</legend>
-                <label class="create-field create-wide">Name
-                  <input type="text" id="createDestName" class="form-input" value="DESTINATION" /></label>
-                <label class="create-field"><span>Latitude <span class="field-required">*</span></span>
-                  <input type="text" id="createDestLat" class="form-input font-mono" placeholder="35° 58.000' N" /></label>
-                <label class="create-field"><span>Longitude <span class="field-required">*</span></span>
-                  <input type="text" id="createDestLon" class="form-input font-mono" placeholder="005° 48.000' W" /></label>
-                <button type="button" class="btn btn-sm create-pick-btn create-wide" data-pick="dest">Pick destination on the map</button>
-              </fieldset>
+              <!-- Step 2: start + destination on the map -->
+              <section class="wizard-panel" data-step="2" hidden>
+                <div class="map-hint" id="createRouteHint" role="status">Click the chart to place the <strong>start</strong>.</div>
+                <div class="point-card" data-point="start">
+                  <div class="point-card-head">
+                    <span class="pin-dot pin-dot-start" aria-hidden="true"></span>
+                    <input type="text" id="createStartName" class="point-name" value="Initial position" aria-label="Start name" />
+                    <button type="button" class="btn btn-sm create-pick-btn" data-pick="start">Place</button>
+                  </div>
+                  <div class="point-coords font-mono" id="createStartCoords">Not placed yet</div>
+                  <details class="create-advanced">
+                    <summary>Type coordinates</summary>
+                    <div class="create-grid">
+                      <input type="text" id="createStartLat" class="form-input font-mono" placeholder="36° 05.600' N" aria-label="Start latitude" />
+                      <input type="text" id="createStartLon" class="form-input font-mono" placeholder="005° 12.000' W" aria-label="Start longitude" />
+                    </div>
+                  </details>
+                </div>
+                <div class="point-card" data-point="dest">
+                  <div class="point-card-head">
+                    <span class="pin-dot pin-dot-dest" aria-hidden="true"></span>
+                    <input type="text" id="createDestName" class="point-name" value="Destination" aria-label="Destination name" />
+                    <button type="button" class="btn btn-sm create-pick-btn" data-pick="dest">Place</button>
+                  </div>
+                  <div class="point-coords font-mono" id="createDestCoords">Not placed yet</div>
+                  <details class="create-advanced">
+                    <summary>Type coordinates</summary>
+                    <div class="create-grid">
+                      <input type="text" id="createDestLat" class="form-input font-mono" placeholder="35° 58.000' N" aria-label="Destination latitude" />
+                      <input type="text" id="createDestLon" class="form-input font-mono" placeholder="005° 48.000' W" aria-label="Destination longitude" />
+                    </div>
+                  </details>
+                </div>
+                <div class="route-summary" id="createRouteSummary" hidden></div>
+                <input type="hidden" id="createHeading" />
+              </section>
 
-              <fieldset class="create-group">
-                <legend>Vessel &amp; timing</legend>
-                <label class="create-field create-wide"><span>Vessel name <span class="field-required">*</span></span>
-                  <input type="text" id="createVesselName" class="form-input" placeholder="e.g. M/V SUNSHINE" /></label>
-                <label class="create-field">Draft (m)
-                  <input type="number" id="createDraft" class="form-input font-mono" step="0.1" min="0.5" value="7.5" /></label>
-                <label class="create-field">Speed (kn)
-                  <input type="number" id="createSpeed" class="form-input font-mono" step="0.5" min="1" value="10" /></label>
-                <label class="create-field">Departure (HH:MM)
-                  <input type="text" id="createDeparture" class="form-input font-mono" value="08:00" /></label>
-                <label class="create-field">Time limit (min)
-                  <input type="number" id="createDuration" class="form-input font-mono" min="5" step="5" value="60" /></label>
-              </fieldset>
+              <!-- Step 3: vessel + timing -->
+              <section class="wizard-panel" data-step="3" hidden>
+                <label class="create-field"><span>Vessel name <span class="field-required">*</span></span>
+                  <input type="text" id="createVesselName" class="form-input" placeholder="e.g. M/V ATLANTIC STAR" autocomplete="off" /></label>
+                <div class="create-label">Vessel type <span class="create-label-hint">fills draft and speed</span></div>
+                <div class="chip-row" id="createVesselPresets"></div>
+                <div class="create-grid">
+                  <label class="create-field"><span>Draft (m)</span>
+                    <input type="number" id="createDraft" class="form-input font-mono" step="0.1" min="0.5" value="7.5" /></label>
+                  <label class="create-field"><span>Speed (kn)</span>
+                    <input type="number" id="createSpeed" class="form-input font-mono" step="0.5" min="1" value="10" /></label>
+                  <label class="create-field"><span>Departure time</span>
+                    <input type="time" id="createDeparture" class="form-input font-mono" value="08:00" /></label>
+                  <label class="create-field"><span>Exam time (min)</span>
+                    <input type="number" id="createDuration" class="form-input font-mono" min="5" step="5" value="60" /></label>
+                </div>
+                <div class="chip-row chip-row-compact" id="createDurationChips" aria-label="Exam time presets"></div>
+                <div class="create-hint" id="createPassageHint"></div>
+              </section>
 
-              <fieldset class="create-group">
-                <legend>Safety &amp; marking</legend>
-                <label class="create-field">Safety depth (m)
-                  <input type="number" id="createSafetyDepth" class="form-input font-mono" step="0.1" min="1" value="10" /></label>
-                <label class="create-field">Default XTE (NM)
-                  <input type="number" id="createDefaultXte" class="form-input font-mono" step="0.05" min="0.05" value="0.25" /></label>
-                <label class="create-field">Max XTE (NM)
-                  <input type="number" id="createMaxXte" class="form-input font-mono" step="0.05" min="0.05" value="0.5" /></label>
-                <label class="create-field">Rubric
-                  <select id="createRubric" class="form-input"></select></label>
-                <label class="create-field create-wide">Instructions for the trainee
-                  <textarea id="createInstructions" class="form-input" rows="4" placeholder="One instruction per line"></textarea></label>
-              </fieldset>
-
-              <div class="create-template-row">
-                <button type="button" class="link-btn" id="downloadTemplateScenarioBtn" title="Download the ESTI-MAR 0065 scenario as a .json template">
+              <!-- Step 4: safety, rubric, instructions, review -->
+              <section class="wizard-panel" data-step="4" hidden>
+                <div class="create-grid">
+                  <label class="create-field"><span>Safety depth (m)</span>
+                    <input type="number" id="createSafetyDepth" class="form-input font-mono" step="0.1" min="1" value="10" /></label>
+                  <div class="create-field create-suggest">
+                    <span class="create-label-hint" id="createSafetyHint"></span>
+                    <button type="button" class="link-btn" id="createSafetySuggestBtn">Use suggested</button>
+                  </div>
+                </div>
+                <div class="create-label">Cross-track limits (NM)</div>
+                <div class="create-grid">
+                  <label class="create-field"><span>Default XTE</span>
+                    <input type="number" id="createDefaultXte" class="form-input font-mono" step="0.05" min="0.05" value="0.25" /></label>
+                  <label class="create-field"><span>Max XTE</span>
+                    <input type="number" id="createMaxXte" class="form-input font-mono" step="0.05" min="0.05" value="0.5" /></label>
+                </div>
+                <div class="create-label">Rubric</div>
+                <div class="choice-list" id="createRubricChoices" role="radiogroup" aria-label="Rubric"></div>
+                <input type="hidden" id="createRubric" />
+                <div class="create-label create-label-row">
+                  <span>Instructions for the trainee</span>
+                  <button type="button" class="link-btn" id="createGenerateBtn">Rewrite from my choices</button>
+                </div>
+                <textarea id="createInstructions" class="form-input create-instructions" rows="5" placeholder="One instruction per line"></textarea>
+                <div class="create-label">Review</div>
+                <dl class="create-review" id="createReview"></dl>
+                <div class="create-template-row">
+                  <button type="button" class="link-btn" id="downloadTemplateScenarioBtn" title="Download the ESTI-MAR 0065 scenario as a .json template">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
@@ -1022,10 +1064,15 @@
                   </svg>
                   Download a template scenario (.json)
                 </button>
-              </div>
+                </div>
+              </section>
+
               <div class="welcome-error" id="createStatus" role="status" hidden></div>
-              <div class="welcome-actions">
-                <button type="button" class="btn btn-primary btn-lg" id="createSaveBtn">Save to library</button>
+              <div class="wizard-footer">
+                <button type="button" class="btn" id="createPrevBtn">Back</button>
+                <span class="wizard-need" id="createNeed" aria-live="polite"></span>
+                <button type="button" class="btn btn-primary" id="createNextBtn">Next &rarr;</button>
+                <button type="button" class="btn btn-primary" id="createSaveBtn" hidden>Save to library</button>
               </div>
              </div>
             </div>

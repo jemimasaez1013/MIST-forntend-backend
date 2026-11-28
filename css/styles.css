@@ -3173,3 +3173,363 @@ body.create-picking .maplibregl-canvas {
   display: flex;
   justify-content: flex-start;
 }
+
+/* ===== Create scenario wizard ===== */
+.wizard-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.wizard-steps li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-panel-subtle);
+  border: 1px solid transparent;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wizard-num {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1.5px solid currentColor;
+}
+.wizard-steps li.current {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--bg-panel);
+}
+.wizard-steps li.done {
+  color: var(--text-secondary);
+}
+.wizard-steps li.done .wizard-num {
+  background: var(--success);
+  border-color: var(--success);
+  color: #ffffff;
+  font-size: 0;
+}
+.wizard-steps li.done .wizard-num::after {
+  content: "✓";
+  font-size: 10px;
+}
+.wizard-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wizard-panel[hidden] {
+  display: none;
+}
+.create-title-input {
+  font-size: 14px;
+  padding: 9px 10px;
+}
+.create-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+.create-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.create-label-hint {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.create-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+.create-suggest {
+  justify-content: flex-end;
+  gap: 2px;
+}
+.create-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.create-hint:empty {
+  display: none;
+}
+.create-advanced summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.create-advanced[open] summary {
+  margin-bottom: 6px;
+}
+
+/* selectable cards (chart, rubric) */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.choice-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-panel);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+}
+.choice-card:hover {
+  border-color: var(--accent);
+}
+.choice-card[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+.choice-radio {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  background: var(--bg-panel);
+}
+.choice-card[aria-checked="true"] .choice-radio {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--bg-panel);
+  background: var(--accent);
+}
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.choice-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.choice-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* chips (vessel type, exam time) */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.chip small {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.chip.active small {
+  color: color-mix(in srgb, #ffffff 80%, transparent);
+}
+.chip-row-compact .chip {
+  padding: 3px 9px;
+}
+
+/* route step */
+.map-hint {
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--text-primary);
+  background: var(--accent-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-color));
+}
+.map-hint.is-picking {
+  animation: mapHintPulse 1.6s ease-in-out infinite;
+}
+@keyframes mapHintPulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+.point-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+}
+.point-card.is-picking {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.point-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pin-dot {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.pin-dot-start {
+  background: #16a34a;
+}
+.pin-dot-dest {
+  background: #dc2626;
+}
+.point-name {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 3px 5px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: transparent;
+}
+.point-name:hover,
+.point-name:focus {
+  border-color: var(--border-color);
+  outline: none;
+  background: var(--bg-panel-subtle);
+}
+.point-coords {
+  font-size: 11px;
+  color: var(--text-secondary);
+  padding-left: 20px;
+}
+.point-coords.is-empty {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-style: italic;
+}
+.route-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.route-summary[hidden] {
+  display: none;
+}
+.route-summary > div {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-panel-subtle);
+  border: 1px solid var(--border-color);
+}
+.route-summary span {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.route-summary strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+/* review + instructions */
+.create-instructions {
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.create-review {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg-panel-subtle);
+  border: 1px solid var(--border-color);
+  font-size: 11.5px;
+}
+.create-review dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.create-review dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* footer stays visible while the card scrolls */
+.wizard-footer {
+  position: sticky;
+  bottom: -16px;
+  margin: 0 -16px -16px;
+  padding: 10px 16px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-color);
+}
+.wizard-need {
+  flex: 1;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-align: right;
+}
+.create-pin.is-draggable {
+  cursor: grab;
+}
+
+/* wizard footer buttons are swapped with the hidden attribute (.btn sets display) */
+.wizard-footer .btn[hidden] { display: none; }
