@@ -92,5 +92,12 @@ The FNV-1a checksums in `persistenceManager.js` catch corruption, not tampering:
   - An 8-column table that fits the drawer with no horizontal scroll, with visibly editable cells and colour-coded port/starboard XTE.
   - Actionable empty state; the waypoint/leg detail card moved below the table.
 - **Map cursor:** the thin system crosshair is replaced by a high-contrast SVG cursor (dark cross, white halo, red centre dot). Insert and delete modes get a badge.
+- **Duplicate and unused code removed:**
+  - The `maplibre-contour` library (loaded but never used).
+  - Two copies of the FNV-1a hash, merged into `fnv1aHex()` in `js/state.js`. The checksum format is unchanged, so saved sessions still verify.
+  - Three GeoJSON FeatureCollection checks, merged into `isValidFeatureCollection()`.
+  - A second file-download routine and the `computeScheduleMetrics` alias.
+  - Unused sidebar wrappers in `app.js`, and the old zoom-button wiring. Keyboard +/- now uses the same zoom actions as the map control.
+  - 18 CSS rules for removed layouts.
 - **Repo fix:** the `.gitignore` rule `data/` also matched `js/data/`, so `js/data/staticChartData.js` was missing from the first push. The rule is now `/data/`.
 - **Verified:** in headless Edge (library load, chart lock, IndexedDB reload, migration, server restore after wiping browser storage), and in both the dev and packaged Electron app (no console errors).

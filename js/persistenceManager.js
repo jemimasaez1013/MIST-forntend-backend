@@ -14,6 +14,7 @@ import {
   createDefaultSafetyConfig,
   getAuthoritativeSafetyConfig,
   isRouteLocked,
+  fnv1aHex,
 } from "./state.js";
 import { getSetting, setSetting } from "./storage/settingsStore.js";
 
@@ -43,13 +44,7 @@ function getSyncStorage() {
 function computeChecksum(payloadObj) {
   const clone = { ...payloadObj };
   delete clone.checksum;
-  const serialized = JSON.stringify(clone);
-  let hash = 2166136261;
-  for (let i = 0; i < serialized.length; i++) {
-    hash ^= serialized.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return fnv1aHex(JSON.stringify(clone));
 }
 
 function verifyChecksum(record) {

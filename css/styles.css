@@ -1094,22 +1094,6 @@ body.theme-day .ukc-mode-tag {
   display: flex;
 }
 
-.drawer-area-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 5px;
-  background-color: var(--bg-panel-subtle);
-  border: 1px solid var(--border-color);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
 /* Passage Plan Table & Schedule */
 .summary-banner {
   display: grid;
@@ -1627,54 +1611,6 @@ table.passage-table input.cell-input.invalid {
   color: #ffffff;
 }
 
-.briefing-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.briefing-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.briefing-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-}
-
-.briefing-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 7px 10px;
-  background-color: var(--bg-panel-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  font-size: 11px;
-}
-
-.briefing-label {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.briefing-value {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.briefing-value.accent {
-  color: var(--accent);
-}
-
 /* 9-Check Validation Matrix Table */
 .check-matrix-table {
   width: 100%;
@@ -1768,53 +1704,6 @@ table.passage-table input.cell-input.invalid {
 
 .scenario-dropzone.drag-over {
   transform: scale(1.01);
-}
-
-.scenario-dropzone-compact {
-  padding: 9px 11px;
-  border-width: 1.5px;
-}
-
-.scenario-dropzone-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  flex-wrap: wrap;
-}
-
-.scenario-dropzone-hint {
-  font-size: 11px;
-  color: var(--text-secondary);
-  flex: 1;
-  text-align: left;
-  min-width: 110px;
-}
-
-.scenario-practice-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.scenario-practice-btn {
-  flex: 1;
-  justify-content: center;
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border-color));
-  color: var(--accent);
-  background-color: var(--bg-panel);
-}
-
-.scenario-practice-btn:hover {
-  background-color: var(--accent-bg);
-  border-color: var(--accent);
-}
-
-.scenario-download-icon-btn {
-  padding: 4px 8px;
-  flex-shrink: 0;
-  color: var(--text-secondary);
 }
 
 .briefing-empty-prompt {
@@ -2005,23 +1894,6 @@ table.passage-table input.cell-input.invalid {
   display: flex;
   flex-direction: column;
   gap: 1px;
-}
-
-.wp-inspector-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
-  font-size: 10.5px;
-}
-
-.wp-inspector-grid .k {
-  color: var(--text-muted);
-}
-
-.wp-inspector-grid .v {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  color: var(--text-primary);
 }
 
 .wp-inspector-actions {

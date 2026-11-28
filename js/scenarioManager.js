@@ -22,7 +22,8 @@ import {
   createInitialSessionState,
   createDefaultSafetyConfig,
   applySafetyConfigToState,
-  showToast
+  showToast,
+  isValidFeatureCollection
 } from './state.js';
 
 import {
@@ -65,7 +66,7 @@ import {
 } from './safetySetup.js';
 
 import { runAutomatedSafetyCheck } from './validationEngine.js';
-import { syncTimerPlayPauseIconUI } from './ui/assessmentUI.js';
+import { syncTimerPlayPauseIconUI, downloadTextFileUI } from './ui/assessmentUI.js';
 
 let scenarioUiHooks = {
   updateTimerDisplay: null,
@@ -677,13 +678,7 @@ export function buildLocalScenarioPackage(scenarioObj, rubricObj, chartGeoJson) 
 
 export function downloadTemplateScenario() {
   const pkg = buildLocalScenarioPackage(ESTI_MAR_0065_TEMPLATE_SCENARIO, ESTI_MAR_0065_RUBRIC, GIBRALTAR_CHART_GEOJSON);
-  const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'esti_mar_0065_template_scenario.json';
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadTextFileUI(JSON.stringify(pkg, null, 2), 'application/json', 'esti_mar_0065_template_scenario.json');
   showToast('Downloaded "esti_mar_0065_template_scenario.json" (with Gibraltar chart & 85-pt rubric).', 'success', 3500);
 }
 
@@ -836,12 +831,7 @@ export function validateAndParseLocalScenario(raw) {
   }
 
   if (raw.chartData !== undefined && raw.chartData !== null) {
-    const validFc = typeof raw.chartData === 'object' &&
-      !Array.isArray(raw.chartData) &&
-      raw.chartData.type === 'FeatureCollection' &&
-      Array.isArray(raw.chartData.features) &&
-      raw.chartData.features.every(f => f && typeof f === 'object' && f.type === 'Feature' && f.geometry);
-    if (!validFc) {
+    if (!isValidFeatureCollection(raw.chartData)) {
       return {
         ok: false,
         error: 'Corrupted embedded chartData: expected a valid GeoJSON FeatureCollection with valid Feature geometries.'
@@ -1257,16 +1247,6 @@ export function restoreDefaultBaseChart() {
     runAutomatedSafetyCheck();
   }
   showToast('Restored default Marinduque / Tayabas Bay base chart.', 'info');
-}
-
-function isValidFeatureCollection(geojson) {
-  return Boolean(
-    geojson &&
-    typeof geojson === 'object' &&
-    geojson.type === 'FeatureCollection' &&
-    Array.isArray(geojson.features) &&
-    geojson.features.every(f => f && typeof f === 'object' && f.type === 'Feature' && f.geometry)
-  );
 }
 
 /**

@@ -244,7 +244,6 @@ export function computePassage(
   };
 }
 
-export const computeScheduleMetrics = computePassage;
 
 // WAYPOINT SELECTION & SYNCHRONIZED PANEL
 export function syncTableSelectionHighlight() {
@@ -332,7 +331,7 @@ export function renderSelectedWaypointPanel() {
     return;
   }
 
-  const metrics = computeScheduleMetrics();
+  const metrics = computePassage();
 
   if (State.selectedLegIndex !== null && State.selectedLegIndex >= 0 && State.selectedLegIndex < State.waypoints.length - 1) {
     const legIdx = State.selectedLegIndex;

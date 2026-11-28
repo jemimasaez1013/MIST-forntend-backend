@@ -28,7 +28,7 @@ export const MAP_TILE_HOSTS = [
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
-  // MapLibre 6 loads its worker from /node_modules ('self'); maplibre-contour still uses blob: workers.
+  // MapLibre 6 loads its worker from /node_modules ('self'); blob: kept for worker/image URLs.
   "worker-src 'self' blob:",
   "child-src 'self' blob:",
   // index.html and the JS modules use inline style attributes extensively.
@@ -49,7 +49,6 @@ const REQUIRED_CLIENT_FILES = [
   "node_modules/maplibre-gl/dist/maplibre-gl.mjs",
   "node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs",
   "node_modules/maplibre-gl/dist/maplibre-gl.css",
-  "node_modules/maplibre-contour/dist/index.min.js",
   "node_modules/@turf/turf/turf.min.js",
 ];
 
@@ -238,7 +237,7 @@ export async function createMistApp({
   // ---------- Static app ----------
   app.use("/css", express.static(path.join(rootDir, "css")));
   app.use("/js", express.static(path.join(rootDir, "js")));
-  for (const pkg of ["@fontsource", "maplibre-gl", "maplibre-contour", "@turf"]) {
+  for (const pkg of ["@fontsource", "maplibre-gl", "@turf"]) {
     app.use(`/node_modules/${pkg}`, express.static(path.join(rootDir, "node_modules", pkg)));
   }
   const sendIndex = (_req, res) => res.sendFile(path.join(rootDir, "index.html"));

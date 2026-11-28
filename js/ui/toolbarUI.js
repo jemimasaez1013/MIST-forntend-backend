@@ -148,8 +148,6 @@ export function wireToolbarEvents({
   onPanelSelect,
   onUndo,
   onRedo,
-  onZoomIn,
-  onZoomOut,
   onFitRoute,
   onClearRoute,
   onResizeMap
@@ -196,12 +194,6 @@ export function wireToolbarEvents({
   });
   document.getElementById('redoBtn')?.addEventListener('click', () => {
     if (typeof onRedo === 'function') onRedo();
-  });
-  document.getElementById('zoomInBtn')?.addEventListener('click', () => {
-    if (typeof onZoomIn === 'function') onZoomIn();
-  });
-  document.getElementById('zoomOutBtn')?.addEventListener('click', () => {
-    if (typeof onZoomOut === 'function') onZoomOut();
   });
   document.getElementById('fitRouteBtn')?.addEventListener('click', () => {
     if (typeof onFitRoute === 'function') onFitRoute();

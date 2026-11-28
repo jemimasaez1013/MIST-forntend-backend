@@ -203,18 +203,38 @@ export function ensureChartEditable(actionDescription = "change the chart") {
   return false;
 }
 
+/** 32-bit FNV-1a hash of a string as 8 hex digits (session checksums, chart fingerprints). */
+export function fnv1aHex(text) {
+  const str = String(text);
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
 /**
  * Stable FNV-1a fingerprint of chart features, recorded at submission so later
  * re-scoring can prove it runs against the same chart the trainee was graded on.
  */
 export function computeChartFingerprint(chartData) {
   const serialized = JSON.stringify(chartData?.features || []);
-  let hash = 2166136261;
-  for (let i = 0; i < serialized.length; i++) {
-    hash ^= serialized.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `${(hash >>> 0).toString(16).padStart(8, "0")}:${serialized.length}`;
+  return `${fnv1aHex(serialized)}:${serialized.length}`;
+}
+
+/** True for a GeoJSON FeatureCollection whose every feature has a geometry. */
+export function isValidFeatureCollection(obj) {
+  return Boolean(
+    obj &&
+      typeof obj === "object" &&
+      !Array.isArray(obj) &&
+      obj.type === "FeatureCollection" &&
+      Array.isArray(obj.features) &&
+      obj.features.every(
+        (f) => f && typeof f === "object" && f.type === "Feature" && f.geometry
+      )
+  );
 }
 
 /**

@@ -16,8 +16,6 @@ import {
 
 import { showToast } from './ui/toastUI.js';
 import {
-  setLeftSidebarCollapsed as setToolbarCollapsed,
-  toggleLeftSidebar as toggleToolbarCollapsed,
   setActiveToolButton,
   syncSidebarPanelIndicators as syncToolbarPanelIndicators,
   wireToolbarEvents
@@ -253,14 +251,6 @@ function getMapResizeCallback() {
     const m = getMap();
     if (m) m.resize();
   };
-}
-
-export function setLeftSidebarCollapsed(collapsed) {
-  setToolbarCollapsed(collapsed, { onResize: getMapResizeCallback() });
-}
-
-export function toggleLeftSidebar() {
-  return toggleToolbarCollapsed({ onResize: getMapResizeCallback() });
 }
 
 export function syncSidebarPanelIndicators() {
@@ -722,20 +712,10 @@ export function setupInteractions() {
       fitRouteInView();
     } else if ((e.key === '+' || e.key === '=') && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      const { isScenarioLocked, maxZoom } = State.activeMapConstraints || {};
-      if (isScenarioLocked && map.getZoom() >= maxZoom - 0.06) {
-        updateZoomLimitIndicator('max');
-      } else {
-        map.zoomIn({ duration: 220 });
-      }
+      zoomInAction();
     } else if ((e.key === '-' || e.key === '_') && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      const { isScenarioLocked, minZoom } = State.activeMapConstraints || {};
-      if (isScenarioLocked && map.getZoom() <= minZoom + 0.06) {
-        updateZoomLimitIndicator('min');
-      } else {
-        map.zoomOut({ duration: 220 });
-      }
+      zoomOutAction();
     }
   });
 }
@@ -936,8 +916,6 @@ window.addEventListener('DOMContentLoaded', () => {
     onPanelSelect: (panelKey) => openSidebarPanel(panelKey),
     onUndo: performUndo,
     onRedo: performRedo,
-    onZoomIn: zoomInAction,
-    onZoomOut: zoomOutAction,
     onFitRoute: fitRouteInView,
     onClearRoute: clearRoute,
     onResizeMap: getMapResizeCallback()

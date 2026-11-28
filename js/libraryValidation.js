@@ -5,6 +5,7 @@
  */
 
 import { validateAndParseLocalScenario } from "./scenarioManager.js";
+import { isValidFeatureCollection } from "./state.js";
 
 export const LIBRARY_KINDS = ["scenarios", "rubrics", "charts"];
 export const LIBRARY_MAX_BYTES = 15 * 1024 * 1024; // per item
@@ -17,19 +18,6 @@ export const LIBRARY_KIND_LABELS = {
 
 export function isLibraryKind(kind) {
   return LIBRARY_KINDS.includes(kind);
-}
-
-function isFeatureCollection(obj) {
-  return Boolean(
-    obj &&
-      typeof obj === "object" &&
-      !Array.isArray(obj) &&
-      obj.type === "FeatureCollection" &&
-      Array.isArray(obj.features) &&
-      obj.features.every(
-        (f) => f && typeof f === "object" && f.type === "Feature" && f.geometry
-      )
-  );
 }
 
 /**
@@ -81,7 +69,7 @@ export function validateLibraryContent(kind, content, fallbackName = "") {
   }
 
   // charts
-  if (!isFeatureCollection(content)) {
+  if (!isValidFeatureCollection(content)) {
     return {
       ok: false,
       error: "Invalid chart: expected a GeoJSON FeatureCollection with valid Feature geometries.",
