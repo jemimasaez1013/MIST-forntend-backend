@@ -51,14 +51,14 @@ const CSS_CHART_PALETTE_VARS = {
 
 const CSS_CHART_PALETTE_DEFAULTS = {
   day: {
-    // Paper-chart look: white deep water, blue tints only inside the safety contour, buff land.
-    land: "#F2EACB",
-    intertidal: "#C9D9A6",
-    shallow: "#A9D2E6",
-    safety: "#D3EAF5",
-    deep: "#FFFFFF",
-    contour: "#8A9DA8",
-    label: "#1F2A33",
+    // Sky-blue sea, sage-green land; shallow water paler than the open sea.
+    land: "#A2C895",
+    intertidal: "#B7D8B8",
+    shallow: "#D4ECFD",
+    safety: "#ACDAFB",
+    deep: "#7DC4F9",
+    contour: "#3F7FAE",
+    label: "#26342F",
     tss: "#B0359C",
     hazard: "#D97735",
     route: "#C82333",
@@ -2295,7 +2295,7 @@ export function applyDepthRecolor() {
     map.setPaintProperty(
       "openfreemap-water-labels",
       "text-color",
-      State.palette === "day" ? pal.label : "#93c5fd",
+      State.palette === "day" ? pal.waterLabel || pal.label : "#93c5fd",
     );
     map.setPaintProperty(
       "openfreemap-water-labels",

@@ -29,13 +29,13 @@
   --banner-badge-text: #b45309;
 
   /* S-52 Chart Colors (Light Nautical Chart Theme) */
-  --chart-land: #F2EACB;
-  --chart-intertidal: #C9D9A6;
-  --chart-shallow: #A9D2E6;
-  --chart-safety: #D3EAF5;
-  --chart-deep: #FFFFFF;
-  --chart-contour: #8A9DA8;
-  --chart-label: #1F2A33;
+  --chart-land: #A2C895;
+  --chart-intertidal: #B7D8B8;
+  --chart-shallow: #D4ECFD;
+  --chart-safety: #ACDAFB;
+  --chart-deep: #7DC4F9;
+  --chart-contour: #3F7FAE;
+  --chart-label: #26342F;
   --chart-tss: #B0359C;
   --chart-hazard: #D97735;
   --chart-route: #C82333;

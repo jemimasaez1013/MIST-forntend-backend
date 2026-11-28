@@ -6,20 +6,22 @@
 
 export const S52_PALETTES = {
   day: {
-    // Paper-chart (INT 1) look: white sea, buff land, thin dark coastline, magenta TSS.
-    oceanBg: "#FFFFFF",
-    globalLand: "#F2EACB",
-    globalLandOutline: "#5E5A4C",
-    land: "#F2EACB",
-    landOutline: "#5E5A4C",
-    intertidal: "#C9D9A6",
-    veryShallow: "#A9D2E6",
-    shallow: "#A9D2E6",
-    safety: "#D3EAF5",
-    deep: "#FFFFFF",
-    contour: "#8A9DA8",
-    label: "#1F2A33",
-    sounding: "#56636B",
+    // Day map colours: sky-blue sea, sage-green land, dark teal coastline (user's reference map).
+    // Shallow water is drawn PALER than the open sea so it stands out on the blue.
+    oceanBg: "#7DC4F9",
+    globalLand: "#A2C895",
+    globalLandOutline: "#508072",
+    land: "#A2C895",
+    landOutline: "#508072",
+    intertidal: "#B7D8B8",
+    veryShallow: "#D4ECFD",
+    shallow: "#D4ECFD",
+    safety: "#ACDAFB",
+    deep: "#7DC4F9",
+    contour: "#3F7FAE",
+    label: "#26342F",
+    waterLabel: "#4E6A80",
+    sounding: "#163550",
     lightFlare: "#C2209F",
     arrowFill: "rgba(255, 255, 255, 0.8)",
     tss: "#B0359C",
@@ -31,7 +33,7 @@ export const S52_PALETTES = {
     nogoBorder: "#D97735",
     piLine: "#0E7490",
     piTick: "#D97735",
-    countryBorder: "#9E9686",
+    countryBorder: "#508072",
   },
   dusk: {
     sounding: "#a8b8c8",
