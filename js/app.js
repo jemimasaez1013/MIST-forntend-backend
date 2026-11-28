@@ -201,7 +201,8 @@ import {
   buildLocalScenarioPackage,
   validateTraineeDetails,
   loadEstiMar0065Preset,
-  clearScenario
+  clearScenario,
+  validateAndParseLocalScenario
 } from './scenarioManager.js';
 import { showWelcome, hideWelcome, wireWelcome, refreshExercises } from './ui/welcomeUI.js';
 import { wireScenarioCreator } from './ui/scenarioCreatorUI.js';
@@ -897,6 +898,33 @@ async function getWelcomeExercises() {
   return list;
 }
 
+/** Data for an exercise card thumbnail on the welcome screen. */
+async function getWelcomeExercisePreview(key) {
+  let scenario = null;
+  let chart = null;
+  if (key === 'practice') {
+    scenario = ESTI_MAR_0065_TEMPLATE_SCENARIO;
+    chart = GIBRALTAR_CHART_GEOJSON;
+  } else if (String(key).startsWith('lib:')) {
+    const item = await libraryApi.get('scenarios', key.slice(4));
+    const parsed = validateAndParseLocalScenario(item.content);
+    if (!parsed.ok) return null;
+    scenario = parsed.scenario;
+    chart = parsed.embeddedChartData || null;
+  } else if (key === 'current') {
+    scenario = State.currentScenario;
+    chart = State.chartData;
+  }
+  if (!scenario) return null;
+  return {
+    chart,
+    start: scenario.passageBounds?.startPoint || null,
+    dest: scenario.passageBounds?.destinationPoint || null,
+    minutes: Number(scenario.examDurationMinutes) || null,
+    draft: Number(scenario.vesselParticulars?.draft) || null
+  };
+}
+
 function getWelcomeCurrent() {
   const cur = State.currentScenario;
   const s = State.session || {};
@@ -905,7 +933,7 @@ function getWelcomeCurrent() {
     attemptText = `Your attempt on “${cur.title}” is submitted. Results are in Submit & Export.`;
   } else if (cur?.isLoaded && s.status === 'in_progress' && s.startedAtMs) {
     const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
-    attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Enter to resume.`;
+    attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Start exercise to resume.`;
   }
   const removed = (getSetting('hiddenTrainees') || []).includes(traineeKey(State.candidate?.traineeName, State.candidate?.studentId));
   return {
@@ -946,6 +974,7 @@ function wireWelcomeScreen() {
   wireWelcome({
     getKnownTrainees,
     getExercises: getWelcomeExercises,
+    getExercisePreview: getWelcomeExercisePreview,
     getCurrent: getWelcomeCurrent,
     onPreviewExercise: previewWelcomeExercise,
     onEnter: enterFromWelcome,

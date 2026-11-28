@@ -3697,3 +3697,211 @@ body.create-picking .maplibregl-canvas {
   background: #fff4dc;
   border: 1px solid #f2c46d;
 }
+
+/* ===== Welcome: launcher layout (brand panel + content, exercise cards) =====
+   The default look of the welcome screen. While the scenario creator is open the screen gets
+   .is-creating and falls back to the side layout above, so the live map is available for picking. */
+.welcome-tagline,
+.welcome-brand-foot { display: none; }
+.welcome-screen:not(.is-creating) {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-panel));
+}
+.welcome-screen:not(.is-creating) .welcome-preview { display: none; }
+.welcome-screen:not(.is-creating) .welcome-side {
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  background: none;
+  backdrop-filter: none;
+}
+.welcome-screen:not(.is-creating) .welcome-frame {
+  width: 100%;
+  max-width: 1060px;
+  height: min(680px, calc(100vh - 48px));
+  max-height: none;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  background: var(--bg-panel);
+  box-shadow: 0 22px 60px rgba(12, 40, 70, 0.2);
+  overflow: hidden;
+}
+.welcome-screen:not(.is-creating) .welcome-close { top: 14px; right: 14px; z-index: 2; }
+.welcome-screen:not(.is-creating) .welcome-brand {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 38px 30px 24px;
+  background: #0c447c;
+  color: #e6f1fb;
+}
+.welcome-screen:not(.is-creating) .welcome-logo {
+  width: 58px;
+  height: 58px;
+  background: #378add;
+  box-shadow: none;
+}
+.welcome-screen:not(.is-creating) .welcome-brand-name { font-size: 42px; color: #ffffff; }
+.welcome-screen:not(.is-creating) .welcome-brand-sub { text-align: left; font-size: 13px; color: #b5d4f4; }
+.welcome-screen:not(.is-creating) .welcome-tagline {
+  display: block;
+  margin: auto 0 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #ffffff;
+}
+.welcome-tagline small {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #85b7eb;
+}
+.welcome-screen:not(.is-creating) .welcome-brand-foot {
+  display: flex;
+  width: 100%;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.welcome-brand-foot .welcome-manage-link { color: #b5d4f4; }
+.welcome-brand-foot .welcome-manage-link:hover { color: #ffffff; }
+.welcome-screen:not(.is-creating) .welcome-card {
+  padding: 38px 44px 30px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.welcome-screen:not(.is-creating) #welcomeMainView { min-height: 100%; gap: 16px; }
+.welcome-screen:not(.is-creating) #welcomeTitle {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.welcome-screen:not(.is-creating) .welcome-stage-user > .welcome-label,
+.welcome-screen:not(.is-creating) .welcome-stage-exercise .welcome-label-row > span {
+  font-size: 23px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.welcome-screen:not(.is-creating) .welcome-input { height: 40px; font-size: 14px; }
+.welcome-screen:not(.is-creating) #welcomeUserList { max-height: 260px; }
+.welcome-screen:not(.is-creating) .welcome-list-item { padding: 8px 10px; }
+.welcome-screen:not(.is-creating) .welcome-item-main { font-size: 14px; }
+.welcome-screen:not(.is-creating) .welcome-item-sub { font-size: 11.5px; }
+.welcome-screen:not(.is-creating) .welcome-actions { margin-top: auto; padding-top: 8px; }
+.welcome-actions { justify-content: flex-end; }
+.welcome-actions #welcomeBackBtn { margin-right: auto; }
+
+/* trainee avatars */
+.welcome-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-panel));
+}
+.welcome-list-item.selected .welcome-avatar { background: #ffffff; color: var(--accent); }
+#welcomeUserList .welcome-list-item { gap: 12px; }
+
+/* exercise cards with chart thumbnails */
+.welcome-exercises.exercise-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-auto-rows: max-content; /* cards keep their full height; the grid scrolls instead */
+  align-content: start;
+  gap: 14px;
+  max-height: none;
+  min-height: 0;
+  padding: 3px;
+  border: none;
+  background: none;
+  overflow-y: auto;
+}
+.welcome-screen:not(.is-creating) .welcome-stage-exercise { flex: 1; min-height: 0; }
+.exercise-card.welcome-list-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s;
+}
+.exercise-card.welcome-list-item:hover,
+.exercise-card.welcome-list-item:focus {
+  background: var(--bg-panel);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+  transform: translateY(-1px);
+}
+.exercise-card.welcome-list-item.selected {
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.exercise-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #b5d4f4;
+}
+.exercise-thumb svg { display: block; width: 100%; height: 100%; }
+.exercise-card.selected .exercise-thumb::after {
+  content: "\2713";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--accent);
+}
+.exercise-body { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; }
+.exercise-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.exercise-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.exercise-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--text-secondary); }
+@media (max-width: 860px) {
+  .welcome-screen:not(.is-creating) .welcome-frame { grid-template-columns: 1fr; height: calc(100vh - 48px); }
+  .welcome-screen:not(.is-creating) .welcome-brand { flex-direction: row; align-items: center; padding: 18px 22px; }
+  .welcome-screen:not(.is-creating) .welcome-tagline,
+  .welcome-screen:not(.is-creating) .welcome-brand-foot { display: none; }
+}

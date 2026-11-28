@@ -59,6 +59,7 @@ function renderUsers(filter = "") {
       const idx = users.indexOf(u);
       const sel = selectedUser && selectedUser.name === u.name && selectedUser.id === u.id;
       return `<li role="option" tabindex="-1" class="welcome-list-item${sel ? " selected" : ""}" aria-selected="${sel}" data-index="${idx}">
+        <span class="welcome-avatar" aria-hidden="true">${escapeHtml(initials(u.name))}</span>
         <span class="welcome-item-text">
           <span class="welcome-item-main">${escapeHtml(u.name)}</span>
           <span class="welcome-item-sub">${escapeHtml(u.id || "")}${u.savedAtMs ? ` · ${escapeHtml(fmtDate(u.savedAtMs))}` : ""}</span>
@@ -96,20 +97,134 @@ function startNewUser() {
 // Exercises (+ live chart preview on the map behind the card)
 // ---------------------------------------------------------------------------
 
+function initials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+// ---- Exercise card thumbnails: a small drawing of the chart (land, shallow water) and route ----
+const thumbCache = new Map(); // key -> { svg, facts } | null
+
+function bboxOfPoints(pts) {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of pts) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y);
+  }
+  return Number.isFinite(w) ? [w, s, e, n] : null;
+}
+
+function ringsOf(geometry) {
+  if (!geometry) return [];
+  if (geometry.type === "Polygon") return geometry.coordinates;
+  if (geometry.type === "MultiPolygon") return geometry.coordinates.flat();
+  return [];
+}
+
+/** Builds the thumbnail SVG for an exercise preview { chart, start, dest }. */
+function thumbSvg(p) {
+  const W = 320, H = 180;
+  const polys = (p.chart?.features || []).filter((f) => /Polygon/.test(f?.geometry?.type || ""));
+  const route = [p.start, p.dest].filter((pt) => pt && Number.isFinite(pt.lon) && Number.isFinite(pt.lat)).map((pt) => [pt.lon, pt.lat]);
+  let box = polys.length ? bboxOfPoints(polys.flatMap((f) => ringsOf(f.geometry).flat())) : null;
+  const rbox = bboxOfPoints(route);
+  if (rbox) box = box ? [Math.min(box[0], rbox[0]), Math.min(box[1], rbox[1]), Math.max(box[2], rbox[2]), Math.max(box[3], rbox[3])] : rbox;
+  if (!box) return "";
+  // pad, keep a minimum extent, then fit (equirectangular with cos(lat) correction)
+  const cos = Math.cos(((box[1] + box[3]) / 2) * (Math.PI / 180)) || 1;
+  let spanX = Math.max((box[2] - box[0]) * cos, 0.15), spanY = Math.max(box[3] - box[1], 0.15);
+  spanX *= polys.length ? 1.06 : 1.6; spanY *= polys.length ? 1.06 : 1.6;
+  if (spanX / spanY > W / H) spanY = spanX * (H / W); else spanX = spanY * (W / H);
+  const cx = ((box[0] + box[2]) / 2) * cos, cy = (box[1] + box[3]) / 2;
+  const k = W / spanX;
+  const X = (lon) => (lon * cos - cx) * k + W / 2;
+  const Y = (lat) => H / 2 - (lat - cy) * k;
+  const path = (ring) => {
+    const step = Math.max(1, Math.floor(ring.length / 300)); // keep thumbnails light
+    let d = "";
+    for (let i = 0; i < ring.length; i += step) d += `${i ? "L" : "M"}${X(ring[i][0]).toFixed(1)} ${Y(ring[i][1]).toFixed(1)}`;
+    return d + "Z";
+  };
+  const cls = (f) => String(f.properties?.S57_CLASS || f.properties?.type || "").toUpperCase();
+  const shallow = polys.filter((f) => cls(f) === "DEPARE" && Number(f.properties?.DRVAL2 ?? f.properties?.DRVAL1 ?? 99) <= 20);
+  const land = polys.filter((f) => cls(f) === "LNDARE");
+  const shapes = (list, fill, stroke) =>
+    list.length ? `<path d="${list.flatMap((f) => ringsOf(f.geometry).map(path)).join("")}" fill="${fill}" fill-rule="evenodd"${stroke ? ` stroke="${stroke}" stroke-width="0.8"` : ""}/>` : "";
+  let routeSvg = "";
+  if (route.length === 2) {
+    const [a, b] = route.map(([lon, lat]) => [X(lon), Y(lat)]);
+    routeSvg = `<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}" stroke="#0c447c" stroke-width="2.2" stroke-dasharray="6 4" fill="none"/>
+      <circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="5.5" fill="#2f9e5b" stroke="#fff" stroke-width="2"/>
+      <circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="5.5" fill="#e24b4a" stroke="#fff" stroke-width="2"/>`;
+  }
+  const grid = polys.length
+    ? ""
+    : `<g stroke="#ffffff" stroke-opacity="0.45" stroke-width="1">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<line x1="${i * 40}" y1="0" x2="${i * 40}" y2="${H}"/>`).join("")}${[1, 2, 3].map((i) => `<line x1="0" y1="${i * 45}" x2="${W}" y2="${i * 45}"/>`).join("")}</g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="${W}" height="${H}" fill="#b5d4f4"/>${grid}${shapes(shallow, "#d6ebfb")}${shapes(land, "#a2c895", "#7fa873")}${routeSvg}</svg>`;
+}
+
+const FREE_THUMB = `<svg viewBox="0 0 320 180" aria-hidden="true"><rect width="320" height="180" fill="#e8eef4"/>
+  <g stroke="#c9d6e3" stroke-width="1">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<line x1="${i * 40}" y1="0" x2="${i * 40}" y2="180"/>`).join("")}${[1, 2, 3].map((i) => `<line x1="0" y1="${i * 45}" x2="320" y2="${i * 45}"/>`).join("")}</g>
+  <path d="M110 120 L150 80 L190 98 L222 60" stroke="#5f7d99" stroke-width="2.5" fill="none" stroke-dasharray="7 5"/>
+  <circle cx="110" cy="120" r="5" fill="#5f7d99"/><circle cx="150" cy="80" r="5" fill="#5f7d99"/><circle cx="190" cy="98" r="5" fill="#5f7d99"/><circle cx="222" cy="60" r="5" fill="#5f7d99"/></svg>`;
+
+function exerciseTag(ex) {
+  if (ex.key === "free") return "Practice";
+  if (ex.key === "practice") return "Built-in";
+  if (ex.key === "current") return "Currently loaded";
+  return "Library";
+}
+
+function exerciseFacts(ex, info) {
+  if (ex.key === "free") return ["No scenario", "No timer"];
+  if (!info) return [ex.subtitle?.split(" · ").slice(-1)[0] || ""];
+  const facts = [];
+  if (info.minutes) facts.push(`${info.minutes} min`);
+  if (info.draft) facts.push(`${Number(info.draft).toFixed(1)} m draft`);
+  facts.push(info.chart?.features?.some((f) => /Polygon/.test(f?.geometry?.type || "")) ? "Chart" : "Base map");
+  return facts;
+}
+
+function cardHtml(ex) {
+  const sel = ex.key === selectedExercise;
+  const info = thumbCache.get(ex.key);
+  const thumb = ex.key === "free" ? FREE_THUMB : info?.svg || "";
+  return `<li role="option" tabindex="-1" class="welcome-list-item exercise-card${sel ? " selected" : ""}" aria-selected="${sel}" data-key="${escapeHtml(ex.key)}">
+    <span class="exercise-thumb">${thumb}</span>
+    <span class="exercise-body">
+      <span class="exercise-tag">${escapeHtml(exerciseTag(ex))}</span>
+      <span class="exercise-title welcome-item-main">${escapeHtml(ex.title)}</span>
+      <span class="exercise-facts">${exerciseFacts(ex, info)
+        .filter(Boolean)
+        .map((f) => `<span>${escapeHtml(f)}</span>`)
+        .join("")}</span>
+    </span>
+  </li>`;
+}
+
+async function loadThumb(ex) {
+  if (ex.key === "free" || thumbCache.has(ex.key) || typeof cb.getExercisePreview !== "function") return;
+  thumbCache.set(ex.key, null); // loading
+  try {
+    const p = await cb.getExercisePreview(ex.key);
+    if (!p) return thumbCache.delete(ex.key);
+    thumbCache.set(ex.key, { ...p, svg: thumbSvg(p) });
+  } catch {
+    thumbCache.delete(ex.key);
+    return;
+  }
+  const li = [...($("welcomeExerciseList")?.children || [])].find((el) => el.dataset.key === ex.key);
+  if (li) li.outerHTML = cardHtml(ex);
+}
+
 function renderExercises() {
   const list = $("welcomeExerciseList");
   if (!list) return;
-  list.innerHTML = exercises
-    .map((ex) => {
-      const sel = ex.key === selectedExercise;
-      return `<li role="option" tabindex="-1" class="welcome-list-item${sel ? " selected" : ""}" aria-selected="${sel}" data-key="${escapeHtml(ex.key)}">
-        <span class="welcome-item-text">
-          <span class="welcome-item-main">${escapeHtml(ex.title)}</span>
-          <span class="welcome-item-sub">${escapeHtml(ex.subtitle || "")}</span>
-        </span>
-      </li>`;
-    })
-    .join("");
+  list.innerHTML = exercises.map(cardHtml).join("");
+  exercises.forEach(loadThumb);
 }
 
 async function selectExercise(key, { preview = true } = {}) {
@@ -314,6 +429,7 @@ async function enter() {
 
 /** Reloads the exercise list (e.g. after creating a scenario) and selects + previews `selectKey`. */
 export async function refreshExercises(selectKey = null) {
+  thumbCache.delete("current");
   exercises = (await Promise.resolve(cb.getExercises?.()).catch(() => [])) || [];
   const key = exercises.some((e) => e.key === selectKey) ? selectKey : selectedExercise;
   if (key) await selectExercise(key, { preview: true });
@@ -328,6 +444,7 @@ export function hideWelcome() {
   const el = $("welcomeScreen");
   if (!el || el.hidden) return;
   el.hidden = true;
+  delete el.dataset.ready;
   document.body.classList.remove("welcome-open");
   cb.onClose?.();
 }
@@ -335,6 +452,9 @@ export function hideWelcome() {
 export async function showWelcome() {
   const el = $("welcomeScreen");
   if (!el) return;
+  // Already open and set up (e.g. a second call during start-up): keep the user's progress
+  if (!el.hidden && el.dataset.ready) return;
+  el.dataset.ready = "1";
   setError("");
   confirming = null;
   trainee = null;
@@ -392,6 +512,7 @@ export async function showWelcome() {
  *   onEnter({ name, id, exerciseKey }) -> Promise
  *   onDeleteTrainee({ name, id }) -> Promise      remove from the list (attempts are kept)
  *   onDeleteExercise(key) -> Promise              exercises with `deletable: true` only
+ *   getExercisePreview(key) -> { chart, start, dest, minutes, draft } | null   for card thumbnails
  *   onOpen(), onClose()
  */
 export function wireWelcome(callbacks = {}) {

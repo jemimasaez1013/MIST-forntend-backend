@@ -484,6 +484,7 @@ function resetForm() {
 
 export async function openCreator() {
   resetForm();
+  $("welcomeScreen")?.classList.add("is-creating"); // side layout: the live map is needed for picking
   $("welcomeMainView").hidden = true;
   $("welcomeCreateView").hidden = false;
   setStatus("");
@@ -526,6 +527,7 @@ export function closeCreator({ savedId = null, savedTitle = "" } = {}) {
   removeRouteLayer(cb.getMap?.());
   $("welcomeCreateView").hidden = true;
   $("welcomeMainView").hidden = false;
+  $("welcomeScreen")?.classList.remove("is-creating");
   cb.onClose?.({ savedId, savedTitle });
 }
 
