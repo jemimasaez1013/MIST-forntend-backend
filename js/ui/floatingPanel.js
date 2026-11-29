@@ -13,6 +13,13 @@ const TOP_BAR = 48; // height of the app's top bar
 const MIN_W = 340;
 const MIN_H = 300;
 
+let dockPanel = () => {};
+
+/** Puts the panel back at its default top-right position and size (and remembers that). */
+export function dockFloatingPanel() {
+  dockPanel();
+}
+
 export function initFloatingPanel({
   panelId = "right-drawer",
   handleId = "drawerDragHandle",
@@ -72,6 +79,7 @@ export function initFloatingPanel({
     panel.style.height = "";
     save();
   };
+  dockPanel = dock;
 
   // Restore the saved position/size
   const saved = getSetting("panelRect");
