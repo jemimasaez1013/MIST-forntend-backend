@@ -4598,3 +4598,119 @@ body.create-picking .maplibregl-canvas {
 /* Briefing pop-up: trainee line with a Change link */
 .briefing-sheet-trainee { margin: 2px 0 0; font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
 .briefing-sheet-trainee .link-btn { font-size: 13px; }
+
+/* ===== Top bar, clean: MIST + exercise | timer (centred) | limits, Instructions, View ===== */
+#top-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+}
+#top-bar .ecdis-brand-zone { flex: none; overflow: hidden; }
+#top-bar .top-right-controls { justify-self: end; gap: 8px; }
+.top-center-zone { display: flex; justify-content: center; }
+.top-exercise {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.top-exercise[hidden] { display: none; }
+
+/* the timer is the one thing that stands out */
+#top-bar .ecdis-clock {
+  gap: 7px;
+  padding: 5px 14px;
+  margin: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 12%, var(--glass-pill-bg));
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+body.theme-day #top-bar .ecdis-clock { color: #0369a1; }
+#top-bar .ecdis-clock.warning { background-color: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+
+/* the two plotting limits share one read-only chip */
+.top-limits {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--glass-pill-bg);
+  border: 1px solid var(--glass-pill-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.top-limit {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.top-limit:hover { background-color: var(--glass-pill-hover-bg); }
+.top-limit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.top-limit-key { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.top-limit-val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 700; color: var(--accent); }
+body.theme-day .top-limit-val { color: #0369a1; }
+.top-limits-sep { width: 1px; align-self: stretch; margin: 5px 0; background: var(--glass-pill-divider); }
+
+/* View menu */
+.top-view { position: relative; }
+#topViewBtn .top-view-caret { opacity: 0.7; transition: transform 0.15s ease; }
+#topViewBtn[aria-expanded="true"] .top-view-caret { transform: rotate(180deg); }
+.top-view-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(15, 30, 50, 0.18);
+}
+.top-view-menu[hidden] { display: none; }
+.top-view-label { font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-top: 4px; }
+.top-view-label:first-child { margin-top: 0; }
+.top-view-menu .segmented-control { display: flex; width: 100%; background: transparent; border-color: var(--border-color); }
+.top-view-menu .segmented-control button { flex: 1; padding: 5px 0; font-size: 11.5px; border-right-color: var(--border-color); }
+.top-view-sep { height: 1px; background: var(--border-color); margin: 6px 0 2px; }
+.top-view-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.top-view-item:hover { background-color: var(--glass-pill-hover-bg); color: var(--accent); }
+.top-view-item .ukc-mode-tag { margin-left: auto; }
+
+/* smaller screens: Instructions and View go icon-only, the exercise code and brand line go first */
+@media (max-width: 1180px) {
+  .top-exercise { display: none; }
+}
+@media (max-width: 980px) {
+  #topViewBtn > span { display: none; }
+  .top-limit-key { display: none; }
+}
+.briefing-fact-link { display: block; margin-top: 3px; font-size: 11.5px; }

@@ -29,6 +29,8 @@
   <body class="theme-day welcome-open">
     <div id="app-container">
       <!-- 1. TOP MIST COMMAND BAR -->
+      <!-- Top bar: MIST + exercise · timer · plotting limits, Instructions and View. The ship and route
+           are in the briefing; display settings, layers and the UKC calculator are in the View menu. -->
       <header id="top-bar">
         <div class="brand-group ecdis-brand-zone">
           <div class="app-title mist-brand-badge" id="mistBrandBadge" role="button" tabindex="0" title="Welcome screen: switch trainee or exercise">
@@ -43,24 +45,19 @@
               <span class="mist-brand-sub">VOYAGE PLANNING SYSTEM</span>
             </span>
           </div>
+          <!-- The exercise code (e.g. ESTI-MAR 0065); the full title is in its tooltip and the briefing -->
+          <span class="top-exercise" id="topExerciseCode" hidden></span>
 
-          <div class="ecdis-telemetry-group" id="vesselParticularsBadge" title="Scenario vessel particulars">
-            <span class="name" id="vesselNameBadge">NO SCENARIO LOADED</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <span id="vesselDraftBadge">--m</span>
-            <span class="sep" aria-hidden="true">/</span>
-            <span id="vesselSpeedBadge">-- kts</span>
-          </div>
+          <!-- Kept for the scripts that fill them; not shown (the briefing has the ship and route) -->
+          <span hidden>
+            <span id="vesselNameBadge"></span><span id="vesselDraftBadge"></span><span id="vesselSpeedBadge"></span>
+            <span id="scenarioStartBadge"></span><span id="scenarioDestBadge"></span>
+          </span>
+        </div>
 
-          <div class="ecdis-telemetry-group passage-bounds-badge" id="passageBoundsBadge" title="Assigned Passage Limits">
-            <span class="readout-key">RTE:</span>
-            <strong id="scenarioStartBadge">UNASSIGNED</strong>
-            <span aria-hidden="true">&rarr;</span>
-            <strong id="scenarioDestBadge">UPLOAD .JSON</strong>
-          </div>
-
-          <div class="ecdis-clock" id="examTimer" title="Assessment Session Countdown">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="top-center-zone">
+          <div class="ecdis-clock" id="examTimer" title="Time left in the exam">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
@@ -71,60 +68,74 @@
               </svg>
             </button>
           </div>
+        </div>
+
+        <div class="brand-group top-right-controls">
+          <!-- The two limits the route is plotted against (set by the exercise; click to see how) -->
+          <div class="top-limits" role="group" aria-label="Plotting limits">
+            <button type="button" id="safetyReadoutBtn" class="top-limit" title="Safety depth: water shallower than this is a danger for this ship. Click to see how it is worked out.">
+              <span class="top-limit-key">Safety</span>
+              <span class="top-limit-val" id="safetyDepthVal">9.8m</span>
+            </button>
+            <span class="top-limits-sep" aria-hidden="true"></span>
+            <button type="button" id="xteReadoutBtn" class="top-limit" title="Cross-track limit: the width of the safety corridor on each side of a leg">
+              <span class="top-limit-key">XTE</span>
+              <span class="top-limit-val" id="defaultXteVal">0.20 NM</span>
+            </button>
+          </div>
 
           <!-- Reopens the exercise briefing at any time (shown only when an exercise is loaded) -->
           <button type="button" id="instructionsBtn" class="ecdis-console-btn instructions-btn" title="Open the exercise briefing and your tasks" hidden>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"></path>
               <path d="M8 9h8M8 13h6"></path>
             </svg>
             <span>Instructions</span>
           </button>
-        </div>
 
-        <div class="top-center-controls ecdis-safety-zone">
-          <button type="button" id="safetyReadoutBtn" class="ecdis-digital-btn" title="Click to open UKC &amp; Safety Setup">
-            <span class="readout-key">SAFETY:</span>
-            <span class="readout-val" id="safetyDepthVal">9.8m</span>
-          </button>
-
-          <button type="button" id="xteReadoutBtn" class="ecdis-digital-btn" title="Click to open UKC &amp; XTE Safety Setup">
-            <span class="readout-key">XTE:</span>
-            <span class="readout-val" id="defaultXteVal">0.20 NM</span>
-          </button>
-
-          <button type="button" id="ukcModalBtn" class="ecdis-console-btn" title="Open UKC Calculator &amp; Safety Setup">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 19h16"></path>
-              <path d="M4 15h16"></path>
-              <path d="M12 3v8"></path>
-              <path d="m8 7 4 4 4-4"></path>
-            </svg>
-            <span>UKC</span>
-            <span id="ukcStatusIndicator" class="ukc-mode-tag">[Req]</span>
-          </button>
-        </div>
-
-        <div class="brand-group top-right-controls ecdis-display-zone" aria-label="Chart Controls">
-          <button type="button" id="topChartLayersBtn" class="ecdis-console-btn" title="Open Chart Layers &amp; Visibility Settings (L)">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-              <polyline points="2 12 12 17 22 12"></polyline>
-              <polyline points="2 17 12 22 22 17"></polyline>
-            </svg>
-            <span>Layers</span>
-          </button>
-
-          <div class="segmented-control ecdis-console-group" id="paletteControl" title="ECDIS S-52 Display Palette">
-            <button type="button" class="active" data-palette="day">Day</button>
-            <button type="button" data-palette="dusk">Dusk</button>
-            <button type="button" data-palette="night">Night</button>
-          </div>
-
-          <div class="segmented-control ecdis-console-group" id="displayCategoryControl" title="ECDIS S-52 Display Category">
-            <button type="button" data-cat="base">Base</button>
-            <button type="button" class="active" data-cat="standard">Standard</button>
-            <button type="button" data-cat="all">All</button>
+          <!-- View: chart display settings, layers and the UKC calculator -->
+          <div class="top-view">
+            <button type="button" id="topViewBtn" class="ecdis-console-btn" aria-haspopup="true" aria-expanded="false" aria-controls="topViewMenu" title="Chart display, colours and layers">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path>
+                <circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle>
+              </svg>
+              <span>View</span>
+              <svg class="top-view-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <div class="top-view-menu" id="topViewMenu" role="menu" hidden>
+              <div class="top-view-label">Display</div>
+              <div class="segmented-control ecdis-console-group" id="displayCategoryControl" title="ECDIS S-52 display category: All shows the spot soundings">
+                <button type="button" data-cat="base">Base</button>
+                <button type="button" class="active" data-cat="standard">Standard</button>
+                <button type="button" data-cat="all">All</button>
+              </div>
+              <div class="top-view-label">Colours</div>
+              <div class="segmented-control ecdis-console-group" id="paletteControl" title="ECDIS S-52 colour palette for bridge lighting">
+                <button type="button" class="active" data-palette="day">Day</button>
+                <button type="button" data-palette="dusk">Dusk</button>
+                <button type="button" data-palette="night">Night</button>
+              </div>
+              <div class="top-view-sep" aria-hidden="true"></div>
+              <button type="button" id="topChartLayersBtn" class="top-view-item" role="menuitem" title="Chart layers and visibility (L)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                </svg>
+                <span>Layers…</span>
+              </button>
+              <button type="button" id="ukcModalBtn" class="top-view-item" role="menuitem" title="Under-keel clearance: how the safety depth is worked out">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M4 19h16"></path>
+                  <path d="M4 15h16"></path>
+                  <path d="M12 3v8"></path>
+                  <path d="m8 7 4 4 4-4"></path>
+                </svg>
+                <span>UKC calculator…</span>
+                <span id="ukcStatusIndicator" class="ukc-mode-tag">[Req]</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -495,7 +506,8 @@
             <div><dt>Draft</dt><dd class="font-mono" id="bsDraft">&mdash;</dd></div>
             <div><dt>Speed</dt><dd class="font-mono" id="bsSpeed">&mdash;</dd></div>
             <div><dt>Departure</dt><dd class="font-mono" id="bsDeparture">&mdash;</dd></div>
-            <div><dt>Safety depth</dt><dd class="font-mono" id="bsSafetyDepth">&mdash;</dd></div>
+            <div><dt>Safety depth</dt><dd class="font-mono" id="bsSafetyDepth">&mdash;</dd>
+              <button type="button" class="link-btn briefing-fact-link" id="bsUkcLink" title="Open the UKC calculator: draft, clearance, squat, chart accuracy and tide">How it's worked out</button></div>
             <div><dt>Cross-track limit</dt><dd class="font-mono" id="bsXte">&mdash;</dd></div>
             <div class="is-accent"><dt>Time limit</dt><dd class="font-mono" id="bsDuration">&mdash;</dd></div>
           </dl>

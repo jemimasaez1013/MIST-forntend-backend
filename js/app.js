@@ -756,6 +756,37 @@ export function openBriefingDrawer() {
 }
 
 /**
+ * Top bar View menu: display category, colours, layers and the UKC calculator. Choosing Display or
+ * Colours keeps it open (to compare); Layers and UKC calculator close it; so do Esc and a click outside.
+ */
+function wireTopViewMenu() {
+  const btn = document.getElementById('topViewBtn');
+  const menu = document.getElementById('topViewMenu');
+  if (!btn || !menu) return;
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('active', open);
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(menu.hidden);
+  });
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('.top-view-item')) setOpen(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.hidden && !e.target.closest('.top-view')) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+}
+
+/**
  * Opening the practical leaves the whole chart free for plotting: the Workspace is minimised
  * (the button on the right edge, or clicking a waypoint or a Route check warning, opens it again).
  * It is also put back at its default top-right spot and size, wherever it was dragged before.
@@ -1122,6 +1153,11 @@ function wireBriefingScreen() {
   if (!screen) return;
   document.getElementById('instructionsBtn')?.addEventListener('click', openBriefingScreen);
   document.getElementById('bsCloseBtn')?.addEventListener('click', closeBriefingScreen);
+  // Safety depth → the UKC calculator that explains it (Instructions reopens the briefing after)
+  document.getElementById('bsUkcLink')?.addEventListener('click', () => {
+    closeBriefingScreen();
+    openSafetySetupModal();
+  });
   document.getElementById('bsChangeBtn')?.addEventListener('click', () => {
     closeBriefingScreen();
     showWelcome();
@@ -1382,6 +1418,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('safetyReadoutBtn')?.addEventListener('click', openSafetySetupModal);
   document.getElementById('xteReadoutBtn')?.addEventListener('click', openSafetySetupModal);
   document.getElementById('topChartLayersBtn')?.addEventListener('click', () => openSidebarPanel('layers'));
+  wireTopViewMenu();
   document.getElementById('safetyProceedSubmitBtn')?.addEventListener('click', () => switchDrawerTab('export'));
 
   // S-52 Palette Segmented Control

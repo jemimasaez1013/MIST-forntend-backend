@@ -477,6 +477,16 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
     if (el) el.textContent = text;
   };
   setText('vesselNameBadge', State.vessel.name);
+  // Top bar: the exercise code ("ESTI-MAR 0065" from "ESTI-MAR 0065: Gibraltar Strait ...")
+  if (typeof document !== 'undefined') {
+    const codeEl = document.getElementById('topExerciseCode');
+    if (codeEl) {
+      const title = String(scenario.title || '');
+      codeEl.textContent = isLoaded ? (title.split(':')[0].trim() || scenario.scenarioId || '') : '';
+      codeEl.title = isLoaded ? title : '';
+      codeEl.hidden = !isLoaded || !codeEl.textContent;
+    }
+  }
   setText('vesselDraftBadge', isLoaded ? `${State.vessel.draft.toFixed(1)}m` : '--m');
   setText('vesselSpeedBadge', isLoaded ? `${State.vessel.serviceSpeed.toFixed(1)} kts` : '-- kts');
   setText('caliperSpeedRef', (State.vessel.serviceSpeed || 10.0).toFixed(1));

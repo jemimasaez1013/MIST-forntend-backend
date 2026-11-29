@@ -66,7 +66,7 @@ export function updateTopSafetyReadouts() {
   const statusInd = document.getElementById('ukcStatusIndicator');
   const modalText = document.getElementById('ukcModalPolicyText');
 
-  if (safetyEl) safetyEl.textContent = `${cfg.safetyDepth.toFixed(1)}m`;
+  if (safetyEl) safetyEl.textContent = `${cfg.safetyDepth.toFixed(1)} m`;
   if (xteEl) xteEl.textContent = `${cfg.defaultXte.toFixed(2)} NM`;
   if (statusInd) {
     statusInd.textContent = cfg.ukcEnabled ? '[Req]' : '[Opt]';
