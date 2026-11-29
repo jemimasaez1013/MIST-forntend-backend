@@ -71,17 +71,18 @@
         </div>
 
         <div class="brand-group top-right-controls">
-          <!-- The two limits the route is plotted against (set by the exercise; click to see how) -->
+          <!-- The two limits the route is plotted against (set by the exercise). A read-only label:
+               how the safety depth is worked out is in View → UKC calculator and in the briefing. -->
           <div class="top-limits" role="group" aria-label="Plotting limits">
-            <button type="button" id="safetyReadoutBtn" class="top-limit" title="Safety depth: water shallower than this is a danger for this ship. Click to see how it is worked out.">
+            <span class="top-limit" title="Safety depth: water shallower than this is a danger for this ship">
               <span class="top-limit-key">Safety</span>
               <span class="top-limit-val" id="safetyDepthVal">9.8m</span>
-            </button>
+            </span>
             <span class="top-limits-sep" aria-hidden="true"></span>
-            <button type="button" id="xteReadoutBtn" class="top-limit" title="Cross-track limit: the width of the safety corridor on each side of a leg">
+            <span class="top-limit" title="Cross-track limit: the width of the safety corridor on each side of a leg">
               <span class="top-limit-key">XTE</span>
               <span class="top-limit-val" id="defaultXteVal">0.20 NM</span>
-            </button>
+            </span>
           </div>
 
           <!-- Reopens the exercise briefing at any time (shown only when an exercise is loaded) -->

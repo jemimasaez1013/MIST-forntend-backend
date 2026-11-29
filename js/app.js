@@ -1415,8 +1415,6 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   // Top Bar Clickable Digital Safety Readouts (open UKC / Safety Setup Modal)
-  document.getElementById('safetyReadoutBtn')?.addEventListener('click', openSafetySetupModal);
-  document.getElementById('xteReadoutBtn')?.addEventListener('click', openSafetySetupModal);
   document.getElementById('topChartLayersBtn')?.addEventListener('click', () => openSidebarPanel('layers'));
   wireTopViewMenu();
   document.getElementById('safetyProceedSubmitBtn')?.addEventListener('click', () => switchDrawerTab('export'));
