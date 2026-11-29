@@ -823,6 +823,13 @@ export function renderSafetyAlerts() {
     }
   }
 
+  const foldSummary = document.getElementById('checksFoldSummary');
+  if (foldSummary) {
+    const checks = Array.isArray(State.validationSummary) ? State.validationSummary : [];
+    const okCount = checks.filter((c) => c.status === 'PASSED').length;
+    foldSummary.textContent = checks.length ? `${okCount} of ${checks.length} checks OK · show all` : 'Show all checks';
+  }
+
   if (matrixCompact) {
     if (Array.isArray(State.validationSummary) && State.validationSummary.length > 0) {
       matrixCompact.style.display = 'grid';

@@ -932,7 +932,7 @@ function getWelcomeCurrent() {
   const s = State.session || {};
   let attemptText = '';
   if (cur?.isLoaded && isRouteLocked(State)) {
-    attemptText = `Your attempt on “${cur.title}” is submitted. Results are in Submit & Export.`;
+    attemptText = `Your attempt on “${cur.title}” is submitted. Results are in the Submit tab.`;
   } else if (cur?.isLoaded && s.status === 'in_progress' && s.startedAtMs) {
     const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
     attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Start exercise to resume.`;

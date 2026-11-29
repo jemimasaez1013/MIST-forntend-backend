@@ -1,5 +1,5 @@
 :root {
-  --font-sans: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   /* Day Palette (Light Nautical Chart Theme) */
@@ -1089,7 +1089,7 @@ body.theme-day .ukc-mode-tag {
 }
 
 .drawer-tab {
-  /* Shrink to fit the drawer (Montserrat is wider than the previous UI font). */
+  /* Shrink to fit the drawer. */
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -4416,3 +4416,127 @@ body.create-picking .maplibregl-canvas {
 #tabSafety .safety-matrix-chip { align-items: start; }
 #tabSafety .safety-matrix-chip .chip-num { grid-row: span 2; align-self: center; }
 #tabSafety .safety-matrix-chip .chip-name { white-space: normal; overflow: visible; line-height: 1.25; }
+
+/* ===== Workspace tabs: underline with icons (Briefing · Route plan · Route check · Submit) ===== */
+.drawer-tabs {
+  padding: 0 8px;
+  gap: 2px;
+  background-color: var(--bg-panel);
+}
+.drawer-tab {
+  flex: 1 1 0;
+  gap: 6px;
+  padding: 11px 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+  border-radius: 0;
+  border-bottom-width: 2px;
+  margin-bottom: -1px;
+}
+.drawer-tab > span:not(.badge) { overflow: hidden; text-overflow: ellipsis; }
+.drawer-tab-icon { flex: none; opacity: 0.8; }
+.drawer-tab:hover { color: var(--text-primary); background: transparent; }
+.drawer-tab:hover .drawer-tab-icon { opacity: 1; }
+.drawer-tab.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
+.drawer-tab.active .drawer-tab-icon { opacity: 1; }
+.drawer-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.drawer-tab .badge { flex: none; font-size: 10.5px; min-width: 18px; padding: 1px 5px; text-align: center; }
+/* in a narrow panel the icons go first, so the names keep their room */
+.drawer-tabs { container-type: inline-size; }
+@container (max-width: 400px) { .drawer-tab-icon { display: none; } }
+.drawer-tab { flex: 1 1 auto; }
+
+/* Top bar on smaller screens: the Instructions button goes icon-only first, then the ship badge
+   (its facts are in the briefing) gives way so nothing overlaps the timer. */
+@media (max-width: 1280px) {
+  .instructions-btn > span { display: none; }
+  .instructions-btn { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 1100px) {
+  #vesselParticularsBadge { display: none; }
+}
+
+/* ===== Workspace: compact but calm — no boxes inside boxes, fewer lines, less secondary text ===== */
+/* Sections sit flat on the panel; a heading separates them instead of a border */
+.drawer-content .assess-card,
+.drawer-content .safety-summary-strip,
+.drawer-content .submit-block {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+.drawer-content .assess-card + .assess-card,
+.drawer-content .submit-block + .submit-block { padding-top: 12px; border-top: 1px solid var(--border-color); }
+
+/* Briefing tab: quieter facts table, no hint line under the start button */
+#tabBriefing .briefing-facts { border-color: var(--border-color); }
+#tabBriefing .assess-note { display: none; }
+
+/* Route plan: one summary line with the buttons beside it */
+.route-summary-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.route-summary-text { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.route-summary-text strong { font-family: var(--font-mono); font-weight: 700; color: var(--text-primary); }
+.route-summary-line .schedule-toolbar-actions { flex: none; }
+.route-summary-line .btn { padding: 3px 8px; font-size: 11px; }
+#tabSchedule .schedule-hint { display: none; }
+#tabSchedule .table-wrapper { border: none; border-radius: 0; min-height: 0; }
+#tabSchedule table.passage-table th { background: transparent; border-bottom: 1px solid var(--border-color); }
+#tabSchedule table.passage-table td { border-bottom: none; }
+#tabSchedule table.passage-table tbody tr:nth-child(even) td { background-color: var(--bg-panel-subtle); }
+#tabSchedule table.passage-table tr.selected td { background-color: var(--accent-bg); }
+#tabSchedule .wp-inspector-panel { border: none; border-radius: 8px; background: var(--bg-panel-subtle); padding: 10px 12px; }
+#tabSchedule .wp-inspector-coords { background: transparent; padding: 0; }
+#tabSchedule .wp-inspector-actions { border-top: none; padding-top: 0; }
+
+/* Route check: headline, then the 9 checks folded away, then short alert rows */
+#tabSafety #safetyStatusSubtitle { display: none; }
+.checks-fold > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  list-style: none;
+}
+.checks-fold > summary::-webkit-details-marker { display: none; }
+.checks-fold > summary::before { content: "▸ "; }
+.checks-fold[open] > summary::before { content: "▾ "; }
+.checks-fold[open] > summary { margin-bottom: 8px; }
+#tabSafety .safety-matrix-chip { border: none; background: var(--bg-panel-subtle); padding: 6px 8px; }
+#tabSafety .alert-card {
+  border: none;
+  border-left: 3px solid var(--border-color);
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 0 6px 10px;
+  gap: 2px;
+}
+#tabSafety .alert-card.critical { border-left-color: var(--danger); }
+#tabSafety .alert-card.warning { border-left-color: var(--warning); }
+#tabSafety .alert-card:hover { background: var(--bg-panel-subtle); }
+#tabSafety .alert-card .alert-loc { display: none; }
+#tabSafety .alert-card .alert-desc {
+  font-size: 11.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#tabSafety .alert-card .alert-title { font-size: 12.5px; }
+#tabSafety .alert-card .alert-badge { display: none; }
+#tabSafety #safetyAlertsList { gap: 6px !important; }
+
+/* Submit tab: two short sections */
+.submit-block { display: flex; flex-direction: column; gap: 8px; }
+.submit-note { margin: 0; font-size: 12px; color: var(--text-secondary); }
+.submit-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.submit-actions .btn { flex: 1; min-height: 32px; }
+.submit-actions #submitAssessmentBtn { flex: 2; }
+.route-summary-line #reverseRouteBtn > span { display: none; }
+.route-summary-line #reverseRouteBtn { padding: 3px 6px; }
+/* Route check: an alert's buttons appear on hover (clicking the alert already moves the chart there) */
+#tabSafety .alert-card > div:last-child { display: none !important; }
+#tabSafety .alert-card:hover > div:last-child,
+#tabSafety .alert-card:focus-within > div:last-child { display: flex !important; }

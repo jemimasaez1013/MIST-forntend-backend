@@ -369,11 +369,9 @@ export function renderSelectedWaypointPanel() {
 
   const idx = State.selectedWaypointIndex;
   if (idx === null || idx < 0 || idx >= State.waypoints.length) {
-    container.innerHTML = `
-      <div class="wp-inspector-empty">
-        Select a waypoint or leg (in the table or on the chart) to see its details.
-      </div>
-    `;
+    // Nothing selected: no editor and no placeholder text, so the route plan stays uncluttered
+    container.hidden = true;
+    container.innerHTML = '';
     return;
   }
 

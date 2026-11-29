@@ -163,7 +163,7 @@ export function populateBriefingFields(scen) {
   setText(
     'briefingStartNote',
     locked
-      ? 'This attempt is submitted and locked. Results are in Submit & Export.'
+      ? 'This attempt is submitted and locked. Results are in the Submit tab.'
       : inProg
         ? 'Assessment in progress: the countdown is running in the top bar.'
         : `Read the briefing, then press Start exam. The ${durMins}-minute countdown can’t be paused.`

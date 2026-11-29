@@ -154,7 +154,7 @@ export function handleSelectClick(e) {
             <div>XTE: P ${Number(wp.xtePort)} NM / S ${Number(wp.xteStbd)} NM</div>
           </div>
           <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:8px;">
-            <button id="wpPopScheduleBtn" class="btn btn-sm" style="font-size:10px; padding:3px 7px; flex:1;">${locked ? 'Inspect in Schedule' : 'Edit in Schedule'}</button>
+            <button id="wpPopScheduleBtn" class="btn btn-sm" style="font-size:10px; padding:3px 7px; flex:1;">${locked ? 'View in Route plan' : 'Edit in Route plan'}</button>
             <button id="wpPopUpBtn" class="btn btn-sm" style="font-size:10px; padding:3px 7px;" ${locked || idx === 0 ? 'disabled' : ''}>&uarr;</button>
             <button id="wpPopDownBtn" class="btn btn-sm" style="font-size:10px; padding:3px 7px;" ${locked || idx >= State.waypoints.length - 1 ? 'disabled' : ''}>&darr;</button>
             <button id="wpPopDelBtn" class="btn btn-sm" style="font-size:10px; padding:3px 7px; color:#dc2626; border-color:#fca5a5;" ${locked ? 'disabled' : ''}>Del</button>
@@ -225,7 +225,7 @@ export function handleSelectClick(e) {
             <div>XTE: P ${Number(wp1.xtePort)} NM / S ${Number(wp1.xteStbd)} NM</div>
           </div>
           <button id="legPopScheduleBtn" class="btn btn-sm" style="margin-top:8px; width:100%; font-size:10px; padding:3px 6px;">
-            Inspect in Schedule Drawer
+            View in Route plan
           </button>
         </div>
       `;
