@@ -31,6 +31,31 @@ export const CHART_LAYER_GROUPS = {
   tss: ["tss-lanes-fill", "tss-lanes-outline", "tss-precaution-outline", "tss-separation-outline", "tss-arrows"],
 };
 
+/**
+ * Which chart layer groups each ECDIS display category shows, as in IHO S-52:
+ *  - Display Base (can never be removed): coastline/land, depth areas and the safety contour,
+ *    isolated dangers, and traffic separation schemes (routeing measures).
+ *  - Standard: Display Base plus aids to navigation (lights, buoys, beacons).
+ *  - All (All Other): Standard plus spot soundings.
+ * The Layers panel can still switch a group off; a category never switches one on that it excludes.
+ */
+export const DISPLAY_CATEGORY_GROUPS = {
+  base: ["land", "depthAreas", "depthContours", "hazards", "tss"],
+  standard: ["land", "depthAreas", "depthContours", "hazards", "tss", "atons"],
+  all: ["land", "depthAreas", "depthContours", "hazards", "tss", "atons", "soundings"],
+};
+
+/** True when layer group `key` belongs to the display category `cat` (unknown → Standard). */
+export function isGroupInDisplayCategory(key, cat = "standard") {
+  const groups = DISPLAY_CATEGORY_GROUPS[cat] || DISPLAY_CATEGORY_GROUPS.standard;
+  return groups.includes(key);
+}
+
+/** Group shown on the chart: in the display category and not switched off in Layers. */
+function isGroupShown(key) {
+  return State.layerVisibility?.[key] !== false && isGroupInDisplayCategory(key, State.displayCategory);
+}
+
 // CSS S-52 CHART PALETTE RESOLUTION (synced with css/styles.css Day, Dusk, Night)
 const CSS_CHART_PALETTE_VARS = {
   land: "--chart-land",
@@ -1170,11 +1195,7 @@ export function setupChartSourcesAndLayers() {
       ["any", ["has", "DEPTH"], ["has", "VALSOU"], ["has", "DRVAL1"]],
     ],
     layout: {
-      visibility:
-        State.layerVisibility?.soundings !== false &&
-        State.displayCategory !== "base"
-          ? "visible"
-          : "none",
+      visibility: isGroupShown("soundings") ? "visible" : "none",
       "text-field": [
         "case",
         [
@@ -2546,22 +2567,13 @@ export function syncChartLabelsFilter() {
   if (State.layerVisibility?.land === false) {
     hiddenClasses.push("LNDARE");
   }
-  if (
-    State.layerVisibility?.tss === false ||
-    State.displayCategory === "base"
-  ) {
+  if (!isGroupShown("tss")) {
     hiddenClasses.push("TSS_LABEL", "TSSLPT", "TSEZNE", "PRCARE");
   }
-  if (
-    State.layerVisibility?.hazards === false ||
-    State.displayCategory === "base"
-  ) {
+  if (!isGroupShown("hazards")) {
     hiddenClasses.push("WRECKS", "UWTROC", "OBSTRN");
   }
-  if (
-    State.layerVisibility?.atons === false ||
-    State.displayCategory === "base"
-  ) {
+  if (!isGroupShown("atons")) {
     hiddenClasses.push("LIGHT", "BOYSAW", "BOYLAT", "BOYCAR", "PILBOP");
   }
   map.setFilter("chart-labels", [
@@ -2579,23 +2591,17 @@ export function syncChartLabelsFilter() {
 
 export function syncSoundingsVisibility() {
   if (!map || !map.getLayer("soundings-labels")) return;
-  const showStd = State.displayCategory !== "base";
-  const showSoundings = State.layerVisibility?.soundings !== false && showStd;
   map.setLayoutProperty(
     "soundings-labels",
     "visibility",
-    showSoundings ? "visible" : "none",
+    isGroupShown("soundings") ? "visible" : "none",
   );
 }
 
 export function syncChartLayersVisibility() {
   if (!map) return;
-  const isBase = State.displayCategory === "base";
-  const stdGatedKeys = new Set(["soundings", "atons", "hazards", "tss"]);
-
   Object.entries(CHART_LAYER_GROUPS).forEach(([key, layerIds]) => {
-    const enabled = State.layerVisibility?.[key] !== false;
-    const visible = enabled && (!isBase || !stdGatedKeys.has(key));
+    const visible = isGroupShown(key);
     layerIds.forEach((layerId) => {
       if (map.getLayer(layerId)) {
         map.setLayoutProperty(

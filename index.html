@@ -106,10 +106,10 @@
             </button>
             <div class="top-view-menu" id="topViewMenu" role="menu" hidden>
               <div class="top-view-label">Display</div>
-              <div class="segmented-control ecdis-console-group" id="displayCategoryControl" title="ECDIS S-52 display category: All shows the spot soundings">
-                <button type="button" data-cat="base">Base</button>
-                <button type="button" class="active" data-cat="standard">Standard</button>
-                <button type="button" data-cat="all">All</button>
+              <div class="segmented-control ecdis-console-group" id="displayCategoryControl" aria-label="ECDIS S-52 display category">
+                <button type="button" data-cat="base" title="Display Base: coastline, depth areas and safety contour, dangers and traffic separation schemes">Base</button>
+                <button type="button" class="active" data-cat="standard" title="Standard: Base plus lights, buoys and beacons">Standard</button>
+                <button type="button" data-cat="all" title="All: Standard plus spot soundings">All</button>
               </div>
               <div class="top-view-label">Colours</div>
               <div class="segmented-control ecdis-console-group" id="paletteControl" title="ECDIS S-52 colour palette for bridge lighting">

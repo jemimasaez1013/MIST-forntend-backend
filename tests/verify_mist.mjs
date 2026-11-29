@@ -58,7 +58,7 @@ import {
 
 import { runAutomatedSafetyCheck, computeSpatialValidation } from '../js/validationEngine.js';
 import { computeTssArrowFeatures, computeDepthContourLines } from '../js/chartSymbols.js';
-import { clampBoundsToChartCoverage } from '../js/chartEngine.js';
+import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS } from '../js/chartEngine.js';
 import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
 import {
   setAssessmentToolResetHandler,
@@ -587,6 +587,21 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   assert.deepEqual(clamped, [[minX, minY], [maxX, maxY]]);
   // A scenario elsewhere (no overlap) keeps its own bounds
   assert.deepEqual(clampBoundsToChartCoverage([[120, 10], [121, 11]], chart), [[120, 10], [121, 11]]);
+
+  // ECDIS display categories follow IHO S-52: Display Base always keeps land, depths and the
+  // safety contour, dangers and the traffic separation scheme; Standard adds aids to navigation;
+  // All adds spot soundings. Every chart layer group belongs to at least one category.
+  for (const key of ['land', 'depthAreas', 'depthContours', 'hazards', 'tss']) {
+    assert.equal(isGroupInDisplayCategory(key, 'base'), true, `Base must show ${key}`);
+  }
+  assert.equal(isGroupInDisplayCategory('atons', 'base'), false);
+  assert.equal(isGroupInDisplayCategory('atons', 'standard'), true);
+  assert.equal(isGroupInDisplayCategory('soundings', 'standard'), false);
+  assert.equal(isGroupInDisplayCategory('soundings', 'all'), true);
+  for (const key of Object.keys(CHART_LAYER_GROUPS)) {
+    assert.equal(isGroupInDisplayCategory(key, 'all'), true, `All must show ${key}`);
+    if (isGroupInDisplayCategory(key, 'base')) assert.equal(isGroupInDisplayCategory(key, 'standard'), true);
+  }
 });
 
 // 10. Scoring integrity: no planning or submitting before Start; the exercise's safety values are fixed
