@@ -23,7 +23,6 @@ import {
 } from '../chartInspector.js';
 
 const TAB_CONTENT_IDS = {
-  briefing: 'tabBriefing',
   schedule: 'tabSchedule',
   safety: 'tabSafety',
   export: 'tabExport'
@@ -127,8 +126,10 @@ export function setDrawerCollapsed(collapsed, { onResize, onToggle } = {}) {
   syncMapSizeOnDrawerTransition(onResize);
 }
 
-export function switchDrawerTab(tabName = 'briefing', { onResize, onTabChanged } = {}) {
+export function switchDrawerTab(tabName = 'schedule', { onResize, onTabChanged } = {}) {
   if (typeof document === 'undefined') return;
+  // The briefing lives in the Briefing pop-up now (Instructions button), not in a Workspace tab
+  if (!TAB_CONTENT_IDS[tabName]) tabName = 'schedule';
   const drawer = document.getElementById('right-drawer');
   const centerStage = document.getElementById('center-stage');
 
@@ -139,7 +140,7 @@ export function switchDrawerTab(tabName = 'briefing', { onResize, onTabChanged }
     syncMapSizeOnDrawerTransition(onResize);
   }
 
-  const targetId = TAB_CONTENT_IDS[tabName] || 'tabBriefing';
+  const targetId = TAB_CONTENT_IDS[tabName];
 
   document.querySelectorAll('.drawer-tab').forEach((t) => {
     t.classList.toggle('active', t.dataset.tab === tabName);

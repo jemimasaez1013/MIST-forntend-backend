@@ -170,7 +170,7 @@ function wireToolSetToggle() {
 export function syncSidebarPanelIndicators({
   isInspectorOpen = false,
   isDrawerOpen = false,
-  activeTab = 'briefing',
+  activeTab = 'schedule',
   activeInspectorPanelKey = null,
   activeSchedulePanelKey = 'wp-list',
   activeSafetyPanelKey = 'route-review'

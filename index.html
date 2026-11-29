@@ -373,11 +373,7 @@
             </button>
           </div>
           <div class="drawer-tabs" role="tablist" aria-label="Workspace">
-            <button type="button" class="drawer-tab active" data-tab="briefing" role="tab" title="Exercise briefing and session">
-              <svg class="drawer-tab-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6M9 17h6"/></svg>
-              <span>Briefing</span>
-            </button>
-            <button type="button" class="drawer-tab" data-tab="schedule" role="tab" title="Your waypoints, courses and ETAs">
+            <button type="button" class="drawer-tab active" data-tab="schedule" role="tab" title="Your waypoints, courses and ETAs">
               <svg class="drawer-tab-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></svg>
               <span>Route plan</span>
               <span class="badge" id="wpCountBadge">0</span>
@@ -393,57 +389,8 @@
             </button>
           </div>
 
-          <!-- TAB 1: ASSESSMENT (TRAINEE → SCENARIO → BRIEFING & START) -->
-          <div class="drawer-content active" id="tabBriefing">
-            <!-- Session: who is training on what. Changed on the welcome screen. -->
-            <section class="assess-card session-card" aria-labelledby="sessionTitle">
-              <header class="assess-card-head">
-                <h3 class="assess-card-title" id="sessionTitle">Session</h3>
-                <button type="button" class="btn btn-sm" id="sessionChangeBtn" title="Open the welcome screen to change trainee or exercise">Change</button>
-              </header>
-              <dl class="session-facts">
-                <div><dt>Trainee</dt><dd id="sessionTraineeVal">Not set</dd></div>
-                <div><dt>Exercise</dt><dd><span id="sessionExerciseVal">None</span> <span class="scenario-status-pill" id="scenLoadedStatusBadge">Not loaded</span></dd></div>
-              </dl>
-            </section>
-
-            <!-- 3. Briefing & start -->
-            <section class="assess-card" aria-labelledby="assessBriefingTitle">
-              <header class="assess-card-head">
-                <h3 class="assess-card-title" id="assessBriefingTitle">Briefing</h3>
-              </header>
-
-              <div id="briefingEmptyNotice" class="briefing-empty-prompt">
-                Load a scenario to see the vessel, time limit and instructions.
-              </div>
-
-              <div id="briefingDetailsWrapper" style="display:none; flex-direction:column; gap:10px;">
-                <div class="briefing-title" id="briefingScenarioTitle">&mdash;</div>
-
-                <dl class="briefing-facts">
-                  <div><dt>Vessel</dt><dd id="briefingVesselName">&mdash;</dd></div>
-                  <div><dt>Draft</dt><dd class="font-mono" id="briefingVesselDraft">&mdash;</dd></div>
-                  <div><dt>Speed</dt><dd class="font-mono" id="briefingVesselSpeed">&mdash;</dd></div>
-                  <div><dt>Departure</dt><dd class="font-mono" id="briefingDepartureTime">&mdash;</dd></div>
-                  <div class="briefing-facts-wide"><dt>Time limit</dt><dd class="font-mono accent" id="briefingDuration">&mdash;</dd></div>
-                </dl>
-
-                <div>
-                  <div class="assess-subhead">Instructions</div>
-                  <ol class="briefing-instructions-list" id="briefingScenarioInstructions"></ol>
-                </div>
-
-                <button type="button" class="btn btn-primary btn-lg btn-block" id="briefingStartTimerBtn">
-                  Read briefing &amp; start exam &rarr;
-                </button>
-                <p class="assess-note" id="briefingStartNote">The countdown starts immediately and can’t be paused.</p>
-              </div>
-            </section>
-
-          </div>
-
           <!-- TAB 2: PASSAGE PLAN SCHEDULE -->
-          <div class="drawer-content" id="tabSchedule">
+          <div class="drawer-content active" id="tabSchedule">
             <div class="route-summary-line">
               <span class="route-summary-text"><strong id="scheduleWpCountVal">0</strong> waypoints · <strong id="totalDistVal">0.00 NM</strong> · <strong id="totalTimeVal">00h 00m</strong> · ETA <strong id="finalEtaVal">08:00</strong></span>
               <div class="schedule-toolbar-actions">
@@ -541,6 +488,7 @@
           <header class="briefing-sheet-head">
             <span class="briefing-kicker" id="bsKicker">Exercise briefing</span>
             <h2 class="briefing-sheet-title" id="bsTitle">&mdash;</h2>
+            <p class="briefing-sheet-trainee"><span id="bsTrainee">&mdash;</span> <button type="button" class="link-btn" id="bsChangeBtn" title="Choose a different trainee or exercise">Change</button></p>
             <button type="button" class="briefing-sheet-close" id="bsCloseBtn" title="Close the briefing" aria-label="Close the briefing">&times;</button>
           </header>
           <dl class="briefing-sheet-facts">

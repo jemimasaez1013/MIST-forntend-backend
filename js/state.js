@@ -97,7 +97,7 @@ export const State = {
   palette: "day",
   displayCategory: "standard",
   activeTool: "select",
-  activeTab: "briefing",
+  activeTab: "schedule",
   activeSafetyFilter: "all",
   isSubmitted: false,
   session: createInitialSessionState(),

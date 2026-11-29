@@ -282,7 +282,7 @@ export function syncSidebarPanelIndicators() {
   });
 }
 
-export function switchDrawerTab(tabName = 'briefing') {
+export function switchDrawerTab(tabName = 'schedule') {
   switchDrawerTabUI(tabName, {
     onResize: getMapResizeCallback(),
     onTabChanged: (nextTab) => {
@@ -745,13 +745,13 @@ export function setupInteractions() {
 
 export function openBriefingDrawer() {
   populateScenarioModal(State.currentScenario || EMPTY_SCENARIO);
-  switchDrawerTab('briefing');
+  openBriefingScreen();
 }
 
 export function startPlanningTimerAndPlot() {
   if (!State.currentScenario?.isLoaded) {
-    showToast('Upload a valid local scenario .json file first.', 'warning');
-    switchDrawerTab('briefing');
+    showToast('Choose an exercise first.', 'warning');
+    showWelcome();
     return;
   }
 
@@ -968,7 +968,7 @@ function enterFromWelcome({ name, id }) {
     saveActiveSession(State);
   }
   populateScenarioModal(State.currentScenario);
-  if (State.currentScenario?.isLoaded) switchDrawerTab('briefing');
+  if (State.currentScenario?.isLoaded) switchDrawerTab('schedule');
   if (State.waypoints?.length) runAutomatedSafetyCheck(); // Route Review shows the current route at once
   showToast(`Welcome, ${name}.`, 'success', 2400);
   // An exercise that has not started yet opens on its full briefing, where Start exam is
@@ -1000,6 +1000,10 @@ function wireBriefingScreen() {
   if (!screen) return;
   document.getElementById('instructionsBtn')?.addEventListener('click', openBriefingScreen);
   document.getElementById('bsCloseBtn')?.addEventListener('click', closeBriefingScreen);
+  document.getElementById('bsChangeBtn')?.addEventListener('click', () => {
+    closeBriefingScreen();
+    showWelcome();
+  });
   screen.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       e.stopPropagation();

@@ -194,6 +194,9 @@ export function populateBriefingScreen(scen) {
   const durMins = Math.max(1, Math.round(Number(s.examDurationMinutes) || 60));
 
   setText('bsTitle', s.title || s.scenarioId || 'Exercise');
+  const traineeName = State.candidate?.traineeName?.trim();
+  const traineeId = State.candidate?.studentId?.trim();
+  setText('bsTrainee', traineeName ? `Trainee: ${traineeName}${traineeId ? ` · ${traineeId}` : ''}` : 'No trainee chosen');
   setText('bsVessel', s.vesselParticulars?.name || '—');
   setText('bsDraft', `${Number(s.vesselParticulars?.draft || 0).toFixed(1)} m`);
   setText('bsSpeed', `${Number(s.vesselParticulars?.serviceSpeed || 0).toFixed(1)} kn`);

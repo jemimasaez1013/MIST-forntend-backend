@@ -4540,3 +4540,7 @@ body.create-picking .maplibregl-canvas {
 #tabSafety .alert-card > div:last-child { display: none !important; }
 #tabSafety .alert-card:hover > div:last-child,
 #tabSafety .alert-card:focus-within > div:last-child { display: flex !important; }
+
+/* Briefing pop-up: trainee line with a Change link */
+.briefing-sheet-trainee { margin: 2px 0 0; font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+.briefing-sheet-trainee .link-btn { font-size: 13px; }
