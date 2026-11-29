@@ -22,7 +22,7 @@ const { pathToFileURL } = require("node:url");
 const DESKTOP_PORT = Number(process.env.MIST_DESKTOP_PORT) || 47821;
 const ROOT_DIR = path.join(__dirname, "..");
 
-const SPLASH_MIN_MS = 3500; // the splash stays at least this long (its intro animation runs ~3.2 s)
+const SPLASH_MIN_MS = 7200; // the splash stays at least this long (its full animation runs ~7.1 s)
 const MAIN_WINDOW_TIMEOUT_MS = 20000; // show the app anyway if it never reports ready
 
 let mainWindow = null;
