@@ -79,7 +79,7 @@ import {
   wireLibraryEvents,
   libraryApi
 } from './ui/libraryUI.js';
-import { initFloatingPanel } from './ui/floatingPanel.js';
+import { initFloatingPanel, dockFloatingPanel } from './ui/floatingPanel.js';
 
 import {
   setSafetyCheckHandler,
@@ -755,6 +755,16 @@ export function openBriefingDrawer() {
   openBriefingScreen();
 }
 
+/**
+ * Opening the practical leaves the whole chart free for plotting: the Workspace is minimised
+ * (the button on the right edge, or clicking a waypoint or a Route check warning, opens it again).
+ * It is also put back at its default top-right spot and size, wherever it was dragged before.
+ */
+function minimizeWorkspace() {
+  dockFloatingPanel();
+  setDrawerCollapsed(true, { onResize: getMapResizeCallback(), onToggle: () => syncSidebarPanelIndicators() });
+}
+
 export function startPlanningTimerAndPlot() {
   if (!State.currentScenario?.isLoaded) {
     showToast('Choose an exercise first.', 'warning');
@@ -780,9 +790,7 @@ export function startPlanningTimerAndPlot() {
   startCountdownTimer();
   populateScenarioModal(State.currentScenario);
   switchDrawerTab('schedule');
-  // Opening the practical leaves the whole chart free for plotting: the Workspace starts minimised
-  // (the button on the right edge, or any Workspace shortcut, opens it again).
-  setDrawerCollapsed(true, { onResize: getMapResizeCallback(), onToggle: () => syncSidebarPanelIndicators() });
+  minimizeWorkspace();
   setTool('create-route');
   showToast('Timer started. Left-click chart to plot waypoints (Right-click or Esc to exit).', 'success', 3200);
 }
@@ -987,7 +995,10 @@ function enterFromWelcome({ name, id }) {
   selectTraineeAttempt({ name, id });
   if (!isRouteLocked(State)) saveActiveSession(State);
   populateScenarioModal(State.currentScenario);
-  if (State.currentScenario?.isLoaded) switchDrawerTab('schedule');
+  if (State.currentScenario?.isLoaded) {
+    switchDrawerTab('schedule');
+    minimizeWorkspace(); // the practical opens with the chart clear; the Workspace stays minimised
+  }
   if (State.waypoints?.length) runAutomatedSafetyCheck(); // Route Review shows the current route at once
   showToast(`Welcome, ${name}.`, 'success', 2400);
   // The instructions are always the first thing after choosing an exercise: Start exam (new attempt),
