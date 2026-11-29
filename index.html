@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MIST — Voyage Planning System</title>
+    <title>MIST — Maritime Interactive System Training</title>
     <meta name="description" content="MIST Maritime Navigation Planner — S-52 voyage plotting, UKC calculations, and automated route safety checking simulator." />
-    <meta property="og:title" content="MIST — Voyage Planning System" />
+    <meta property="og:title" content="MIST — Maritime Interactive System Training" />
     <meta property="og:description" content="MIST Maritime Navigation Planner with S-52 nautical chart plotting, UKC calculations, and automated route safety checks." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -897,23 +897,82 @@
       <div id="welcomeScreen" class="welcome-screen" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
         <div class="welcome-side">
           <div class="welcome-frame">
-            <button type="button" class="welcome-close" id="welcomeCloseBtn" title="Close" aria-label="Close welcome screen">&times;</button>
+            <!-- Shown only when a trainee is already signed in (the welcome screen was reopened) -->
+            <button type="button" class="welcome-close" id="welcomeCloseBtn" title="Back to the chart" aria-label="Close and go back to the chart" hidden>&times;</button>
             <div class="welcome-brand">
+              <!-- faint sea-chart artwork behind the brand panel (matches the start-up splash) -->
+              <svg class="welcome-brand-art" viewBox="0 0 300 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <g fill="none" stroke="#ffffff" stroke-width="1">
+                  <path d="M300,250 C240,262 200,320 214,380 S280,470 300,478" opacity=".12" />
+                  <path d="M300,290 C262,298 242,334 250,372 S284,430 300,434" opacity=".12" />
+                  <path d="M300,212 C214,222 160,300 176,384 S250,520 300,530" opacity=".08" stroke-dasharray="4 5" />
+                  <path d="M0,560 C40,548 74,590 60,680" opacity=".1" />
+                  <path d="M0,520 C70,510 112,580 96,680" opacity=".08" stroke-dasharray="4 5" />
+                </g>
+                <g opacity=".28">
+                  <path d="M34,640 C70,560 30,500 92,452 S110,340 176,300 S250,226 272,170" fill="none" stroke="#b5d4f4" stroke-width="1.4" stroke-dasharray="5 6" />
+                  <g fill="#0c447c" stroke="#b5d4f4" stroke-width="1.3"><circle cx="92" cy="452" r="4" /><circle cx="176" cy="300" r="4" /></g>
+                  <path d="M88,452h8M92,448v8M172,300h8M176,296v8" stroke="#b5d4f4" stroke-width="1" />
+                </g>
+                <g font-family="JetBrains Mono, Consolas, monospace" font-size="9" fill="#b5d4f4" opacity=".4">
+                  <text x="104" y="466">WP-01</text><text x="188" y="314">WP-02</text>
+                  <text x="208" y="410">14°35′N</text>
+                </g>
+                <g transform="translate(206 170)" stroke="#ffffff" stroke-width="1.1" stroke-linejoin="round" opacity=".2">
+                  <path d="M-30,46 C-22,36 -6,32 4,35 C16,28 34,32 44,46Z" fill="#ffffff" fill-opacity=".25" />
+                  <path d="M2,36 L5,-14 L17,-14 L20,36Z" fill="none" />
+                  <path d="M3.4,28 h15.2 M4.2,14 h13.6 M4.8,4 h12.4" />
+                  <rect x="1" y="-17" width="20" height="3" fill="none" />
+                  <rect x="6" y="-27" width="10" height="10" fill="none" />
+                  <path d="M3,-27 L11,-35 L19,-27Z" fill="#ffffff" fill-opacity=".4" />
+                  <path d="M16,-22 L64,-34 L64,-10Z" fill="#ffffff" fill-opacity=".35" stroke="none" />
+                </g>
+              </svg>
+
+              <!-- MIST orb mark: glass orb, flat compass, silver ring, north star -->
               <span class="welcome-logo" aria-hidden="true">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                <svg viewBox="-20 -34 280 284">
+                  <defs>
+                    <radialGradient id="wlOrb" cx="50%" cy="50%" r="50%">
+                      <stop offset="0" stop-color="#e6f1fb" stop-opacity=".22" />
+                      <stop offset=".75" stop-color="#b5d4f4" stop-opacity=".3" />
+                      <stop offset="1" stop-color="#e6f1fb" stop-opacity=".7" />
+                    </radialGradient>
+                    <linearGradient id="wlSteelL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" /><stop offset="1" stop-color="#b9c2d0" /></linearGradient>
+                    <linearGradient id="wlSteelD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8d97a8" /><stop offset="1" stop-color="#3d4656" /></linearGradient>
+                    <radialGradient id="wlGem" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#d8fff8" /><stop offset=".45" stop-color="#4fc3b4" /><stop offset="1" stop-color="#145f63" /></radialGradient>
+                  </defs>
+                  <path d="M6,132 A114,36 0 0 1 234,132" transform="rotate(-8 120 132)" fill="none" stroke="#dfe6f0" stroke-width="5" opacity=".55" />
+                  <circle cx="120" cy="120" r="90" fill="url(#wlOrb)" stroke="#e6f1fb" stroke-width="3" />
+                  <path d="M48,104 C70,78 104,70 132,78 S180,70 194,94" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".55" />
+                  <path d="M70,182 C104,198 142,196 170,178" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".4" />
+                  <g transform="rotate(-8 120 132) translate(120 132) scale(1 .32)">
+                    <circle r="82" fill="#ffffff" fill-opacity=".3" stroke="#ffffff" stroke-width="3" vector-effect="non-scaling-stroke" />
+                    <polygon points="0,-78 -10,0 0,0" fill="url(#wlSteelL)" /><polygon points="0,-78 10,0 0,0" fill="url(#wlSteelD)" />
+                    <polygon points="0,78 10,0 0,0" fill="url(#wlSteelL)" /><polygon points="0,78 -10,0 0,0" fill="url(#wlSteelD)" />
+                    <polygon points="62,0 0,-9 0,0" fill="url(#wlSteelL)" /><polygon points="62,0 0,9 0,0" fill="url(#wlSteelD)" />
+                    <polygon points="-62,0 0,9 0,0" fill="url(#wlSteelL)" /><polygon points="-62,0 0,-9 0,0" fill="url(#wlSteelD)" />
+                  </g>
+                  <circle cx="120" cy="132" r="7" fill="url(#wlGem)" stroke="#0c447c" stroke-width="2" />
+                  <ellipse cx="88" cy="70" rx="30" ry="14" fill="#ffffff" opacity=".35" transform="rotate(-30 88 70)" />
+                  <path d="M6,132 A114,36 0 0 0 234,132" transform="rotate(-8 120 132)" fill="none" stroke="#f4f7fb" stroke-width="7" />
+                  <path d="M104,33 Q120,23 136,33 Q120,29 104,33Z" fill="url(#wlSteelL)" />
+                  <polygon points="120,-26 115,-5 120,0" fill="url(#wlSteelL)" /><polygon points="120,-26 125,-5 120,0" fill="url(#wlSteelD)" />
+                  <polygon points="120,22 125,5 120,0" fill="url(#wlSteelL)" /><polygon points="120,22 115,5 120,0" fill="url(#wlSteelD)" />
+                  <polygon points="142,0 125,-5 120,0" fill="url(#wlSteelL)" /><polygon points="142,0 125,5 120,0" fill="url(#wlSteelD)" />
+                  <polygon points="98,0 115,5 120,0" fill="url(#wlSteelL)" /><polygon points="98,0 115,-5 120,0" fill="url(#wlSteelD)" />
+                  <circle cx="120" cy="0" r="5" fill="url(#wlGem)" />
                 </svg>
               </span>
               <span class="welcome-brand-text">
                 <span class="welcome-brand-name">MIST</span>
-                <span class="welcome-brand-sub">Voyage Planning System</span>
+                <span class="welcome-brand-sub">Maritime Interactive System Training</span>
               </span>
-              <p class="welcome-tagline">Plan the passage. Keep the margins. Submit on time.<small>Maritime Interactive Simulation Training</small></p>
+              <p class="welcome-tagline">Plan the passage.<br />Keep the margins.<br />Submit on time.<small>Voyage planning trainer</small></p>
               <div class="welcome-brand-foot" id="welcomeBrandFoot">
-                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="Remove trainees or delete scenarios">
-                  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-                  Manage trainees &amp; scenarios
+                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="For instructors: remove trainees or delete scenarios">
+                  <span class="welcome-instructor-tag"><svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Instructor</span>
+                  <span>Manage trainees &amp; scenarios</span>
                 </button>
               </div>
             </div>
@@ -930,13 +989,16 @@
               <!-- Step 1: choose or create the trainee -->
               <section class="welcome-section welcome-stage-user">
                 <label class="welcome-label" for="welcomeNameInput">Who is training?</label>
-                <input type="text" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Type or pick your name" aria-controls="welcomeUserList" />
-                <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-label="Trainees"><li class="welcome-list-empty">Loading…</li></ul>
+                <p class="welcome-help" id="welcomeNameHelp">Pick your name from the list, or add yourself as a new trainee.</p>
+                <input type="text" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Search or type your name" aria-controls="welcomeUserList" aria-describedby="welcomeNameHelp" />
+                <div class="welcome-list-heading" id="welcomeUserListHeading">Recent trainees</div>
+                <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-labelledby="welcomeUserListHeading"><li class="welcome-list-empty">Loading…</li></ul>
                 <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>
-                <button type="button" class="welcome-newuser" id="welcomeNewUserBtn" aria-expanded="false" aria-controls="welcomeNewUserFields">I am a new user…</button>
+                <button type="button" class="welcome-newuser" id="welcomeNewUserBtn" aria-expanded="false" aria-controls="welcomeNewUserFields">Add new trainee</button>
                 <div class="welcome-newuser-fields" id="welcomeNewUserFields" hidden>
                   <label class="welcome-sublabel" for="welcomeIdInput">Student ID</label>
-                  <input type="text" id="welcomeIdInput" class="form-input welcome-input font-mono" autocomplete="off" placeholder="e.g. MAR-2026-0142" />
+                  <input type="text" id="welcomeIdInput" class="form-input welcome-input font-mono" autocomplete="off" placeholder="e.g. MAR-2026-0142" aria-describedby="welcomeIdHelp" />
+                  <span class="welcome-help" id="welcomeIdHelp">Type your full name in the box above, then your student ID here.</span>
                 </div>
               </section>
 
@@ -957,9 +1019,9 @@
               <div class="welcome-error" id="welcomeError" role="alert" hidden></div>
 
               <div class="welcome-actions">
-                
                 <button type="button" class="link-btn welcome-stage-exercise" id="welcomeBackBtn">&larr; Back</button>
-                <button type="button" class="btn btn-primary btn-lg welcome-enter welcome-stage-user" id="welcomeNextBtn">Next &rarr;</button>
+                <span class="welcome-stepcount" id="welcomeStepCount">Step 1 of 2</span>
+                <button type="button" class="btn btn-primary btn-lg welcome-enter welcome-stage-user" id="welcomeNextBtn" disabled>Next &rarr;</button>
                 <button type="button" class="btn btn-primary btn-lg welcome-enter welcome-stage-exercise" id="welcomeEnterBtn">Start exercise &rarr;</button>
               </div>
              </div>

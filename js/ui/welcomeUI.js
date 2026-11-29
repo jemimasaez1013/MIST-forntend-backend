@@ -15,6 +15,7 @@ let selectedExercise = null; // key
 let isNewUser = false;
 let previewToken = 0;
 let trainee = null; // { name, id } confirmed in step 1
+let canClose = false; // only when a trainee is already signed in (the screen was reopened)
 
 // Manage view state
 let manageTab = "trainees"; // 'trainees' | 'scenarios'
@@ -43,14 +44,38 @@ function fmtDate(ms) {
 // Users
 // ---------------------------------------------------------------------------
 
+/** "ID 848814076 · Last session Nov 29" (either part may be missing). */
+function traineeDetails(u) {
+  return [u.id ? `ID ${u.id}` : "", u.savedAtMs ? `Last session ${fmtDate(u.savedAtMs)}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Shows or hides the "Add new trainee" fields; the toggle reads "Cancel" while they are open. */
+function setNewUserOpen(open) {
+  $("welcomeNewUserFields").hidden = !open;
+  const btn = $("welcomeNewUserBtn");
+  btn.setAttribute("aria-expanded", String(open));
+  btn.textContent = open ? "Cancel new trainee" : "Add new trainee";
+}
+
+/** Next is only enabled once there is something to confirm: a name, plus an ID for a new trainee. */
+function updateNext() {
+  const btn = $("welcomeNextBtn");
+  if (!btn) return;
+  const name = $("welcomeNameInput")?.value.trim();
+  const id = $("welcomeIdInput")?.value.trim();
+  btn.disabled = !name || (isNewUser && !id);
+}
+
 function renderUsers(filter = "") {
   const list = $("welcomeUserList");
   if (!list) return;
   const q = filter.trim().toLowerCase();
+  const heading = $("welcomeUserListHeading");
+  if (heading) heading.textContent = q ? "Matching trainees" : "Recent trainees";
   const shown = users.filter((u) => !q || u.name.toLowerCase().includes(q) || (u.id || "").toLowerCase().includes(q));
   if (shown.length === 0) {
     list.innerHTML = `<li class="welcome-list-empty">${
-      users.length === 0 ? "No trainees yet. Choose “I am a new user…”." : "No matching trainee. Choose “I am a new user…”."
+      users.length === 0 ? "No trainees yet. Choose “Add new trainee” below." : "No matching trainee. Choose “Add new trainee” below."
     }</li>`;
     return;
   }
@@ -62,8 +87,9 @@ function renderUsers(filter = "") {
         <span class="welcome-avatar" aria-hidden="true">${escapeHtml(initials(u.name))}</span>
         <span class="welcome-item-text">
           <span class="welcome-item-main">${escapeHtml(u.name)}</span>
-          <span class="welcome-item-sub">${escapeHtml(u.id || "")}${u.savedAtMs ? ` · ${escapeHtml(fmtDate(u.savedAtMs))}` : ""}</span>
+          <span class="welcome-item-sub">${escapeHtml(traineeDetails(u))}</span>
         </span>
+        <span class="welcome-check" aria-hidden="true">&#10003;</span>
       </li>`;
     })
     .join("");
@@ -72,25 +98,36 @@ function renderUsers(filter = "") {
 function selectUser(u) {
   selectedUser = u ? { name: u.name, id: u.id || "" } : null;
   isNewUser = false;
-  $("welcomeNewUserFields").hidden = true;
-  $("welcomeNewUserBtn").setAttribute("aria-expanded", "false");
+  setNewUserOpen(false);
   if (u) $("welcomeNameInput").value = u.name;
+  // The picked row already shows the ID; the line below the list is only for a trainee not in it.
   const line = $("welcomeIdLine");
-  if (line) line.textContent = u && u.id ? `Student ID: ${u.id}` : "";
+  if (line) line.textContent = "";
   setError("");
   renderUsers("");
+  updateNext();
 }
 
 function startNewUser() {
   isNewUser = true;
   selectedUser = null;
-  $("welcomeNewUserFields").hidden = false;
-  $("welcomeNewUserBtn").setAttribute("aria-expanded", "true");
+  setNewUserOpen(true);
   $("welcomeIdLine").textContent = "";
   const name = $("welcomeNameInput");
   if (users.some((u) => u.name === name.value.trim())) name.value = "";
   renderUsers(name.value);
+  updateNext();
   name.focus();
+}
+
+/** Closes the "Add new trainee" fields again (back to picking from the list). */
+function cancelNewUser() {
+  isNewUser = false;
+  setNewUserOpen(false);
+  $("welcomeIdInput").value = "";
+  setError("");
+  updateNext();
+  $("welcomeNameInput").focus();
 }
 
 // ---------------------------------------------------------------------------
@@ -376,6 +413,12 @@ async function closeManage() {
 function setStage(stage) {
   $("welcomeMainView").dataset.stage = stage;
   setError("");
+  const count = $("welcomeStepCount");
+  if (count) count.textContent = stage === "exercise" ? "Step 2 of 2" : "Step 1 of 2";
+  document.querySelectorAll(".welcome-progress li").forEach((li) => {
+    if (li.dataset.stage === stage) li.setAttribute("aria-current", "step");
+    else li.removeAttribute("aria-current");
+  });
   if (stage === "exercise") {
     $("welcomeWhoName").textContent = trainee ? `${trainee.name} · ${trainee.id}` : "";
     setTimeout(() => $("welcomeExerciseList").querySelector(".selected")?.focus({ preventScroll: true }) ?? $("welcomeEnterBtn").focus(), 0);
@@ -458,7 +501,7 @@ export async function showWelcome() {
   setError("");
   confirming = null;
   trainee = null;
-  $("welcomeMainView").dataset.stage = "user";
+  setStage("user");
   if ($("welcomeManageView")) $("welcomeManageView").hidden = true;
   if ($("welcomeCreateView")?.hidden !== false) $("welcomeMainView").hidden = false;
   document.body.classList.add("welcome-open");
@@ -466,6 +509,9 @@ export async function showWelcome() {
   cb.onOpen?.();
 
   const current = cb.getCurrent?.() || {};
+  // Closing goes back to the chart, which only makes sense once someone is signed in.
+  canClose = Boolean(current.trainee?.name);
+  $("welcomeCloseBtn").hidden = !canClose;
   [users, exercises] = await Promise.all([
     Promise.resolve(cb.getKnownTrainees?.()).catch(() => []),
     Promise.resolve(cb.getExercises?.()).catch(() => []),
@@ -499,6 +545,7 @@ export async function showWelcome() {
     ? exercises.find((e) => e.scenarioId === current.scenarioId)?.key
     : exercises.find((e) => e.key === "free")?.key;
   const startKey = currentKey || exercises[0]?.key;
+  updateNext();
   if (startKey) await selectExercise(startKey, { preview: startKey !== currentKey });
   setTimeout(() => $("welcomeNameInput")?.focus(), 50);
 }
@@ -527,6 +574,7 @@ export function wireWelcome(callbacks = {}) {
       $("welcomeIdLine").textContent = "";
     }
     renderUsers(nameInput.value);
+    updateNext();
   });
   nameInput.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") {
@@ -536,6 +584,10 @@ export function wireWelcome(callbacks = {}) {
       e.preventDefault();
       confirmTrainee();
     }
+  });
+  $("welcomeIdInput").addEventListener("input", () => {
+    setError("");
+    updateNext();
   });
   $("welcomeIdInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
@@ -602,9 +654,9 @@ export function wireWelcome(callbacks = {}) {
     }
   });
 
-  $("welcomeNewUserBtn").addEventListener("click", startNewUser);
+  $("welcomeNewUserBtn").addEventListener("click", () => (isNewUser ? cancelNewUser() : startNewUser()));
   $("welcomeEnterBtn").addEventListener("click", enter);
-  $("welcomeCloseBtn").addEventListener("click", hideWelcome);
+  $("welcomeCloseBtn").addEventListener("click", () => canClose && hideWelcome());
   $("welcomeScreen").addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -615,7 +667,7 @@ export function wireWelcome(callbacks = {}) {
         } else closeManage();
         return;
       }
-      hideWelcome();
+      if (canClose) hideWelcome();
     }
   });
 }

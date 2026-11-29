@@ -3899,6 +3899,205 @@ body.create-picking .maplibregl-canvas {
   overflow: hidden;
 }
 .exercise-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--text-secondary); }
+
+/* ===== Welcome: professional polish (brand panel art, orb mark, list states, footer) ===== */
+.welcome-close[hidden] { display: none; }
+.welcome-screen:not(.is-creating) .welcome-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 18px;
+  color: var(--text-secondary);
+}
+
+/* brand panel: deep navy with the faint sea-chart artwork from the start-up splash */
+.welcome-brand-art { display: none; }
+.welcome-screen:not(.is-creating) .welcome-brand {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, #0f4c88 0%, #0c447c 45%, #08345f 100%);
+}
+.welcome-screen:not(.is-creating) .welcome-brand-art {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.welcome-screen:not(.is-creating) .welcome-brand > :not(.welcome-brand-art) { position: relative; }
+
+/* orb mark replaces the round icon badge */
+.welcome-logo,
+.welcome-screen:not(.is-creating) .welcome-logo { background: none; box-shadow: none; overflow: visible; }
+.welcome-logo svg { width: 100%; height: 100%; overflow: visible; }
+.welcome-screen:not(.is-creating) .welcome-logo {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 6px 14px rgba(0, 20, 50, 0.35));
+}
+.welcome-screen:not(.is-creating) .welcome-brand-text { gap: 6px; }
+.welcome-screen:not(.is-creating) .welcome-brand-name { line-height: 1; letter-spacing: 0.06em; }
+.welcome-screen:not(.is-creating) .welcome-brand-sub { font-size: 12.5px; font-weight: 600; line-height: 1.4; color: #b5d4f4; }
+.welcome-screen:not(.is-creating) .welcome-tagline { font-size: 22px; line-height: 1.3; letter-spacing: -0.005em; }
+.welcome-screen:not(.is-creating) .welcome-tagline small {
+  margin-top: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #85b7eb;
+}
+.welcome-screen:not(.is-creating) .welcome-manage-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.welcome-instructor-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #0c447c;
+  background: #b5d4f4;
+}
+
+/* content side: a card sized to its content instead of a tall empty box */
+.welcome-screen:not(.is-creating) .welcome-frame {
+  height: auto;
+  min-height: min(560px, calc(100vh - 48px));
+  max-height: calc(100vh - 48px);
+}
+.welcome-screen:not(.is-creating) .welcome-card { padding: 40px 48px 28px; }
+.welcome-screen:not(.is-creating) #welcomeMainView { gap: 18px; }
+.welcome-screen:not(.is-creating) .welcome-section { gap: 8px; }
+.welcome-screen:not(.is-creating) .welcome-stage-user > .welcome-label { font-size: 24px; letter-spacing: -0.01em; }
+.welcome-help {
+  margin: -2px 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.welcome-newuser-fields .welcome-help { margin: 2px 0 0; font-size: 12px; }
+.welcome-list-heading {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* trainee rows: light rows, clear selected state with a check mark */
+.welcome-screen:not(.is-creating) #welcomeUserList {
+  padding: 6px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item {
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item:hover { background: var(--bg-panel); border-color: var(--border-color); }
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item.selected {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel));
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item.selected .welcome-item-sub { color: var(--text-secondary); }
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item.selected .welcome-avatar { background: var(--accent); color: #ffffff; }
+.welcome-screen:not(.is-creating) .welcome-item-sub { font-size: 12px; color: var(--text-secondary); }
+.welcome-check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--accent);
+  visibility: hidden;
+}
+.welcome-list-item.selected .welcome-check { visibility: visible; }
+
+/* "Add new trainee": a plain + action, its fields in a tidy panel */
+.welcome-screen:not(.is-creating) .welcome-newuser {
+  padding: 6px 2px;
+  border: none;
+  background: none;
+  font-size: 13px;
+}
+.welcome-screen:not(.is-creating) .welcome-newuser::before {
+  content: "+";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1;
+  border: 1.5px solid currentColor;
+  transform: none;
+  transition: transform 0.15s ease;
+}
+.welcome-screen:not(.is-creating) .welcome-newuser[aria-expanded="true"]::before { transform: rotate(45deg); }
+.welcome-screen:not(.is-creating) .welcome-newuser:hover { text-decoration: underline; }
+.welcome-screen:not(.is-creating) .welcome-newuser-fields {
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-panel-subtle);
+}
+
+/* footer: step count on the left, actions on the right, separated by a rule */
+.welcome-screen:not(.is-creating) .welcome-actions {
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+.welcome-actions #welcomeBackBtn { margin-right: 0; }
+.welcome-screen:not(.is-creating) .welcome-actions > * { flex: none; }
+.welcome-screen:not(.is-creating) .welcome-actions .welcome-enter { min-width: 170px; }
+#welcomeMainView[data-stage="exercise"] .welcome-stepcount {
+  margin-left: 4px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border-color);
+}
+.welcome-stepcount {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.welcome-enter:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@media (max-width: 860px) {
+  .welcome-screen:not(.is-creating) .welcome-brand-art { display: none; }
+  .welcome-screen:not(.is-creating) .welcome-logo { width: 48px; height: 48px; }
+}
+
 @media (max-width: 860px) {
   .welcome-screen:not(.is-creating) .welcome-frame { grid-template-columns: 1fr; height: calc(100vh - 48px); }
   .welcome-screen:not(.is-creating) .welcome-brand { flex-direction: row; align-items: center; padding: 18px 22px; }

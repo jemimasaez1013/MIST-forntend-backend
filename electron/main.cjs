@@ -171,7 +171,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 640,
-    title: "MIST Voyage Planning System",
+    title: "MIST — Maritime Interactive System Training",
     backgroundColor: "#f1ede4",
     show: false,
     autoHideMenuBar: true,
