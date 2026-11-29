@@ -150,16 +150,41 @@ function closeSplash() {
   splashWindow = null;
 }
 
-/** Shows the app window once it is ready and the splash has been up for SPLASH_MIN_MS. */
+const SPLASH_FADE_OUT_MS = 350; // splash fades away...
+const MAIN_FADE_IN_MS = 450; // ...then the app window fades in (window opacity: Windows/macOS; instant on Linux)
+
+/** Animates a window's opacity from `from` to `to`, then calls `done`. Stops quietly if the window closes. */
+function fadeWindow(win, from, to, ms, done) {
+  const start = Date.now();
+  const step = () => {
+    if (!win || win.isDestroyed()) return done?.();
+    const t = Math.min(1, (Date.now() - start) / ms);
+    const eased = 1 - Math.pow(1 - t, 3); // ease-out
+    win.setOpacity(from + (to - from) * eased);
+    if (t < 1) setTimeout(step, 16);
+    else done?.();
+  };
+  step();
+}
+
+/** Shows the app window once it is ready and the splash has been up for SPLASH_MIN_MS: the splash
+ *  fades out, then the app window fades in, instead of one window replacing the other at once. */
 function revealMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return;
   const wait = Math.max(0, SPLASH_MIN_MS - (Date.now() - splashShownAt));
   setTimeout(() => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.maximize(); // open filling the screen (F11 / View > Toggle Full Screen for full screen)
-    mainWindow.show();
-    mainWindow.focus();
-    closeSplash();
+    const showMain = () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      closeSplash();
+      mainWindow.setOpacity(0);
+      mainWindow.maximize(); // open filling the screen (F11 / View > Toggle Full Screen for full screen)
+      mainWindow.show();
+      mainWindow.focus();
+      fadeWindow(mainWindow, 0, 1, MAIN_FADE_IN_MS);
+    };
+    if (splashWindow && !splashWindow.isDestroyed()) fadeWindow(splashWindow, 1, 0, SPLASH_FADE_OUT_MS, showMain);
+    else showMain();
   }, wait);
 }
 

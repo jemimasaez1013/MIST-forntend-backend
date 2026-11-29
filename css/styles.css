@@ -4093,6 +4093,32 @@ body.create-picking .maplibregl-canvas {
   box-shadow: none;
 }
 
+/* entrance: the backdrop fades in, the card rises into place, then the panel contents follow */
+.welcome-screen:not(.is-creating) { animation: welcomeBackdropIn 0.5s ease both; }
+.welcome-screen:not(.is-creating) .welcome-frame { animation: welcomeCardIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
+.welcome-screen:not(.is-creating) .welcome-brand > :not(.welcome-brand-art),
+.welcome-screen:not(.is-creating) #welcomeMainView > * { animation: welcomeItemIn 0.5s ease both; }
+.welcome-screen:not(.is-creating) .welcome-logo { animation-delay: 0.35s; }
+.welcome-screen:not(.is-creating) .welcome-brand-text { animation-delay: 0.45s; }
+.welcome-screen:not(.is-creating) .welcome-tagline { animation-delay: 0.6s; }
+.welcome-screen:not(.is-creating) .welcome-brand-foot { animation-delay: 0.7s; }
+.welcome-screen:not(.is-creating) #welcomeMainView > :nth-child(1) { animation-delay: 0.4s; }
+.welcome-screen:not(.is-creating) #welcomeMainView > :nth-child(2) { animation-delay: 0.47s; }
+.welcome-screen:not(.is-creating) #welcomeMainView > :nth-child(3) { animation-delay: 0.54s; }
+.welcome-screen:not(.is-creating) #welcomeMainView > :nth-child(4) { animation-delay: 0.61s; }
+.welcome-screen:not(.is-creating) #welcomeMainView > :nth-child(n + 5) { animation-delay: 0.68s; }
+.welcome-screen:not(.is-creating) .welcome-brand-art { animation: welcomeBackdropIn 1.2s ease 0.5s both; }
+@keyframes welcomeBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes welcomeCardIn { from { opacity: 0; transform: translateY(18px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes welcomeItemIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen:not(.is-creating),
+  .welcome-screen:not(.is-creating) .welcome-frame,
+  .welcome-screen:not(.is-creating) .welcome-brand-art,
+  .welcome-screen:not(.is-creating) .welcome-brand > :not(.welcome-brand-art),
+  .welcome-screen:not(.is-creating) #welcomeMainView > * { animation: none; }
+}
+
 @media (max-width: 860px) {
   .welcome-screen:not(.is-creating) .welcome-brand-art { display: none; }
   .welcome-screen:not(.is-creating) .welcome-logo { width: 48px; height: 48px; }
