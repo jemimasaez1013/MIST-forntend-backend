@@ -203,11 +203,8 @@ export function wireToolbarEvents({
 } = {}) {
   if (typeof document === 'undefined') return;
 
-  setLeftSidebarCollapsed(false, { onResize: onResizeMap });
-
-  document.getElementById('leftSidebarToggleBtn')?.addEventListener('click', () => {
-    toggleLeftSidebar({ onResize: onResizeMap });
-  });
+  // The toolbar is always the slim icon rail; each tool's name shows as a tooltip on hover.
+  setLeftSidebarCollapsed(true, { onResize: onResizeMap });
 
   document.querySelectorAll('#left-toolbar .tool-btn').forEach((btn) => {
     btn.addEventListener('mouseenter', () => showFloatingTooltipForBtn(btn));
