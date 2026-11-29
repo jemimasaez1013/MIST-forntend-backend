@@ -545,6 +545,23 @@ export function clearSessionStorage(scenarioId = null, candidate = undefined) {
   }
 }
 
+/**
+ * Instructor "Let them retry": removes this trainee's attempt on this exercise from this computer
+ * (including an older save under the exercise-only key, if it is theirs), so their next attempt
+ * starts fresh. The server backup keeps every attempt by session ID, so the old one stays in Backups.
+ * Returns true when an attempt was removed.
+ */
+export function clearTraineeAttempt(scenarioId, candidate) {
+  const own = loadSessionRecord(scenarioId, candidate);
+  if (!own) return false;
+  clearSessionStorage(scenarioId, candidate);
+  const legacy = loadSlotRecord(normalizeScenarioKey(scenarioId));
+  if (legacy && traineeKeyOf(legacy.candidate) === traineeKeyOf(candidate)) {
+    clearSessionStorage(normalizeScenarioKey(scenarioId));
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Active chart (uploaded / embedded GeoJSON) — survives reloads in the session store
 // ---------------------------------------------------------------------------

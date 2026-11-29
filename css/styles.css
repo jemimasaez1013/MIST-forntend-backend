@@ -3147,6 +3147,20 @@ body.welcome-open .maplibregl-ctrl-bottom-right {
   cursor: pointer;
 }
 .manage-open:hover { background: var(--accent); color: #ffffff; }
+.manage-score.is-running { color: var(--text-muted); font-family: inherit; font-size: 11px; font-weight: 600; }
+.manage-retry {
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid var(--border-color, #d0d7e2);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.manage-retry:hover { border-color: var(--text-secondary); color: var(--text-primary); }
 .manage-pin {
   display: flex;
   flex-direction: column;

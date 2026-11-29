@@ -66,7 +66,8 @@ import {
   listSessionRecords,
   buildSessionBackupDocument,
   importSessionRecords,
-  attemptSlot
+  attemptSlot,
+  clearTraineeAttempt
 } from './persistenceManager.js';
 import { initPersistence, getStorageInfo } from './storage/persistenceBootstrap.js';
 import { getBackupStatus, fetchServerBackupList } from './storage/serverBackupBridge.js';
@@ -1016,27 +1017,53 @@ function submittedRecords() {
   return listSessionRecords().filter((r) => r.isSubmitted && r.assessmentResult);
 }
 
+// Exercise attempts a trainee has started (submitted or still running), for the instructor's list
+function startedAttemptRecords() {
+  return listSessionRecords().filter((r) =>
+    r.scenario?.isLoaded && (r.isSubmitted || r.startedAtMs || r.waypoints?.length > 0)
+  );
+}
+
 function getInstructorResults() {
-  return submittedRecords()
+  const now = Date.now();
+  return startedAttemptRecords()
     .map((r) => {
-      const a = r.assessmentResult;
+      const a = r.isSubmitted ? r.assessmentResult : null;
+      const left = !r.isSubmitted && r.deadlineAtMs ? Math.max(0, Math.round((r.deadlineAtMs - now) / 60000)) : null;
       return {
         slot: attemptSlot(r.scenarioId, r.candidate),
         traineeName: r.candidate?.traineeName || '',
         traineeId: r.candidate?.studentId || '',
         exerciseTitle: r.scenario?.title || r.scenarioId,
-        submittedAtMs: r.submittedAtMs || r.savedAtMs,
-        scoreText: a.mode === 'raw' ? (a.passed ? 'Pass' : 'Not yet') : `${a.score} / ${a.maxScore}`,
-        passed: Boolean(a.passed)
+        submittedAtMs: r.isSubmitted ? (r.submittedAtMs || r.savedAtMs) : null,
+        sortAtMs: r.submittedAtMs || r.startedAtMs || r.savedAtMs || 0,
+        submitted: Boolean(a),
+        scoreText: a
+          ? (a.mode === 'raw' ? (a.passed ? 'Pass' : 'Not yet') : `${a.score} / ${a.maxScore}`)
+          : (left !== null ? `In progress · ${left} min left` : 'In progress'),
+        passed: Boolean(a?.passed)
       };
     })
-    .sort((a, b) => (b.submittedAtMs || 0) - (a.submittedAtMs || 0));
+    .sort((a, b) => b.sortAtMs - a.sortAtMs);
+}
+
+/** Instructor: let a trainee take the exercise again. Their old attempt stays in the server backup. */
+function retryInstructorAttempt(slot) {
+  if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor PIN first.');
+  const record = startedAttemptRecords().find((r) => attemptSlot(r.scenarioId, r.candidate) === slot);
+  if (!record) throw new Error('That attempt is no longer on this computer.');
+  clearTraineeAttempt(record.scenarioId, record.candidate);
+  // The attempt on screen is that one: replace it with a fresh attempt on the exercise as it is now
+  if (State.currentScenario?.isLoaded && attemptSlot(State.currentScenario.scenarioId, State.candidate) === slot) {
+    loadAttemptForCurrentTrainee();
+  }
+  return { traineeName: record.candidate?.traineeName || 'The trainee', exerciseTitle: record.scenario?.title || record.scenarioId };
 }
 
 async function openInstructorResult(slot) {
   if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor PIN first.');
   const record = submittedRecords().find((r) => attemptSlot(r.scenarioId, r.candidate) === slot);
-  if (!record) throw new Error('That attempt is no longer on this computer.');
+  if (!record) throw new Error('That attempt has no results yet, or is no longer on this computer.');
   restoreSessionRecord(record); // the trainee's route is drawn on the chart behind the report
   hideWelcome();
   openResultsForInstructor();
@@ -1115,6 +1142,7 @@ function wireWelcomeScreen() {
     onInstructorAccess: setInstructorResultsAccess,
     getResults: getInstructorResults,
     onOpenResult: openInstructorResult,
+    onRetryResult: retryInstructorAttempt,
     onOpen: () => setWelcomeMapPadding(true),
     onClose: () => {
       setWelcomeMapPadding(false);

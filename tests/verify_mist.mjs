@@ -38,6 +38,7 @@ import {
   recordFinalizedSubmission,
   clearSessionStorage,
   attemptSlot,
+  clearTraineeAttempt,
   PersistenceConstants
 } from '../js/persistenceManager.js';
 
@@ -686,6 +687,15 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   startAssessmentTimer({ forceStart: true, nowMs: t0 + 150_000 });
   assert.equal(State.session.timeLimitSecs, 20 * 60);
 
+  // Retry (instructor) of Cara's started 90-minute attempt: her next exam is a fresh 20-minute one
+  assert.ok(loadSessionRecord(scenId, cara).startedAtMs);
+  assert.equal(clearTraineeAttempt(scenId, cara), true);
+  assert.equal(loadSessionRecord(scenId, cara), null);
+  signIn(ana);
+  signIn(cara);
+  assert.equal(State.session.status, 'idle');
+  assert.equal(State.currentScenario.examDurationMinutes, 20);
+
   // Back to Ana: her submitted attempt is intact, under the rules she took it with
   signIn(ana);
   assert.equal(isRouteLocked(State), true);
@@ -699,6 +709,15 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(benRec.isSubmitted, false);
   assert.equal(benRec.waypoints.length, 1);
   assert.equal(attemptSlot(scenId, ana) === attemptSlot(scenId, ben), false);
+
+  // Retry of a submitted attempt: Ana starts again unlocked; Ben's attempt is untouched
+  assert.equal(clearTraineeAttempt(scenId, ana), true);
+  signIn(ben);
+  signIn(ana);
+  assert.equal(isRouteLocked(State), false);
+  assert.equal(State.waypoints.length, 0);
+  assert.equal(loadSessionRecord(scenId, ben).waypoints.length, 1);
+  assert.equal(clearTraineeAttempt(scenId, { traineeName: 'Nobody', studentId: 'X' }), false);
 
   // An older save under the exercise-only key belongs to its own trainee only
   const dump = memStorage._dump();

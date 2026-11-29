@@ -311,7 +311,12 @@ function manageRows() {
       sub: [r.traineeId, r.exerciseTitle, r.submittedAtMs ? `submitted ${fmtDateTime(r.submittedAtMs)}` : ""].filter(Boolean).join(" · "),
       score: r.scoreText,
       passed: r.passed,
+      submitted: r.submitted,
       slot: r.slot,
+      action: "Retry",
+      question: r.submitted
+        ? `Let <strong>${escapeHtml(r.traineeName || "this trainee")}</strong> take it again? This result leaves the list; it stays in Backups.`
+        : `Restart <strong>${escapeHtml(r.traineeName || "this trainee")}</strong>'s attempt? Their route so far is cleared; it stays in Backups.`,
     }));
   }
   return manageTab === "trainees"
@@ -343,7 +348,7 @@ function renderManage() {
   $("manageScenarioCount").textContent = String(exercises.filter((e) => e.deletable).length);
   $("manageNote").textContent =
     manageTab === "results"
-      ? "Submitted attempts on this computer. Trainees can't see their scores; open one to see the route, the score breakdown and the debrief."
+      ? "Attempts on this computer. Trainees can't see their scores. Open shows the route, score breakdown and debrief; Retry lets a trainee take the exercise again."
       : manageTab === "trainees"
         ? "Removing a trainee only hides them from the sign-in list. Their saved attempts and backups are kept, and they come back if they sign in again."
         : "Deleted scenarios go to the JSON Library trash and can be restored from the JSON Library. Built-in exercises can't be deleted.";
@@ -357,16 +362,26 @@ function renderManage() {
   }
   if (manageTab === "results") {
     list.innerHTML = rows
-      .map(
-        (r) => `<li class="welcome-list-item" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(r.slot)}">
+      .map((r) => {
+        const attrs = `data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(r.slot)}"`;
+        if (confirming === r.key) {
+          return `<li class="welcome-list-item is-confirming" ${attrs}>
+          <span class="welcome-confirm-text">${r.question}</span>
+          <button type="button" class="welcome-confirm-yes manage-retry-yes">${r.submitted ? "Let them retry" : "Restart"}</button>
+          <button type="button" class="welcome-confirm-no">Cancel</button>
+        </li>`;
+        }
+        const status = r.submitted ? (r.passed ? "is-pass" : "is-fail") : "is-running";
+        return `<li class="welcome-list-item" ${attrs}>
         <span class="manage-item-text">
           <span class="welcome-item-main">${escapeHtml(r.title)}</span>
           <span class="welcome-item-sub">${escapeHtml(r.sub)}</span>
         </span>
-        <span class="manage-score ${r.passed ? "is-pass" : "is-fail"}">${escapeHtml(r.score || "")}</span>
-        <button type="button" class="manage-open" aria-label="${escapeHtml(`Open results for ${r.title}`)}">Open</button>
-      </li>`
-      )
+        <span class="manage-score ${status}">${escapeHtml(r.score || "")}</span>
+        ${r.submitted ? `<button type="button" class="manage-open" aria-label="${escapeHtml(`Open results for ${r.title}`)}">Open</button>` : ""}
+        <button type="button" class="manage-retry" aria-label="${escapeHtml(`Let ${r.title} retry`)}">Retry</button>
+      </li>`;
+      })
       .join("");
     return;
   }
@@ -433,7 +448,7 @@ async function showPinGate() {
   $("managePinHint").textContent =
     pinMode === "create"
       ? "Choose 4 to 12 digits. You'll need it every time you open Manage. Don't share it with trainees."
-      : "Results and trainee records are for instructors only.";
+      : "Results, retries and trainee records are for instructors only.";
   $("managePinConfirm").hidden = pinMode !== "create";
   $("managePinBtn").textContent = pinMode === "create" ? "Save PIN" : "Unlock";
   $("managePinInput").value = "";
@@ -504,6 +519,20 @@ async function openResult(slot) {
     setManageError(err?.message || "Could not open those results.");
   } finally {
     openingResult = false;
+  }
+}
+
+async function retryResult(slot) {
+  setManageError("");
+  confirming = null;
+  try {
+    const done = await cb.onRetryResult?.(slot);
+    results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
+    renderManage();
+    if (done) $("manageNote").textContent = `${done.traineeName} can now take “${done.exerciseTitle}” again. The old attempt is kept in Backups.`;
+  } catch (err) {
+    renderManage();
+    setManageError(err?.message || "Could not reset that attempt.");
   }
 }
 
@@ -693,6 +722,7 @@ export async function showWelcome() {
  *   onInstructorAccess(on)                      Manage unlocked (true) or locked again (false)
  *   getResults() -> [{ slot, traineeName, traineeId, exerciseTitle, submittedAtMs, scoreText, passed }]
  *   onOpenResult(slot) -> Promise                show that attempt's results (instructor only)
+ *   onRetryResult(slot) -> { traineeName, exerciseTitle }   clear that attempt so the trainee can start again
  *   onOpen(), onClose()
  */
 export function wireWelcome(callbacks = {}) {
@@ -778,6 +808,12 @@ export function wireWelcome(callbacks = {}) {
     if (!li) return;
     if (e.target.closest(".manage-open")) {
       openResult(li.dataset.slot);
+    } else if (e.target.closest(".manage-retry")) {
+      confirming = li.dataset.key;
+      renderManage();
+      $("manageList").querySelector(".welcome-confirm-no")?.focus();
+    } else if (e.target.closest(".manage-retry-yes")) {
+      retryResult(li.dataset.slot);
     } else if (e.target.closest(".manage-delete")) {
       confirming = li.dataset.key;
       renderManage();
