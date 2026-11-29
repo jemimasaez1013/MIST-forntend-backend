@@ -38,7 +38,8 @@ import {
   openChartInspectorModal,
   closeChartInspectorModal,
   isChartInspectorOpen,
-  refreshChartInspector
+  refreshChartInspector,
+  setDrawerCollapsed
 } from './ui/drawerUI.js';
 
 import {
@@ -779,6 +780,9 @@ export function startPlanningTimerAndPlot() {
   startCountdownTimer();
   populateScenarioModal(State.currentScenario);
   switchDrawerTab('schedule');
+  // Opening the practical leaves the whole chart free for plotting: the Workspace starts minimised
+  // (the button on the right edge, or any Workspace shortcut, opens it again).
+  setDrawerCollapsed(true, { onResize: getMapResizeCallback(), onToggle: () => syncSidebarPanelIndicators() });
   setTool('create-route');
   showToast('Timer started. Left-click chart to plot waypoints (Right-click or Esc to exit).', 'success', 3200);
 }
