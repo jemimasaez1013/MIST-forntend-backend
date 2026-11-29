@@ -71,6 +71,15 @@
               </svg>
             </button>
           </div>
+
+          <!-- Reopens the exercise briefing at any time (shown only when an exercise is loaded) -->
+          <button type="button" id="instructionsBtn" class="ecdis-console-btn instructions-btn" title="Open the exercise briefing and your tasks" hidden>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"></path>
+              <path d="M8 9h8M8 13h6"></path>
+            </svg>
+            <span>Instructions</span>
+          </button>
         </div>
 
         <div class="top-center-controls ecdis-safety-zone">
@@ -429,37 +438,12 @@
                 </div>
 
                 <button type="button" class="btn btn-primary btn-lg btn-block" id="briefingStartTimerBtn">
-                  Start Assessment &amp; Plot Route &rarr;
+                  Read briefing &amp; start exam &rarr;
                 </button>
                 <p class="assess-note" id="briefingStartNote">The countdown starts immediately and can’t be paused.</p>
               </div>
             </section>
 
-            <!-- Chart (advanced) -->
-            <details class="advanced-chart-details">
-              <summary class="advanced-chart-summary">
-                <span>Chart</span>
-                <span class="advanced-chart-meta"><span id="scenChartSourceName">Base Chart: Marinduque / Tayabas Bay</span> <span id="scenChartFeatureCount" class="font-mono">(0 features)</span></span>
-              </summary>
-              <div class="advanced-chart-body">
-                <p class="assess-note" style="margin:0;">Scenarios normally include their chart. Load a separate GeoJSON chart only if your instructor asks you to.</p>
-                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm" id="scenImportChartBtn" title="Upload a separate S-57-derived GeoJSON chart file">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                      <polyline points="17 8 12 3 7 8"></polyline>
-                      <line x1="12" y1="3" x2="12" y2="15"></line>
-                    </svg>
-                    <span>Upload chart (.geojson)</span>
-                  </button>
-                  <button type="button" class="btn btn-sm" id="openLibraryChartsBtn">Chart library</button>
-                  <button type="button" class="btn btn-sm" id="scenClearChartBtn" style="display:none;" title="Revert to the default Marinduque / Tayabas Bay base chart">
-                    Reset base chart
-                  </button>
-                  <input type="file" id="chartFileInput" accept=".json,.geojson" style="display:none;" />
-                </div>
-              </div>
-            </details>
           </div>
 
           <!-- TAB 2: PASSAGE PLAN SCHEDULE -->
@@ -535,15 +519,9 @@
           <div class="drawer-content" id="tabSafety">
             <div class="safety-summary-strip">
               <div>
-                <div style="font-size:12px; font-weight:700; color:var(--text-primary);" id="safetyStatusTitle">Safety Status: Unchecked</div>
-                <div style="font-size:11px; color:var(--text-secondary);" id="safetyStatusSubtitle">Run spatial check to validate against bathymetry and hazards</div>
+                <div style="font-size:12px; font-weight:700; color:var(--text-primary);" id="safetyStatusTitle">No route yet</div>
+                <div style="font-size:11px; color:var(--text-secondary);" id="safetyStatusSubtitle">Dangers on your route appear here as you plot.</div>
               </div>
-              <button type="button" id="runSafetyCheckBtn" class="btn btn-primary">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                </svg>
-                <span>Run Check</span>
-              </button>
             </div>
 
             <div id="safetyMatrixCompact" class="safety-matrix-compact" style="display:none;"></div>
@@ -565,7 +543,7 @@
             <div id="safetyAlertsList" style="display:flex; flex-direction:column; gap:8px; overflow-y:auto;">
               <!-- Safety alerts injected here -->
               <div style="text-align:center; padding:30px 10px; color:var(--text-muted); font-size:11px;">
-                No route safety checks performed yet. Click "Run Check" to evaluate legs and XTE corridors.
+                Plot at least two waypoints. Each leg is checked for land, shallow water, dangers and traffic lanes as you go.
               </div>
             </div>
           </div>
@@ -578,10 +556,10 @@
                   <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                   <polyline points="22 4 12 14.01 9 11.01"></polyline>
                 </svg>
-                <span>Practical Assessment Submission &amp; Results</span>
+                <span>Submit your route</span>
               </div>
               <div class="export-group-desc">
-                Finalize appraisal and planning. Executes the 9-point Turf.js spatial safety checks, evaluates against the loaded rubric, locks the route, and opens results.
+                When your plan is finished, submit it. MIST checks every leg, scores your route and shows your results. After submitting you can no longer change the route.
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button type="button" id="submitAssessmentBtn" class="btn btn-primary" style="background-color:#0284c7; border-color:#0284c7; flex:1;">
@@ -602,10 +580,10 @@
                   <line x1="16" y1="17" x2="8" y2="17"></line>
                   <polyline points="10 9 9 9 8 9"></polyline>
                 </svg>
-                <span>IMO A.893(21) Passage Plan Report</span>
+                <span>Passage plan report</span>
               </div>
               <div class="export-group-desc">
-                Generate official printable passage plan documentation with under-keel clearance calculation summary, waypoint schedule, and assessor sign-off sheets.
+                A printable passage plan with your waypoints, courses, times and safety values, with space for your instructor to sign.
               </div>
               <button type="button" id="exportReportBtn" class="btn">View Printable Plan (PDF)</button>
             </div>
@@ -617,15 +595,44 @@
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
-                <span>Export Nautical Route (.GPX)</span>
+                <span>Download your route (.GPX)</span>
               </div>
               <div class="export-group-desc">
-                Export standard maritime GPS Exchange Format containing waypoints, leg courses, speeds, and cross-track error corridors for import into OpenCPN, Furuno, or Transas ECDIS consoles.
+                Your waypoints in the standard GPX format, which can be opened in OpenCPN and most ECDIS and chart software.
               </div>
               <button type="button" id="exportGpxBtn" class="btn">Download .GPX File</button>
             </div>
           </div>
       </main>
+
+      <!-- BRIEFING SCREEN: the exercise task, shown after Start exercise and from the top bar's
+           Instructions button. Its Start exam button is the one place an exam is started. -->
+      <div class="modal-overlay briefing-screen" id="briefingScreen" role="dialog" aria-modal="true" aria-labelledby="bsTitle">
+        <div class="briefing-sheet">
+          <header class="briefing-sheet-head">
+            <span class="briefing-kicker" id="bsKicker">Exercise briefing</span>
+            <h2 class="briefing-sheet-title" id="bsTitle">&mdash;</h2>
+            <button type="button" class="briefing-sheet-close" id="bsCloseBtn" title="Close the briefing" aria-label="Close the briefing">&times;</button>
+          </header>
+          <dl class="briefing-sheet-facts">
+            <div><dt>Vessel</dt><dd id="bsVessel">&mdash;</dd></div>
+            <div><dt>Draft</dt><dd class="font-mono" id="bsDraft">&mdash;</dd></div>
+            <div><dt>Speed</dt><dd class="font-mono" id="bsSpeed">&mdash;</dd></div>
+            <div><dt>Departure</dt><dd class="font-mono" id="bsDeparture">&mdash;</dd></div>
+            <div><dt>Safety depth</dt><dd class="font-mono" id="bsSafetyDepth">&mdash;</dd></div>
+            <div><dt>Cross-track limit</dt><dd class="font-mono" id="bsXte">&mdash;</dd></div>
+            <div class="is-accent"><dt>Time limit</dt><dd class="font-mono" id="bsDuration">&mdash;</dd></div>
+          </dl>
+          <section class="briefing-sheet-tasks" aria-labelledby="bsTasksTitle">
+            <h3 id="bsTasksTitle">Your tasks</h3>
+            <ol class="briefing-sheet-list" id="bsInstructions"></ol>
+          </section>
+          <footer class="briefing-sheet-foot">
+            <p class="briefing-sheet-note" id="bsNote">The countdown starts when you press Start exam and can't be paused.</p>
+            <button type="button" class="btn btn-primary btn-lg" id="bsStartBtn">Start exam &rarr;</button>
+          </footer>
+        </div>
+      </div>
 
       <!-- MODAL: UKC CALCULATOR -->
       <div class="modal-overlay" id="ukcModal">
@@ -1214,6 +1221,30 @@
             <div id="libraryToolbar" class="library-toolbar"></div>
             <div id="libraryStatus" class="upload-feedback" role="status" aria-live="polite"></div>
             <div id="libraryList" class="library-list"></div>
+            <!-- Instructor: chart used in this session (moved here from the student Assessment tab) -->
+            <details class="advanced-chart-details">
+              <summary class="advanced-chart-summary">
+                <span>Chart for this session</span>
+                <span class="advanced-chart-meta"><span id="scenChartSourceName">Base Chart: Marinduque / Tayabas Bay</span> <span id="scenChartFeatureCount" class="font-mono">(0 features)</span></span>
+              </summary>
+              <div class="advanced-chart-body">
+                <p class="assess-note" style="margin:0;">Scenarios normally include their chart. Load a separate GeoJSON chart here only to replace the chart used in this session.</p>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" id="scenImportChartBtn" title="Upload a separate S-57-derived GeoJSON chart file">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span>Upload chart (.geojson)</span>
+                  </button>
+                  <button type="button" class="btn btn-sm" id="scenClearChartBtn" style="display:none;" title="Revert to the default Marinduque / Tayabas Bay base chart">
+                    Reset base chart
+                  </button>
+                  <input type="file" id="chartFileInput" accept=".json,.geojson" style="display:none;" />
+                </div>
+              </div>
+            </details>
             <input type="file" id="libraryFileInput" accept=".json" style="display:none;" />
           </div>
           <div class="modal-footer">

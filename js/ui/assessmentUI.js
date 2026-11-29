@@ -119,7 +119,7 @@ export function syncSubmissionLockDOM(isLocked) {
     if (locked) {
       briefingStartBtn.textContent = 'Assessment Submitted (Locked)';
     } else if (briefingStartBtn.textContent === 'Assessment Submitted (Locked)') {
-      briefingStartBtn.textContent = 'Start Assessment & Plot Route →';
+      briefingStartBtn.textContent = 'Read briefing & start exam →';
     }
   }
 

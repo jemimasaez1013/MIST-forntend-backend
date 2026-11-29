@@ -4142,3 +4142,99 @@ body.create-picking .maplibregl-canvas {
   color: var(--text-secondary);
 }
 .ukc-locked-note[hidden] { display: none; }
+
+/* ===== Full-screen exercise briefing (#briefingScreen) ===== */
+.briefing-screen { z-index: 80; padding: 24px; }
+.briefing-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 32px 40px 28px;
+  border-radius: 16px;
+  background: var(--bg-panel);
+  box-shadow: 0 24px 60px rgba(8, 30, 60, 0.32);
+  animation: welcomeCardIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.briefing-sheet-head { display: flex; flex-direction: column; gap: 6px; padding-right: 40px; }
+.briefing-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.briefing-sheet-title { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.25; color: var(--text-primary); }
+.briefing-sheet-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.briefing-sheet-close:hover { color: var(--accent); border-color: var(--accent); }
+.briefing-sheet-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.briefing-sheet-facts > div {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-panel-subtle);
+}
+.briefing-sheet-facts dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.briefing-sheet-facts dd { margin: 4px 0 0; font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.briefing-sheet-facts .is-accent { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel)); }
+.briefing-sheet-facts .is-accent dd { color: var(--accent); }
+.briefing-sheet-tasks h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.briefing-sheet-list {
+  margin: 0;
+  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.briefing-sheet-list li::marker { font-weight: 700; color: var(--accent); }
+.briefing-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-color);
+}
+.briefing-sheet-note { flex: 1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.briefing-sheet-foot .btn { flex: none; min-width: 180px; }
+@media (prefers-reduced-motion: reduce) { .briefing-sheet { animation: none; } }
+
+/* Top bar: Instructions button beside the timer */
+.instructions-btn[hidden] { display: none; }

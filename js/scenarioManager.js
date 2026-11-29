@@ -22,6 +22,7 @@ import {
   createInitialSessionState,
   createDefaultSafetyConfig,
   applySafetyConfigToState,
+  getAuthoritativeSafetyConfig,
   showToast,
   isValidFeatureCollection
 } from './state.js';
@@ -156,7 +157,7 @@ export function populateBriefingFields(scen) {
     } else if (inProg) {
       startBtn.textContent = 'Resume Route Plotting →';
     } else {
-      startBtn.textContent = 'Start Assessment & Plot Route →';
+      startBtn.textContent = 'Read briefing & start exam →';
     }
   }
   setText(
@@ -165,10 +166,62 @@ export function populateBriefingFields(scen) {
       ? 'This attempt is submitted and locked. Results are in Submit & Export.'
       : inProg
         ? 'Assessment in progress: the countdown is running in the top bar.'
-        : `The ${durMins}-minute countdown starts immediately and can’t be paused.`
+        : `Read the briefing, then press Start exam. The ${durMins}-minute countdown can’t be paused.`
   );
 
   renderInstructionBullets(document.getElementById('briefingScenarioInstructions'), s.instructions);
+  populateBriefingScreen(s);
+
+  // The top bar's Instructions button exists only while an exercise is loaded
+  const instructionsBtn = document.getElementById('instructionsBtn');
+  if (instructionsBtn) instructionsBtn.hidden = !isLoaded;
+}
+
+/**
+ * Fills the full-screen briefing (#briefingScreen): title, ship facts, the exercise's safety depth
+ * and cross-track limit, and the numbered tasks. Its footer button changes with the exam state:
+ * Start exam (not started), Back to chart (running), View results (submitted).
+ */
+export function populateBriefingScreen(scen) {
+  if (typeof document === 'undefined') return;
+  const s = scen || State.currentScenario;
+  if (!s?.isLoaded) return;
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  const safety = getAuthoritativeSafetyConfig(State);
+  const durMins = Math.max(1, Math.round(Number(s.examDurationMinutes) || 60));
+
+  setText('bsTitle', s.title || s.scenarioId || 'Exercise');
+  setText('bsVessel', s.vesselParticulars?.name || '—');
+  setText('bsDraft', `${Number(s.vesselParticulars?.draft || 0).toFixed(1)} m`);
+  setText('bsSpeed', `${Number(s.vesselParticulars?.serviceSpeed || 0).toFixed(1)} kn`);
+  setText('bsDeparture', `${s.departureTime || '08:00'}H`);
+  setText('bsSafetyDepth', `${Number(safety.safetyDepth).toFixed(1)} m`);
+  setText('bsXte', `${Number(safety.defaultXte).toFixed(2)} NM`);
+  setText('bsDuration', `${durMins} min`);
+  renderInstructionBullets(document.getElementById('bsInstructions'), s.instructions);
+
+  const locked = isRouteLocked(State);
+  const running = !locked && State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
+  const startBtn = document.getElementById('bsStartBtn');
+  if (startBtn) {
+    startBtn.dataset.mode = locked ? 'results' : running ? 'back' : 'start';
+    startBtn.innerHTML = locked ? 'View results &rarr;' : running ? 'Back to chart &rarr;' : 'Start exam &rarr;';
+  }
+  const left = running && State.session?.deadlineAtMs
+    ? Math.max(0, Math.round((State.session.deadlineAtMs - Date.now()) / 60000))
+    : null;
+  setText('bsKicker', locked ? 'Exercise submitted' : running ? `Exam in progress${left !== null ? ` · ${left} min left` : ''}` : 'Exercise briefing');
+  setText(
+    'bsNote',
+    locked
+      ? 'Your route is submitted and locked.'
+      : running
+        ? 'The countdown keeps running while you read. Reopen this any time with Instructions in the top bar.'
+        : `Read your tasks first. The ${durMins}-minute countdown starts when you press Start exam and can't be paused.`
+  );
 }
 
 /** True when the trainee's name and student ID are set (chosen on the welcome screen). */
@@ -1212,7 +1265,7 @@ export function handleGeoJsonChartFile(file) {
 }
 
 export function wireScenarioAndChartEvents(actions = {}) {
-  const { startPlanningTimerAndPlot } = actions;
+  const { startPlanningTimerAndPlot, openBriefingScreen } = actions;
 
   // Separate Custom GeoJSON Chart Upload (within Step 1: Scenario Selection)
   const fileInput = document.getElementById('chartFileInput');
@@ -1242,7 +1295,13 @@ export function wireScenarioAndChartEvents(actions = {}) {
 
   // Start Planning Timer & Plot Route CTA + Clear Scenario inside Briefing tab
   const briefingStartTimerBtn = document.getElementById('briefingStartTimerBtn');
+  // Before the exam this opens the full briefing (whose Start exam button starts it); once the
+  // exam is running it resumes plotting.
   if (briefingStartTimerBtn && typeof startPlanningTimerAndPlot === 'function') {
-    briefingStartTimerBtn.addEventListener('click', startPlanningTimerAndPlot);
+    briefingStartTimerBtn.addEventListener('click', () => {
+      const notStarted = State.currentScenario?.isLoaded && !isRouteLocked(State) && !State.session?.startedAtMs;
+      if (notStarted && typeof openBriefingScreen === 'function') openBriefingScreen();
+      else startPlanningTimerAndPlot();
+    });
   }
 }

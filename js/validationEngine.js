@@ -790,21 +790,23 @@ export function renderSafetyAlerts() {
   if (title && subtitle) {
     if (criticalCount > 0) {
       if (badge) badge.className = 'badge danger';
-      title.textContent = `${criticalCount} Critical Hazard(s) Found`;
+      title.textContent = `${criticalCount} danger${criticalCount === 1 ? "" : "s"} on your route`;
       title.style.color = 'var(--danger)';
-      subtitle.textContent = 'Revise route legs before submitting passage plan.';
+      subtitle.textContent = 'Fix the legs listed below before you submit.';
     } else if (warningCount > 0) {
       if (badge) badge.className = 'badge';
-      title.textContent = `Safety Verified with ${warningCount} Warning(s)`;
+      title.textContent = `No dangers, ${warningCount} warning${warningCount === 1 ? "" : "s"} to review`;
       title.style.color = 'var(--warning)';
-      subtitle.textContent = 'Check XTE buffers and course alterations.';
+      subtitle.textContent = 'Check the cross-track limits and any sharp course changes.';
     } else {
       if (badge) badge.className = 'badge';
-      title.textContent = 'Passage Safety Cleared';
-      title.style.color = 'var(--success)';
+      title.textContent = State.waypoints.length < 2 ? 'No route yet' : 'No dangers found';
+      title.style.color = State.waypoints.length < 2 ? 'var(--text-primary)' : 'var(--success)';
       subtitle.textContent = advisories.length > 0
         ? `All checks passed (${advisories.length} advisory note).`
-        : 'All legs and corridors clear of bathymetric and collision hazards.';
+        : State.waypoints.length < 2
+          ? 'Dangers on your route appear here as you plot.'
+          : 'Every leg is clear of land, shallow water and charted dangers.';
     }
   }
 

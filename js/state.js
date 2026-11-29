@@ -174,7 +174,7 @@ export function isExamNotStarted(stateObj = State) {
 }
 
 export const EXAM_NOT_STARTED_MESSAGE =
-  "Start the exam first: press Start Assessment & Plot Route in the briefing.";
+  "Start the exam first: open Instructions in the top bar and press Start exam.";
 
 /**
  * Guard helper for core mutation entry points. Returns true if editable, false if locked

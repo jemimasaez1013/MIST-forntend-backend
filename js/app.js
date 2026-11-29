@@ -195,6 +195,7 @@ import {
   applyScenario,
   restoreSessionRecord,
   populateScenarioModal,
+  populateBriefingScreen,
   wireScenarioAndChartEvents,
   applyLocalScenarioPackage,
   applyCustomChart,
@@ -286,6 +287,7 @@ export function switchDrawerTab(tabName = 'briefing') {
     onResize: getMapResizeCallback(),
     onTabChanged: (nextTab) => {
       State.activeTab = nextTab;
+      if (nextTab === 'safety' && State.waypoints?.length) runAutomatedSafetyCheck();
       syncSidebarPanelIndicators();
     }
   });
@@ -967,7 +969,49 @@ function enterFromWelcome({ name, id }) {
   }
   populateScenarioModal(State.currentScenario);
   if (State.currentScenario?.isLoaded) switchDrawerTab('briefing');
+  if (State.waypoints?.length) runAutomatedSafetyCheck(); // Route Review shows the current route at once
   showToast(`Welcome, ${name}.`, 'success', 2400);
+  // An exercise that has not started yet opens on its full briefing, where Start exam is
+  if (State.currentScenario?.isLoaded && !isRouteLocked(State) && !State.session?.startedAtMs) openBriefingScreen();
+}
+
+// ---------------------------------------------------------------------------
+// Full-screen exercise briefing (#briefingScreen)
+// ---------------------------------------------------------------------------
+
+function openBriefingScreen() {
+  if (!State.currentScenario?.isLoaded) {
+    showToast('No exercise is loaded. Choose one on the welcome screen.', 'info', 2800);
+    return;
+  }
+  populateBriefingScreen(State.currentScenario);
+  const el = document.getElementById('briefingScreen');
+  if (!el) return;
+  el.classList.add('active');
+  setTimeout(() => document.getElementById('bsStartBtn')?.focus(), 50);
+}
+
+function closeBriefingScreen() {
+  document.getElementById('briefingScreen')?.classList.remove('active');
+}
+
+function wireBriefingScreen() {
+  const screen = document.getElementById('briefingScreen');
+  if (!screen) return;
+  document.getElementById('instructionsBtn')?.addEventListener('click', openBriefingScreen);
+  document.getElementById('bsCloseBtn')?.addEventListener('click', closeBriefingScreen);
+  screen.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeBriefingScreen();
+    }
+  });
+  document.getElementById('bsStartBtn')?.addEventListener('click', (e) => {
+    const mode = e.currentTarget.dataset.mode;
+    closeBriefingScreen();
+    if (mode === 'results') document.getElementById('viewResultsBtn')?.click();
+    else startPlanningTimerAndPlot(); // 'start' starts the exam; 'back' resumes plotting
+  });
 }
 
 function wireWelcomeScreen() {
@@ -1257,7 +1301,8 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   // Wire modular manager event listeners
-  wireScenarioAndChartEvents({ startPlanningTimerAndPlot });
+  wireScenarioAndChartEvents({ startPlanningTimerAndPlot, openBriefingScreen });
+  wireBriefingScreen();
   wireUkcModalEvents();
   wireExportAndAssessmentEvents();
   wireChartInspectorEvents({
