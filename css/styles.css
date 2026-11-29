@@ -3122,6 +3122,46 @@ body.welcome-open .maplibregl-ctrl-bottom-right {
   color: var(--text-muted);
 }
 .manage-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--text-muted); }
+.manage-tabs { grid-template-columns: repeat(3, 1fr); }
+.manage-content { display: flex; flex-direction: column; gap: 10px; }
+.manage-content[hidden], .manage-pin[hidden] { display: none; }
+.manage-list .welcome-item-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manage-score {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.manage-score.is-pass { color: #15803d; }
+.manage-score.is-fail { color: #b42318; }
+.manage-open {
+  flex: none;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.manage-open:hover { background: var(--accent); color: #ffffff; }
+.manage-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 8px 8px;
+  text-align: center;
+}
+.manage-pin-icon { color: var(--accent); }
+.manage-pin-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.manage-pin-hint { margin: 0 0 4px; max-width: 300px; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
+.manage-pin-input { width: 200px; text-align: center; letter-spacing: 0.3em; font-family: var(--font-mono); }
+.manage-pin-input[hidden] { display: none; }
+.manage-pin .welcome-error { width: 100%; max-width: 280px; }
+.manage-pin .btn { min-width: 200px; justify-content: center; }
 .welcome-enter {
   min-width: 130px;
 }

@@ -464,10 +464,9 @@
           <div class="drawer-content" id="tabExport">
             <section class="submit-block">
               <h3 class="assess-card-title">Submit your route</h3>
-              <p class="submit-note">Submitting locks your route and shows your score.</p>
+              <p class="submit-note">Submitting locks your route. Your instructor reviews the results.</p>
               <div class="submit-actions">
                 <button type="button" id="submitAssessmentBtn" class="btn btn-primary">Submit Assessment</button>
-                <button type="button" id="viewResultsBtn" class="btn" title="Open your latest results and score breakdown">View Results</button>
               </div>
             </section>
 
@@ -855,7 +854,7 @@
               </span>
               <p class="welcome-tagline">Plan the passage.<br />Keep the margins.<br />Submit on time.<small>Voyage planning trainer</small></p>
               <div class="welcome-brand-foot" id="welcomeBrandFoot">
-                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="For instructors: remove trainees or delete scenarios">
+                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="For instructors: results, trainees and scenarios (PIN required)">
                   <span class="welcome-instructor-tag"><svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Instructor</span>
                   <span>Manage trainees &amp; scenarios</span>
                 </button>
@@ -918,14 +917,27 @@
                 <h2 class="welcome-title">Manage</h2>
                 <span class="create-for">Instructor</span>
               </div>
+              <!-- Instructor PIN: set once on this computer, asked every time Manage is opened -->
+              <form id="managePinGate" class="manage-pin" autocomplete="off" novalidate>
+                <svg class="manage-pin-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <p class="manage-pin-title" id="managePinTitle">Enter the instructor PIN</p>
+                <p class="manage-pin-hint" id="managePinHint">Results and trainee records are for instructors only.</p>
+                <input type="password" id="managePinInput" class="form-input welcome-input manage-pin-input" inputmode="numeric" maxlength="12" placeholder="PIN" aria-label="Instructor PIN" />
+                <input type="password" id="managePinConfirm" class="form-input welcome-input manage-pin-input" inputmode="numeric" maxlength="12" placeholder="Type the PIN again" aria-label="Type the PIN again" hidden />
+                <div class="welcome-error" id="managePinError" role="alert" hidden></div>
+                <button type="submit" class="btn btn-primary" id="managePinBtn">Unlock</button>
+              </form>
+              <div id="manageContent" class="manage-content" hidden>
               <div class="manage-tabs" role="tablist" aria-label="What to manage">
-                <button type="button" role="tab" class="manage-tab" data-tab="trainees" aria-selected="true">Trainees <span class="manage-count" id="manageTraineeCount"></span></button>
+                <button type="button" role="tab" class="manage-tab" data-tab="results" aria-selected="true">Results <span class="manage-count" id="manageResultCount"></span></button>
+                <button type="button" role="tab" class="manage-tab" data-tab="trainees" aria-selected="false">Trainees <span class="manage-count" id="manageTraineeCount"></span></button>
                 <button type="button" role="tab" class="manage-tab" data-tab="scenarios" aria-selected="false">Scenarios <span class="manage-count" id="manageScenarioCount"></span></button>
               </div>
               <input type="search" id="manageSearch" class="form-input welcome-input" autocomplete="off" placeholder="Search…" aria-controls="manageList" />
               <ul id="manageList" class="welcome-list manage-list" aria-live="polite"></ul>
               <p class="manage-note" id="manageNote"></p>
               <div class="welcome-error" id="manageError" role="alert" hidden></div>
+              </div>
              </div>
 
              <!-- Instructor: create a scenario (saved to the JSON Library) -->

@@ -247,11 +247,31 @@ export function buildSubmitConfirmSummary() {
   };
 }
 
+// Scores and the results report are for the instructor only. The instructor area (PIN-protected, on
+// the welcome screen) turns this on while it shows a trainee's results; a trainee never sees them.
+let instructorResultsAccess = false;
+
+export function setInstructorResultsAccess(on) {
+  instructorResultsAccess = Boolean(on);
+}
+
+export function hasInstructorResultsAccess() {
+  return instructorResultsAccess;
+}
+
+const SUBMITTED_FOR_REVIEW_MESSAGE = 'Your route is submitted and locked. Your instructor will review your results.';
+
+/** Instructor only: renders and opens the results report for the attempt currently loaded. */
+export function openResultsForInstructor() {
+  if (!instructorResultsAccess || !isRouteLocked(State) || !State.assessmentResult) return false;
+  renderAssessmentModal(State.assessmentResult);
+  openAssessmentModalUI();
+  return true;
+}
+
 export function openSubmitConfirmModal() {
   if (isRouteLocked(State)) {
-    showToast('This route has already been submitted and locked.', 'info', 2500);
-    renderAssessmentModal(State.assessmentResult);
-    openAssessmentModalUI();
+    if (!openResultsForInstructor()) showToast(SUBMITTED_FOR_REVIEW_MESSAGE, 'info', 3200);
     return;
   }
 
@@ -340,13 +360,13 @@ export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {
     };
   }
 
-  renderAssessmentModal(assessmentResult);
-  openAssessmentModalUI();
+  // The trainee sees only that the route is submitted; the score is for the instructor.
   showToast(
     autoExpired
-      ? 'Time expired — passage plan locked and evaluated.'
-      : 'Passage plan finalized, locked, and evaluated.',
-    'success'
+      ? 'Time is up. Your route is submitted and locked. Your instructor will review your results.'
+      : SUBMITTED_FOR_REVIEW_MESSAGE,
+    'success',
+    4200
   );
 
   return { ok: true, result: assessmentResult };
@@ -437,7 +457,7 @@ export function applyRubric(rubricObj) {
     updateFinalizedMetadata(getActiveScenarioKey(), {
       rubric: State.rubric,
       assessmentResult: reEvaluated
-    });
+    }, State.candidate);
   } else {
     State.assessmentResult = reEvaluated;
   }
@@ -474,7 +494,7 @@ export function unloadRubric() {
     updateFinalizedMetadata(getActiveScenarioKey(), {
       rubric: null,
       assessmentResult: reEvaluated
-    });
+    }, State.candidate);
   } else {
     State.assessmentResult = reEvaluated;
   }
@@ -559,7 +579,9 @@ export function buildPrintableReportData(resultOverride = null) {
     vessel: { ...State.vessel },
     scenarioId: State.currentScenario?.scenarioId || 'BASE-PLAN',
     candidate: { ...State.candidate },
-    debriefAcknowledgment: State.debriefAcknowledgment ? { ...State.debriefAcknowledgment } : null
+    debriefAcknowledgment: State.debriefAcknowledgment ? { ...State.debriefAcknowledgment } : null,
+    // A trainee's printout has the route and checks but no score or debrief
+    includeScore: instructorResultsAccess
   };
 }
 
@@ -594,7 +616,7 @@ export function recordDebriefAcknowledgment({
   if (isRouteLocked(State)) {
     updateFinalizedMetadata(getActiveScenarioKey(), {
       debriefAcknowledgment: State.debriefAcknowledgment
-    });
+    }, State.candidate);
   } else {
     saveActiveSession(State);
   }
@@ -620,18 +642,7 @@ export function wireExportAndAssessmentEvents() {
     onExportGpx: exportGPX,
     onOpenReport: () => openPrintableReport(),
     onOpenSubmitConfirm: openSubmitConfirmModal,
-    onViewResults: () => {
-      if (isRouteLocked(State)) {
-        renderAssessmentModal(State.assessmentResult);
-        openAssessmentModalUI();
-        return;
-      }
-      if (State.waypoints.length < 2) {
-        showToast('Plot at least 2 waypoints to submit and review assessment results.', 'info');
-        return;
-      }
-      openSubmitConfirmModal();
-    },
+    onViewResults: openResultsForInstructor,
     onPrintFromAssessment: () => openPrintableReport(State.assessmentResult),
     onLoadDefaultRubric: () => {
       if (State.currentScenario?.chartRegion === 'gibraltar') {

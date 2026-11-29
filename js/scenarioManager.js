@@ -163,7 +163,7 @@ export function populateBriefingFields(scen) {
   setText(
     'briefingStartNote',
     locked
-      ? 'This attempt is submitted and locked. Results are in the Submit tab.'
+      ? 'This attempt is submitted and locked. Your instructor will review your results.'
       : inProg
         ? 'Assessment in progress: the countdown is running in the top bar.'
         : `Read the briefing, then press Start exam. The ${durMins}-minute countdown can’t be paused.`
@@ -180,7 +180,7 @@ export function populateBriefingFields(scen) {
 /**
  * Fills the full-screen briefing (#briefingScreen): title, ship facts, the exercise's safety depth
  * and cross-track limit, and the numbered tasks. Its footer button changes with the exam state:
- * Start exam (not started), Back to chart (running), View results (submitted).
+ * Start exam (not started), Back to chart (running), Close (submitted; only the instructor sees results).
  */
 export function populateBriefingScreen(scen) {
   if (typeof document === 'undefined') return;
@@ -210,8 +210,8 @@ export function populateBriefingScreen(scen) {
   const running = !locked && State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
   const startBtn = document.getElementById('bsStartBtn');
   if (startBtn) {
-    startBtn.dataset.mode = locked ? 'results' : running ? 'back' : 'start';
-    startBtn.innerHTML = locked ? 'View results &rarr;' : running ? 'Back to chart &rarr;' : 'Start exam &rarr;';
+    startBtn.dataset.mode = locked ? 'done' : running ? 'back' : 'start';
+    startBtn.innerHTML = locked ? 'Close' : running ? 'Back to chart &rarr;' : 'Start exam &rarr;';
   }
   const left = running && State.session?.deadlineAtMs
     ? Math.max(0, Math.round((State.session.deadlineAtMs - Date.now()) / 60000))
@@ -220,7 +220,7 @@ export function populateBriefingScreen(scen) {
   setText(
     'bsNote',
     locked
-      ? 'Your route is submitted and locked.'
+      ? 'Your route is submitted and locked. Your instructor will review your results.'
       : running
         ? 'The countdown keeps running while you read. Reopen this any time with Instructions in the top bar.'
         : `Read your tasks first. The ${durMins}-minute countdown starts when you press Start exam and can't be paused.`
@@ -532,7 +532,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
 
   // Check if there is an existing persisted record for this scenario
   const existingRecord = (!skipRecordLookup && isLoaded && scenario.scenarioId)
-    ? loadSessionRecord(scenario.scenarioId)
+    ? loadSessionRecord(scenario.scenarioId, State.candidate)
     : null;
 
   if (existingRecord && existingRecord.isSubmitted) {
@@ -574,7 +574,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
     State.scenarioNavChecks = null;
     State.assessmentResult = null;
     if (!preserveAutosave) {
-      clearSessionStorage(scenario.scenarioId || '__FREE_PLOT__');
+      clearSessionStorage(scenario.scenarioId || '__FREE_PLOT__', State.candidate);
     }
     updateRouteHazardOverlay([]);
   }
@@ -614,9 +614,20 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
   }
 }
 
+/**
+ * Loads the current trainee's own attempt on the loaded exercise (restoring it, or starting a fresh
+ * one), without reloading the chart. Called when the trainee changes on the welcome screen, so a
+ * trainee never sees another trainee's route or results on a shared computer.
+ */
+export function loadAttemptForCurrentTrainee() {
+  const scenario = State.currentScenario;
+  if (!scenario?.isLoaded) return;
+  applyScenario(scenario, true, { preserveChart: true, preserveRubric: true, skipFlyTo: true });
+}
+
 export function startFreshAttempt() {
   const scenarioId = State.currentScenario?.scenarioId || '__FREE_PLOT__';
-  clearSessionStorage(scenarioId);
+  clearSessionStorage(scenarioId, State.candidate);
   State.isSubmitted = false;
   State.session = createInitialSessionState();
   State.assessmentResult = null;

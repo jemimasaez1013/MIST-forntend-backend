@@ -18,8 +18,12 @@ let trainee = null; // { name, id } confirmed in step 1
 let canClose = false; // only when a trainee is already signed in (the screen was reopened)
 
 // Manage view state
-let manageTab = "trainees"; // 'trainees' | 'scenarios'
+let manageTab = "results"; // 'results' | 'trainees' | 'scenarios'
 let confirming = null; // key of the row waiting for delete confirmation
+let manageUnlocked = false; // instructor PIN entered; reset when Manage or the welcome screen closes
+let pinMode = "enter"; // 'enter' | 'create'
+let results = []; // submitted attempts, for the instructor
+let openingResult = false; // hiding the welcome screen to show a result keeps Manage unlocked
 
 const TRASH_ICON =
   '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
@@ -293,7 +297,23 @@ function setManageError(msg) {
   el.textContent = msg || "";
 }
 
+function fmtDateTime(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return `${fmtDate(ms)} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+}
+
 function manageRows() {
+  if (manageTab === "results") {
+    return results.map((r) => ({
+      key: `r:${r.slot}`,
+      title: r.traineeName || "No trainee",
+      sub: [r.traineeId, r.exerciseTitle, r.submittedAtMs ? `submitted ${fmtDateTime(r.submittedAtMs)}` : ""].filter(Boolean).join(" · "),
+      score: r.scoreText,
+      passed: r.passed,
+      slot: r.slot,
+    }));
+  }
   return manageTab === "trainees"
     ? users.map((u) => ({
         key: `u:${userKey(u)}`,
@@ -318,17 +338,36 @@ function manageRows() {
 
 function renderManage() {
   document.querySelectorAll(".manage-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === manageTab)));
+  $("manageResultCount").textContent = String(results.length);
   $("manageTraineeCount").textContent = String(users.length);
   $("manageScenarioCount").textContent = String(exercises.filter((e) => e.deletable).length);
   $("manageNote").textContent =
-    manageTab === "trainees"
-      ? "Removing a trainee only hides them from the sign-in list. Their saved attempts and backups are kept, and they come back if they sign in again."
-      : "Deleted scenarios go to the JSON Library trash and can be restored from the JSON Library. Built-in exercises can't be deleted.";
+    manageTab === "results"
+      ? "Submitted attempts on this computer. Trainees can't see their scores; open one to see the route, the score breakdown and the debrief."
+      : manageTab === "trainees"
+        ? "Removing a trainee only hides them from the sign-in list. Their saved attempts and backups are kept, and they come back if they sign in again."
+        : "Deleted scenarios go to the JSON Library trash and can be restored from the JSON Library. Built-in exercises can't be deleted.";
   const q = $("manageSearch").value.trim().toLowerCase();
   const rows = manageRows().filter((r) => !q || r.title.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q));
   const list = $("manageList");
   if (rows.length === 0) {
-    list.innerHTML = `<li class="welcome-list-empty">${q ? "Nothing matches your search." : manageTab === "trainees" ? "No trainees yet." : "No scenarios yet."}</li>`;
+    const empty = { results: "No submitted attempts yet.", trainees: "No trainees yet.", scenarios: "No scenarios yet." }[manageTab];
+    list.innerHTML = `<li class="welcome-list-empty">${q ? "Nothing matches your search." : empty}</li>`;
+    return;
+  }
+  if (manageTab === "results") {
+    list.innerHTML = rows
+      .map(
+        (r) => `<li class="welcome-list-item" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(r.slot)}">
+        <span class="manage-item-text">
+          <span class="welcome-item-main">${escapeHtml(r.title)}</span>
+          <span class="welcome-item-sub">${escapeHtml(r.sub)}</span>
+        </span>
+        <span class="manage-score ${r.passed ? "is-pass" : "is-fail"}">${escapeHtml(r.score || "")}</span>
+        <button type="button" class="manage-open" aria-label="${escapeHtml(`Open results for ${r.title}`)}">Open</button>
+      </li>`
+      )
+      .join("");
     return;
   }
   list.innerHTML = rows
@@ -380,18 +419,105 @@ async function doDelete(key) {
   renderManage();
 }
 
-function openManage() {
+// ---- Instructor PIN -------------------------------------------------------
+
+function setPinError(msg) {
+  const el = $("managePinError");
+  el.hidden = !msg;
+  el.textContent = msg || "";
+}
+
+async function showPinGate() {
+  pinMode = (await Promise.resolve(cb.hasInstructorPin?.()).catch(() => false)) ? "enter" : "create";
+  $("managePinTitle").textContent = pinMode === "create" ? "Create an instructor PIN" : "Enter the instructor PIN";
+  $("managePinHint").textContent =
+    pinMode === "create"
+      ? "Choose 4 to 12 digits. You'll need it every time you open Manage. Don't share it with trainees."
+      : "Results and trainee records are for instructors only.";
+  $("managePinConfirm").hidden = pinMode !== "create";
+  $("managePinBtn").textContent = pinMode === "create" ? "Save PIN" : "Unlock";
+  $("managePinInput").value = "";
+  $("managePinConfirm").value = "";
+  setPinError("");
+  $("managePinGate").hidden = false;
+  $("manageContent").hidden = true;
+  $("managePinInput").focus();
+}
+
+async function submitPin(e) {
+  e.preventDefault();
+  const pin = $("managePinInput").value.trim();
+  if (!/^\d{4,12}$/.test(pin)) {
+    setPinError("The PIN is 4 to 12 digits.");
+    return;
+  }
+  try {
+    if (pinMode === "create") {
+      if (pin !== $("managePinConfirm").value.trim()) {
+        setPinError("The two PINs don't match.");
+        return;
+      }
+      await cb.setInstructorPin(pin);
+    } else if (!(await cb.checkInstructorPin(pin))) {
+      $("managePinInput").value = "";
+      setPinError("That PIN is not correct.");
+      return;
+    }
+  } catch (err) {
+    setPinError(err?.message || "Could not check the PIN.");
+    return;
+  }
+  manageUnlocked = true;
+  cb.onInstructorAccess?.(true);
+  await showManageContent();
+}
+
+function lockManage() {
+  if (manageUnlocked) cb.onInstructorAccess?.(false);
+  manageUnlocked = false;
+}
+
+async function showManageContent() {
+  results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
+  $("managePinGate").hidden = true;
+  $("manageContent").hidden = false;
+  renderManage();
+  $("manageSearch").focus();
+}
+
+async function openManage() {
   confirming = null;
   setManageError("");
   $("manageSearch").value = "";
   $("welcomeMainView").hidden = true;
   $("welcomeManageView").hidden = false;
-  renderManage();
-  $("manageSearch").focus();
+  if (manageUnlocked) await showManageContent();
+  else await showPinGate();
+}
+
+async function openResult(slot) {
+  setManageError("");
+  openingResult = true;
+  try {
+    await cb.onOpenResult?.(slot);
+  } catch (err) {
+    setManageError(err?.message || "Could not open those results.");
+  } finally {
+    openingResult = false;
+  }
+}
+
+/** Back from a trainee's results to the instructor's Results list (Manage stays unlocked). */
+export async function showInstructorResults() {
+  if (!manageUnlocked) return showWelcome();
+  await showWelcome();
+  manageTab = "results";
+  await openManage();
 }
 
 async function closeManage() {
   confirming = null;
+  lockManage();
   $("welcomeManageView").hidden = true;
   $("welcomeMainView").hidden = false;
   renderUsers($("welcomeNameInput").value && selectedUser ? "" : $("welcomeNameInput").value);
@@ -452,6 +578,7 @@ function confirmTrainee() {
     return;
   }
   trainee = { name, id };
+  cb.onTraineeChosen?.(trainee); // the app loads this trainee's own attempt before any preview
   setStage("exercise");
 }
 
@@ -486,6 +613,7 @@ export function isWelcomeOpen() {
 export function hideWelcome() {
   const el = $("welcomeScreen");
   if (!el || el.hidden) return;
+  if (!openingResult) lockManage(); // leaving the welcome screen ends instructor access
   el.hidden = true;
   delete el.dataset.ready;
   document.body.classList.remove("welcome-open");
@@ -560,6 +688,11 @@ export async function showWelcome() {
  *   onDeleteTrainee({ name, id }) -> Promise      remove from the list (attempts are kept)
  *   onDeleteExercise(key) -> Promise              exercises with `deletable: true` only
  *   getExercisePreview(key) -> { chart, start, dest, minutes, draft } | null   for card thumbnails
+ *   onTraineeChosen({ name, id })               trainee confirmed in step 1 (load their attempt)
+ *   hasInstructorPin() -> boolean, setInstructorPin(pin) -> Promise, checkInstructorPin(pin) -> Promise<boolean>
+ *   onInstructorAccess(on)                      Manage unlocked (true) or locked again (false)
+ *   getResults() -> [{ slot, traineeName, traineeId, exerciseTitle, submittedAtMs, scoreText, passed }]
+ *   onOpenResult(slot) -> Promise                show that attempt's results (instructor only)
  *   onOpen(), onClose()
  */
 export function wireWelcome(callbacks = {}) {
@@ -639,10 +772,13 @@ export function wireWelcome(callbacks = {}) {
       renderManage();
     })
   );
+  $("managePinGate").addEventListener("submit", submitPin);
   $("manageList").addEventListener("click", (e) => {
     const li = e.target.closest(".welcome-list-item");
     if (!li) return;
-    if (e.target.closest(".manage-delete")) {
+    if (e.target.closest(".manage-open")) {
+      openResult(li.dataset.slot);
+    } else if (e.target.closest(".manage-delete")) {
       confirming = li.dataset.key;
       renderManage();
       $("manageList").querySelector(".welcome-confirm-no")?.focus();

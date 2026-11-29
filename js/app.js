@@ -65,7 +65,8 @@ import {
   loadActiveChart,
   listSessionRecords,
   buildSessionBackupDocument,
-  importSessionRecords
+  importSessionRecords,
+  attemptSlot
 } from './persistenceManager.js';
 import { initPersistence, getStorageInfo } from './storage/persistenceBootstrap.js';
 import { getBackupStatus, fetchServerBackupList } from './storage/serverBackupBridge.js';
@@ -202,10 +203,11 @@ import {
   buildLocalScenarioPackage,
   validateTraineeDetails,
   loadEstiMar0065Preset,
+  loadAttemptForCurrentTrainee,
   clearScenario,
   validateAndParseLocalScenario
 } from './scenarioManager.js';
-import { showWelcome, hideWelcome, wireWelcome, refreshExercises } from './ui/welcomeUI.js';
+import { showWelcome, hideWelcome, wireWelcome, refreshExercises, showInstructorResults } from './ui/welcomeUI.js';
 import { wireScenarioCreator } from './ui/scenarioCreatorUI.js';
 
 import {
@@ -217,7 +219,10 @@ import {
   updateTimerDisplay,
   handleTimerToggleClick,
   wireExportAndAssessmentEvents,
-  applyRubric
+  applyRubric,
+  setInstructorResultsAccess,
+  hasInstructorResultsAccess,
+  openResultsForInstructor
 } from './assessmentManager.js';
 
 setToastHandler(showToast);
@@ -854,12 +859,11 @@ function deleteWelcomeTrainee({ name, id }) {
   const hidden = new Set(getSetting('hiddenTrainees') || []);
   hidden.add(key);
   setSetting('hiddenTrainees', [...hidden].slice(-1000));
-  // Signed in as this trainee: sign them out and save it, so a reload doesn't bring them back.
-  // A submitted attempt keeps its trainee (the results belong to them).
-  if (traineeKey(State.candidate?.traineeName, State.candidate?.studentId) === key && !isRouteLocked(State)) {
-    State.candidate.traineeName = '';
-    State.candidate.studentId = '';
-    saveActiveSession(State);
+  // Signed in as this trainee: sign them out by switching to an attempt with no trainee, and save
+  // that, so a reload doesn't bring them back. Their own attempt (and results) stay in their slot.
+  if (traineeKey(State.candidate?.traineeName, State.candidate?.studentId) === key) {
+    selectTraineeAttempt({ name: '', id: '' });
+    if (!isRouteLocked(State)) saveActiveSession(State);
     populateScenarioModal(State.currentScenario);
   }
 }
@@ -932,7 +936,7 @@ function getWelcomeCurrent() {
   const s = State.session || {};
   let attemptText = '';
   if (cur?.isLoaded && isRouteLocked(State)) {
-    attemptText = `Your attempt on “${cur.title}” is submitted. Results are in the Submit tab.`;
+    attemptText = `Your attempt on “${cur.title}” is submitted. Your instructor will review the results.`;
   } else if (cur?.isLoaded && s.status === 'in_progress' && s.startedAtMs) {
     const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
     attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Start exercise to resume.`;
@@ -958,22 +962,97 @@ async function previewWelcomeExercise(key) {
   document.querySelectorAll('.toast-msg').forEach((t) => t.remove());
 }
 
+/**
+ * Makes `{ name, id }` the current trainee and, when that is a different trainee, loads their own
+ * attempt on the loaded exercise (or a fresh one). Attempts are kept per trainee, so on a shared
+ * computer nobody sees or continues someone else's route.
+ */
+function selectTraineeAttempt({ name, id }) {
+  const changed = traineeKey(State.candidate?.traineeName, State.candidate?.studentId) !== traineeKey(name, id);
+  State.candidate.traineeName = name;
+  State.candidate.studentId = id;
+  if (changed && State.currentScenario?.isLoaded) loadAttemptForCurrentTrainee();
+}
+
 function enterFromWelcome({ name, id }) {
   // A removed trainee who signs in again is shown in the list again
   const hidden = getSetting('hiddenTrainees') || [];
   if (hidden.includes(traineeKey(name, id))) setSetting('hiddenTrainees', hidden.filter((k) => k !== traineeKey(name, id)));
-  if (!isRouteLocked(State)) {
-    State.candidate.traineeName = name;
-    State.candidate.studentId = id;
-    saveActiveSession(State);
-  }
+  // Each trainee has their own attempt: make sure the one on screen is this trainee's
+  selectTraineeAttempt({ name, id });
+  if (!isRouteLocked(State)) saveActiveSession(State);
   populateScenarioModal(State.currentScenario);
   if (State.currentScenario?.isLoaded) switchDrawerTab('schedule');
   if (State.waypoints?.length) runAutomatedSafetyCheck(); // Route Review shows the current route at once
   showToast(`Welcome, ${name}.`, 'success', 2400);
   // The instructions are always the first thing after choosing an exercise: Start exam (new attempt),
-  // Back to chart (attempt in progress) or View results (submitted). Free plotting has no briefing.
+  // Back to chart (attempt in progress) or Close (submitted). Free plotting has no briefing.
   if (State.currentScenario?.isLoaded) openBriefingScreen();
+}
+
+// ---------------------------------------------------------------------------
+// Instructor area (welcome screen → Manage, PIN-protected): results of every submitted attempt.
+// Trainees never see scores; only this area opens the results report.
+// ---------------------------------------------------------------------------
+
+async function hashInstructorPin(pin, salt) {
+  const data = new TextEncoder().encode(`mist-instructor-pin|${salt}|${pin}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function setInstructorPin(pin) {
+  const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  setSetting('instructorPin', { salt, hash: await hashInstructorPin(pin, salt) });
+}
+
+async function checkInstructorPin(pin) {
+  const saved = getSetting('instructorPin');
+  if (!saved?.hash || !saved?.salt) return false;
+  return (await hashInstructorPin(pin, saved.salt)) === saved.hash;
+}
+
+function submittedRecords() {
+  return listSessionRecords().filter((r) => r.isSubmitted && r.assessmentResult);
+}
+
+function getInstructorResults() {
+  return submittedRecords()
+    .map((r) => {
+      const a = r.assessmentResult;
+      return {
+        slot: attemptSlot(r.scenarioId, r.candidate),
+        traineeName: r.candidate?.traineeName || '',
+        traineeId: r.candidate?.studentId || '',
+        exerciseTitle: r.scenario?.title || r.scenarioId,
+        submittedAtMs: r.submittedAtMs || r.savedAtMs,
+        scoreText: a.mode === 'raw' ? (a.passed ? 'Pass' : 'Not yet') : `${a.score} / ${a.maxScore}`,
+        passed: Boolean(a.passed)
+      };
+    })
+    .sort((a, b) => (b.submittedAtMs || 0) - (a.submittedAtMs || 0));
+}
+
+async function openInstructorResult(slot) {
+  if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor PIN first.');
+  const record = submittedRecords().find((r) => attemptSlot(r.scenarioId, r.candidate) === slot);
+  if (!record) throw new Error('That attempt is no longer on this computer.');
+  restoreSessionRecord(record); // the trainee's route is drawn on the chart behind the report
+  hideWelcome();
+  openResultsForInstructor();
+}
+
+// Closing the report (and the printable passage plan opened from it) goes back to the Results list.
+function watchInstructorResultsClose() {
+  const modals = ['assessmentModal', 'reportModal'].map((id) => document.getElementById(id)).filter(Boolean);
+  const check = () => {
+    if (!hasInstructorResultsAccess()) return;
+    if (modals.some((m) => m.classList.contains('active'))) return;
+    if (!document.getElementById('welcomeScreen')?.hidden) return;
+    showInstructorResults();
+  };
+  const obs = new MutationObserver(check);
+  modals.forEach((m) => obs.observe(m, { attributes: true, attributeFilter: ['class'] }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1014,8 +1093,8 @@ function wireBriefingScreen() {
   document.getElementById('bsStartBtn')?.addEventListener('click', (e) => {
     const mode = e.currentTarget.dataset.mode;
     closeBriefingScreen();
-    if (mode === 'results') document.getElementById('viewResultsBtn')?.click();
-    else startPlanningTimerAndPlot(); // 'start' starts the exam; 'back' resumes plotting
+    // 'start' starts the exam, 'back' resumes plotting; 'done' (submitted) just closes
+    if (mode === 'start' || mode === 'back') startPlanningTimerAndPlot();
   });
 }
 
@@ -1027,8 +1106,15 @@ function wireWelcomeScreen() {
     getCurrent: getWelcomeCurrent,
     onPreviewExercise: previewWelcomeExercise,
     onEnter: enterFromWelcome,
+    onTraineeChosen: selectTraineeAttempt,
     onDeleteTrainee: deleteWelcomeTrainee,
     onDeleteExercise: deleteWelcomeExercise,
+    hasInstructorPin: () => Boolean(getSetting('instructorPin')?.hash),
+    setInstructorPin,
+    checkInstructorPin,
+    onInstructorAccess: setInstructorResultsAccess,
+    getResults: getInstructorResults,
+    onOpenResult: openInstructorResult,
     onOpen: () => setWelcomeMapPadding(true),
     onClose: () => {
       setWelcomeMapPadding(false);
@@ -1037,6 +1123,7 @@ function wireWelcomeScreen() {
       if (State.currentScenario?.isLoaded && !isRouteLocked(State)) saveActiveSession(State);
     }
   });
+  watchInstructorResultsClose();
 
   const builtinCharts = [
     { value: 'builtin:gibraltar', label: 'Strait of Gibraltar (built-in)', data: GIBRALTAR_CHART_GEOJSON },

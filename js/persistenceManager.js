@@ -61,8 +61,29 @@ function normalizeScenarioKey(scenarioId) {
     : "__FREE_PLOT__";
 }
 
-function sessionKey(scenarioId, suffix = "") {
-  return `${SESSION_PREFIX}${normalizeScenarioKey(scenarioId)}${suffix}`;
+function sessionKey(slot, suffix = "") {
+  return `${SESSION_PREFIX}${normalizeScenarioKey(slot)}${suffix}`;
+}
+
+/** "name|student id", lower-case; "" when no trainee is set. */
+function traineeKeyOf(candidate) {
+  const name = String(candidate?.traineeName || "").trim().toLowerCase();
+  const id = String(candidate?.studentId || "").trim().toLowerCase();
+  return name || id ? `${name}|${id}` : "";
+}
+
+/**
+ * Storage slot of one attempt: the exercise plus the trainee, so each trainee on a shared
+ * computer has their own attempt. Without a trainee the slot is the exercise alone (as before).
+ */
+export function attemptSlot(scenarioId, candidate) {
+  const scen = normalizeScenarioKey(scenarioId);
+  const trainee = traineeKeyOf(candidate);
+  return trainee ? `${scen}@@${trainee}` : scen;
+}
+
+function slotOfRecord(record) {
+  return attemptSlot(record?.scenarioId, record?.candidate);
 }
 
 function deepClone(val) {
@@ -212,6 +233,18 @@ function updateIndex(storage, scenarioId) {
   }
 }
 
+/** Removes the old exercise-only copy of this same attempt once it lives in its trainee slot. */
+function retireLegacySlot(storage, record, slot) {
+  const legacy = normalizeScenarioKey(record.scenarioId);
+  if (slot === legacy) return;
+  const old = readAndValidateSlot(storage, sessionKey(legacy));
+  if (old && old.sessionId === record.sessionId) {
+    storage.removeItem(sessionKey(legacy));
+    storage.removeItem(sessionKey(legacy, "::bak"));
+    storage.removeItem(sessionKey(legacy, "::staging"));
+  }
+}
+
 /**
  * Atomic two-phase write:
  * 1. Write & verify in ::staging
@@ -227,9 +260,10 @@ function writeRecordAtomically(record) {
     return { ok: false, reason: "INVALID_RECORD" };
   }
 
-  const primaryKey = sessionKey(record.scenarioId);
-  const stagingKey = sessionKey(record.scenarioId, "::staging");
-  const backupKey = sessionKey(record.scenarioId, "::bak");
+  const slot = slotOfRecord(record);
+  const primaryKey = sessionKey(slot);
+  const stagingKey = sessionKey(slot, "::staging");
+  const backupKey = sessionKey(slot, "::bak");
   const serialized = JSON.stringify(record);
 
   try {
@@ -244,8 +278,9 @@ function writeRecordAtomically(record) {
     }
     storage.setItem(primaryKey, serialized);
     storage.removeItem(stagingKey);
-    updateIndex(storage, record.scenarioId);
-    setSetting("lastScenarioId", normalizeScenarioKey(record.scenarioId));
+    retireLegacySlot(storage, record, slot);
+    updateIndex(storage, slot);
+    setSetting("lastScenarioId", slot);
     mirrorToElectronBridge("saveSession", record);
     return { ok: true, record };
   } catch (err) {
@@ -253,7 +288,23 @@ function writeRecordAtomically(record) {
   }
 }
 
-export function loadSessionRecord(scenarioId = "__FREE_PLOT__") {
+/**
+ * Loads an attempt. With a `candidate` it is that trainee's attempt on the exercise `scenarioId`;
+ * without one, `scenarioId` is read as a storage slot (exercise only, or exercise@@trainee).
+ */
+export function loadSessionRecord(scenarioId = "__FREE_PLOT__", candidate = undefined) {
+  if (candidate !== undefined) {
+    const slot = attemptSlot(scenarioId, candidate);
+    const own = loadSlotRecord(slot);
+    if (own || slot === normalizeScenarioKey(scenarioId)) return own;
+    // An attempt saved before per-trainee slots existed belongs to the trainee named in it
+    const legacy = loadSlotRecord(normalizeScenarioKey(scenarioId));
+    return legacy && traineeKeyOf(legacy.candidate) === traineeKeyOf(candidate) ? legacy : null;
+  }
+  return loadSlotRecord(scenarioId);
+}
+
+function loadSlotRecord(scenarioId = "__FREE_PLOT__") {
   const storage = getSyncStorage();
   const key = normalizeScenarioKey(scenarioId);
   if (!storage) return null;
@@ -387,7 +438,7 @@ export function loadLatestRecoverableSession() {
  */
 export function saveActiveSession(stateObj) {
   const scenarioId = normalizeScenarioKey(stateObj?.currentScenario?.scenarioId);
-  const existing = loadSessionRecord(scenarioId);
+  const existing = loadSessionRecord(scenarioId, stateObj?.candidate || null);
 
   if (existing && existing.isSubmitted) {
     return {
@@ -414,7 +465,7 @@ export function saveActiveSession(stateObj) {
  */
 export function recordFinalizedSubmission(stateObj, status = "submitted") {
   const scenarioId = normalizeScenarioKey(stateObj?.currentScenario?.scenarioId);
-  const existing = loadSessionRecord(scenarioId);
+  const existing = loadSessionRecord(scenarioId, stateObj?.candidate || null);
 
   if (
     existing &&
@@ -440,9 +491,10 @@ export function recordFinalizedSubmission(stateObj, status = "submitted") {
  */
 export function updateFinalizedMetadata(
   scenarioId,
-  { debriefAcknowledgment, assessmentResult, rubric } = {}
+  { debriefAcknowledgment, assessmentResult, rubric } = {},
+  candidate = undefined
 ) {
-  const existing = loadSessionRecord(scenarioId);
+  const existing = loadSessionRecord(scenarioId, candidate);
   if (!existing || !existing.isSubmitted) {
     return { ok: false, reason: "NO_FINALIZED_RECORD" };
   }
@@ -462,9 +514,13 @@ export function updateFinalizedMetadata(
   return writeRecordAtomically(updated);
 }
 
-export function clearSessionStorage(scenarioId = null) {
+export function clearSessionStorage(scenarioId = null, candidate = undefined) {
   const storage = getSyncStorage();
   if (!storage) return;
+  if (scenarioId !== null && candidate !== undefined) {
+    // Only this trainee's attempt; other trainees' attempts on the same exercise are kept
+    scenarioId = attemptSlot(scenarioId, candidate);
+  }
   try {
     if (scenarioId === null) {
       const rawIdx = storage.getItem(INDEX_KEY);
@@ -593,7 +649,7 @@ export function importSessionRecords(records, { overwriteInProgress = false } = 
       result.skipped.push({ scenarioId, reason: "INVALID_OR_TAMPERED" });
       continue;
     }
-    const local = loadSessionRecord(scenarioId);
+    const local = loadSessionRecord(rec.scenarioId, rec.candidate || null);
     if (local) {
       if (local.sessionId === rec.sessionId) {
         if ((rec.savedAtMs || 0) <= (local.savedAtMs || 0)) {

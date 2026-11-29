@@ -37,6 +37,7 @@ import {
   saveActiveSession,
   recordFinalizedSubmission,
   clearSessionStorage,
+  attemptSlot,
   PersistenceConstants
 } from '../js/persistenceManager.js';
 
@@ -65,7 +66,11 @@ import {
   handleTimerToggleClick,
   submitAssessment,
   applyRubric,
-  unloadRubric
+  unloadRubric,
+  setInstructorResultsAccess,
+  hasInstructorResultsAccess,
+  openResultsForInstructor,
+  buildPrintableReportData
 } from '../js/assessmentManager.js';
 import {
   restoreSessionRecord,
@@ -74,7 +79,8 @@ import {
   buildLocalScenarioPackage,
   validateAndParseLocalScenario,
   restoreDefaultBaseChart,
-  handleGeoJsonChartFile
+  handleGeoJsonChartFile,
+  loadAttemptForCurrentTrainee
 } from '../js/scenarioManager.js';
 import {
   setHistoryRestoreHandler,
@@ -615,6 +621,75 @@ runTest('10. No plotting or submitting before Start; trainee cannot lower the ex
   assert.equal(res.ok, true);
   assert.equal(State.session.submittedRouteSnapshot.safetyConfig.safetyDepth, 11.0);
   assert.equal(State.assessmentResult.elapsedSecs, 60);
+});
+
+// 11. Shared computer: each trainee has their own attempt at the same exercise
+runTest('11. Separate attempts per trainee; results for the instructor only; old saves move to their trainee', () => {
+  const t0 = 1_700_000_000_000;
+  const ana = { traineeName: 'Ana Cruz', studentId: 'S-1' };
+  const ben = { traineeName: 'Ben Reyes', studentId: 'S-2' };
+  const signIn = (who) => {
+    State.candidate.traineeName = who.traineeName;
+    State.candidate.studentId = who.studentId;
+    loadAttemptForCurrentTrainee();
+  };
+
+  loadEstiMar0065Preset();
+  const scenId = State.currentScenario.scenarioId;
+
+  // Ana plots and submits
+  signIn(ana);
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  assert.equal(addWaypoint(36.05, -5.18), true);
+  assert.equal(addWaypoint(36.02, -5.45), true);
+  assert.equal(submitAssessment({ nowMs: t0 + 60_000 }).ok, true);
+  assert.equal(isRouteLocked(State), true);
+
+  // Results are for the instructor only: the trainee can't open them, the unlocked instructor can
+  assert.equal(hasInstructorResultsAccess(), false);
+  assert.equal(openResultsForInstructor(), false);
+  assert.equal(buildPrintableReportData().includeScore, false);
+  setInstructorResultsAccess(true);
+  assert.equal(openResultsForInstructor(), true);
+  assert.equal(buildPrintableReportData().includeScore, true);
+  setInstructorResultsAccess(false);
+
+  // Ben on the same computer gets a fresh, unlocked attempt, not Ana's results
+  signIn(ben);
+  assert.equal(isRouteLocked(State), false);
+  assert.equal(State.waypoints.length, 0);
+  assert.equal(State.session.status, 'idle');
+  assert.equal(State.assessmentResult, null);
+  startAssessmentTimer({ forceStart: true, nowMs: t0 + 120_000 });
+  assert.equal(addWaypoint(36.04, -5.2), true);
+  saveActiveSession(State);
+
+  // Back to Ana: her submitted attempt is intact
+  signIn(ana);
+  assert.equal(isRouteLocked(State), true);
+  assert.equal(State.waypoints.length, 2);
+  assert.ok(State.assessmentResult);
+
+  // Stored separately
+  assert.equal(loadSessionRecord(scenId, ana).isSubmitted, true);
+  const benRec = loadSessionRecord(scenId, ben);
+  assert.equal(benRec.isSubmitted, false);
+  assert.equal(benRec.waypoints.length, 1);
+  assert.equal(attemptSlot(scenId, ana) === attemptSlot(scenId, ben), false);
+
+  // An older save under the exercise-only key belongs to its own trainee only
+  const dump = memStorage._dump();
+  const benKey = Object.keys(dump).find((k) => k.endsWith(attemptSlot(scenId, ben)));
+  const legacyKey = benKey.slice(0, benKey.indexOf('@@'));
+  memStorage._clear();
+  memStorage.setItem(legacyKey, dump[benKey]);
+  assert.equal(loadSessionRecord(scenId, ana), null);
+  assert.equal(loadSessionRecord(scenId, ben).waypoints.length, 1);
+  signIn(ben);
+  assert.equal(State.waypoints.length, 1);
+  saveActiveSession(State);
+  assert.equal(memStorage.getItem(legacyKey), null, 'old exercise-only save is retired once moved');
+  assert.ok(memStorage.getItem(benKey));
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

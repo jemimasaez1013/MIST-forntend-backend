@@ -645,7 +645,7 @@ export function renderPrintableReportModalUI(reportData) {
       `;
     }
 
-    if (result.mode !== 'raw') {
+    if (result.mode !== 'raw' && reportData.includeScore !== false) {
       const scoreDisplay = result.mode === 'points_awarded'
         ? `${result.score} / ${result.maxScore} pts`
         : `${result.score} / ${result.maxScore}`;
@@ -666,7 +666,7 @@ export function renderPrintableReportModalUI(reportData) {
 
   const debriefBlock = document.getElementById('reportDebriefBlock');
   if (debriefBlock) {
-    if (debriefAcknowledgment) {
+    if (debriefAcknowledgment && reportData.includeScore !== false) {
       debriefBlock.style.display = 'block';
       debriefBlock.innerHTML = `
         <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#0f172a;">Exercise Debriefing Acknowledgment</h3>
