@@ -2715,7 +2715,10 @@ body.welcome-open .maplibregl-ctrl-bottom-right {
   grid-template-columns: minmax(420px, 520px) 1fr;
   pointer-events: none; /* the map on the right stays visible as the preview */
 }
-.welcome-screen[hidden] {
+/* Must out-rank `.welcome-screen:not(.is-creating) { display: flex }` below, or the screen
+   stays on top after Start exercise / × hides it. */
+.welcome-screen[hidden],
+.welcome-screen[hidden]:not(.is-creating) {
   display: none;
 }
 .welcome-side {
