@@ -620,9 +620,37 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
  * trainee never sees another trainee's route or results on a shared computer.
  */
 export function loadAttemptForCurrentTrainee() {
-  const scenario = State.currentScenario;
-  if (!scenario?.isLoaded) return;
-  applyScenario(scenario, true, { preserveChart: true, preserveRubric: true, skipFlyTo: true });
+  const onScreen = State.currentScenario;
+  if (!onScreen?.isLoaded) return;
+  // The exercise on screen may be another trainee's saved copy (e.g. with an older time limit)
+  const definition = currentExerciseDefinition(onScreen.scenarioId) || onScreen;
+  applyScenario(scenarioForTrainee(definition), true, { preserveChart: true, preserveRubric: true, skipFlyTo: true });
+}
+
+/**
+ * The exercise to show the current trainee: their own started or submitted attempt keeps the
+ * exercise as it was when they started it (time limit included); a new attempt gets `definition`,
+ * the exercise as the instructor has it now.
+ */
+function scenarioForTrainee(definition) {
+  const own = loadSessionRecord(definition.scenarioId, State.candidate);
+  const ownStarted = own && (own.isSubmitted || own.startedAtMs || own.waypoints?.length > 0);
+  return ownStarted && own.scenario?.isLoaded ? own.scenario : definition;
+}
+
+// The exercise as the instructor has it now (not a saved attempt's copy), by scenario ID.
+const exerciseDefinitions = new Map();
+
+function rememberExerciseDefinition(scenario) {
+  if (scenario?.isLoaded && scenario.scenarioId) exerciseDefinitions.set(scenario.scenarioId, JSON.parse(JSON.stringify(scenario)));
+}
+
+function currentExerciseDefinition(scenarioId) {
+  if (scenarioId && scenarioId === ESTI_MAR_0065_TEMPLATE_SCENARIO.scenarioId) {
+    return { ...JSON.parse(JSON.stringify(ESTI_MAR_0065_TEMPLATE_SCENARIO)), isLoaded: true };
+  }
+  const def = exerciseDefinitions.get(scenarioId);
+  return def ? JSON.parse(JSON.stringify(def)) : null;
 }
 
 export function startFreshAttempt() {
@@ -694,7 +722,7 @@ export function loadEstiMar0065Preset() {
   }
   updateChartSourceBanner(true, 'Strait of Gibraltar Chart');
   const scenario = { ...JSON.parse(JSON.stringify(ESTI_MAR_0065_TEMPLATE_SCENARIO)), isLoaded: true };
-  applyScenario(scenario, true, { preserveChart: true, preserveRubric: true, skipFlyTo: true });
+  applyScenario(scenarioForTrainee(scenario), true, { preserveChart: true, preserveRubric: true, skipFlyTo: true });
   centerMapOnFeaturesOrScenario(State.currentScenario, State.chartData, State.currentScenario.mapConstraints);
   populateScenarioModal(State.currentScenario);
   setLocalScenarioFeedback(`Loaded practice scenario: ${scenario.title}.`, 'success');
@@ -1172,7 +1200,8 @@ export function applyLocalScenarioPackage(parsed, sourceName = 'scenario.json') 
     preserveChart = true;
   }
 
-  applyScenario(scenario, true, {
+  rememberExerciseDefinition(scenario);
+  applyScenario(scenarioForTrainee(scenario), true, {
     preserveChart,
     preserveRubric: true,
     skipFlyTo: true

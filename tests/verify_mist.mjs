@@ -637,9 +637,12 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   loadEstiMar0065Preset();
   const scenId = State.currentScenario.scenarioId;
 
-  // Ana plots and submits
+  // Ana plots and submits, on an older version of the exercise with a 90-minute limit
   signIn(ana);
+  State.currentScenario.examDurationMinutes = 90;
+  State.session.timeLimitSecs = 90 * 60;
   startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  assert.equal(State.session.timeLimitSecs, 90 * 60);
   assert.equal(addWaypoint(36.05, -5.18), true);
   assert.equal(addWaypoint(36.02, -5.45), true);
   assert.equal(submitAssessment({ nowMs: t0 + 60_000 }).ok, true);
@@ -660,13 +663,17 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(State.waypoints.length, 0);
   assert.equal(State.session.status, 'idle');
   assert.equal(State.assessmentResult, null);
+  // ...and the exercise as it is now (20 min), not Ana's older copy that was on screen
+  assert.equal(State.currentScenario.examDurationMinutes, 20);
   startAssessmentTimer({ forceStart: true, nowMs: t0 + 120_000 });
+  assert.equal(State.session.timeLimitSecs, 20 * 60);
   assert.equal(addWaypoint(36.04, -5.2), true);
   saveActiveSession(State);
 
-  // Back to Ana: her submitted attempt is intact
+  // Back to Ana: her submitted attempt is intact, under the rules she took it with
   signIn(ana);
   assert.equal(isRouteLocked(State), true);
+  assert.equal(State.currentScenario.examDurationMinutes, 90);
   assert.equal(State.waypoints.length, 2);
   assert.ok(State.assessmentResult);
 
