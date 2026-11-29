@@ -11,7 +11,8 @@
  *   installed app:                  %APPDATA%/MIST/data
  *
  * Start-up: a small splash window (electron/splash.html) appears at once and stays for at least
- * SPLASH_MIN_MS while the server starts and the app window loads behind it.
+ * SPLASH_MIN_MS (long enough for its full intro animation) while the server starts and the app
+ * window loads behind it.
  */
 
 const { app, BrowserWindow, Menu, dialog, session, shell } = require("electron");
@@ -21,7 +22,7 @@ const { pathToFileURL } = require("node:url");
 const DESKTOP_PORT = Number(process.env.MIST_DESKTOP_PORT) || 47821;
 const ROOT_DIR = path.join(__dirname, "..");
 
-const SPLASH_MIN_MS = 2000; // the splash stays at least this long
+const SPLASH_MIN_MS = 3500; // the splash stays at least this long (its intro animation runs ~3.2 s)
 const MAIN_WINDOW_TIMEOUT_MS = 20000; // show the app anyway if it never reports ready
 
 let mainWindow = null;
@@ -29,6 +30,14 @@ let splashWindow = null;
 let splashShownAt = 0;
 let serverHandle = null;
 let quitting = false;
+
+// The chart (MapLibre) needs WebGL2. On Linux, including WSL, Chromium's GPU blocklist often
+// switches WebGL2 off ("WebGL2 blocklisted"), which leaves the map blank. Ignoring the
+// blocklist there lets WebGL2 run, through the GPU or Mesa's software renderer.
+// Windows and macOS keep Chromium's defaults.
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch("ignore-gpu-blocklist");
+}
 
 // Only one MIST window at a time. A second launch must stop here: app.quit() is asynchronous,
 // so without the early exit below it would still run startup, try to start a second server on

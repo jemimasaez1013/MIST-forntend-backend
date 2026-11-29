@@ -2,6 +2,7 @@
 <!--
   electron/splash.html: start-up splash shown by electron/main.cjs while the built-in
   server starts and the app window loads (kept on screen for at least 2 seconds).
+  The intro animation finishes at about 3.2 s; keep SPLASH_MIN_MS in main.cjs at least that long.
   Static page: no scripts (the CSP blocks them). Motion is CSS plus SVG (SMIL) animation;
   the ring's engraving, beads and spikes are precomputed into the markup.
 -->
@@ -141,11 +142,12 @@
 
       .loader { position: relative; z-index: 1; width: 220px; margin-top: 16px; opacity: 0; animation: fade 0.4s ease 2s forwards; }
       .bar { position: relative; height: 5px; border-radius: 999px; background: rgba(11, 119, 194, 0.15); overflow: hidden; }
-      /* fills in steps toward 92% (the app reveals itself when ready), with a shimmer running over it */
+      /* fills to 92% by the end of the intro (~3.2 s; main.cjs SPLASH_MIN_MS keeps the splash up that long),
+         then waits there with a shimmer running over it until the app is ready */
       .bar span {
         display: block; width: 0; height: 100%; border-radius: inherit;
         background: linear-gradient(90deg, #3d97df, #4fc3b4);
-        animation: fill 7s cubic-bezier(0.3, 0.7, 0.4, 1) 2.1s forwards;
+        animation: fill 1.2s cubic-bezier(0.3, 0.7, 0.4, 1) 2s forwards;
       }
       .bar::after {
         content: ""; position: absolute; top: 0; bottom: 0; width: 30%;
