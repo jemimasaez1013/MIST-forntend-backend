@@ -253,8 +253,8 @@ runTest('3. Wall-clock timer blocks pause during exam, survives sleep, & auto-su
   loadEstiMar0065Preset();
   const t0 = 1_700_000_000_000;
   startAssessmentTimer({ forceStart: true, nowMs: t0 });
-  assert.equal(State.session.timeLimitSecs, 5400);
-  assert.equal(State.session.deadlineAtMs, t0 + 5_400_000);
+  assert.equal(State.session.timeLimitSecs, 1200);
+  assert.equal(State.session.deadlineAtMs, t0 + 1_200_000);
 
   // Attempt to pause during active timed exam must be ignored
   handleTimerToggleClick();
@@ -263,15 +263,15 @@ runTest('3. Wall-clock timer blocks pause during exam, survives sleep, & auto-su
 
   // Only 1 waypoint plotted, then computer sleeps past deadline + grace window
   assert.equal(addWaypoint(36.05, -5.18), true);
-  syncTimerFromClock(t0 + 5_465_000);
+  syncTimerFromClock(t0 + 1_265_000);
 
   assert.equal(isRouteLocked(State), true);
   assert.equal(State.session.status, 'expired_submitted');
   assert.equal(State.session.timerExpiredAutoSubmit, true);
   assert.equal(State.session.submittedRouteSnapshot.waypoints.length, 1);
-  assert.equal(State.assessmentResult.elapsedSecs, 5465);
+  assert.equal(State.assessmentResult.elapsedSecs, 1265);
   const timeCrit = State.assessmentResult.criteriaResults.find(c => c.checkId === 'allotted_time');
-  assert.equal(timeCrit.awarded, 10); // Overtime bracket (> 90m)
+  assert.equal(timeCrit.awarded, 10); // Overtime bracket (> 20m)
 });
 
 // 4. Exact 85-pt ESTI-MAR 0065 parity across declarative rules
@@ -305,8 +305,8 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
     validationSummary: valGood.validationSummary,
     safetyAlerts: valGood.safetyAlerts,
     routeAdvisories: valGood.routeAdvisories,
-    elapsedSecs: 1800,
-    timeLimitSecs: 5400,
+    elapsedSecs: 900,
+    timeLimitSecs: 1200,
     chartFeatures: GIBRALTAR_CHART_GEOJSON.features
   });
 
@@ -326,8 +326,8 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
     validationSummary: valPast.validationSummary,
     safetyAlerts: valPast.safetyAlerts,
     routeAdvisories: valPast.routeAdvisories,
-    elapsedSecs: 6000, // > 90m overtime
-    timeLimitSecs: 5400,
+    elapsedSecs: 1500, // > 20m overtime
+    timeLimitSecs: 1200,
     chartFeatures: GIBRALTAR_CHART_GEOJSON.features
   });
   const wp2Crit = resPast.criteriaResults.find(c => c.checkId === 'wp2_tss_entrance');
@@ -461,7 +461,7 @@ runTest('7. computePassage consistency, local package validation & STCW deductio
   const parsed = validateAndParseLocalScenario(pkg);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.scenario.isLoaded, true);
-  assert.equal(parsed.scenario.examDurationMinutes, 90);
+  assert.equal(parsed.scenario.examDurationMinutes, 20);
 
   const wps = [
     { id: 'w1', name: 'WP 01', lat: 36.0, lon: -5.2, speed: 12, xtePort: 0.2, xteStbd: 0.2 },

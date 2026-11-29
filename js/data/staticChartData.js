@@ -1041,9 +1041,9 @@ export const ESTI_MAR_0065_RUBRIC = {
     },
     {
       checkId: "allotted_time",
-      name: "Allotted Time (90-Min Exercise Window)",
+      name: "Allotted Time (20-Min Exercise Window)",
       maxPoints: 20,
-      ruleSummary: "<90m = 20 pts | =90m = 15 pts | >90m = 10 pts",
+      ruleSummary: "<20m = 20 pts | =20m = 15 pts | >20m = 10 pts",
       rule: {
         type: "time_window",
         graceSecs: 60,
@@ -1058,7 +1058,7 @@ export const ESTI_MAR_0065_RUBRIC = {
       minScore: 75,
       grade: "COMPETENT / PASS WITH DISTINCTION (ESTI-MAR 0065)",
       description:
-        "Route meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, spatial safety margins, and 90-minute time target.",
+        "Route meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, spatial safety margins, and 20-minute time target.",
     },
     {
       minScore: 60,
@@ -1098,7 +1098,7 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
   },
   instructions:
     "Plan a safe westbound passage for M/V SUNSHINE through the Strait of Gibraltar from Initial Position (36°05.6'N, 005°12.0'W) at 10.0 knots, departing 10:00H. Plot WP 1 at Initial Position, WP 2 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 3 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 3 inside the Westbound TSS on course 270°T (±1°). Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
-  examDurationMinutes: 90,
+  examDurationMinutes: 20, // plotting 4 waypoints with a bearing and a TSS check, about the time it takes on a real ECDIS
   departureTime: "10:00",
   vesselParticulars: {
     name: "M/V SUNSHINE",
