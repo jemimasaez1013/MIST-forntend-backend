@@ -582,4 +582,39 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   assert.deepEqual(clampBoundsToChartCoverage([[120, 10], [121, 11]], chart), [[120, 10], [121, 11]]);
 });
 
+// 10. Scoring integrity: no planning or submitting before Start; the exercise's safety values are fixed
+runTest('10. No plotting or submitting before Start; trainee cannot lower the exercise safety depth', () => {
+  loadEstiMar0065Preset();
+  const t0 = 1_700_000_000_000;
+
+  // Before Start: route edits and submission are refused, nothing is recorded
+  assert.equal(State.session.status, 'idle');
+  assert.equal(addWaypoint(36.05, -5.18), false);
+  assert.equal(handleInsertWaypointClick([-5.3, 36.03]), false);
+  assert.equal(State.waypoints.length, 0);
+  State.waypoints = [
+    { id: 'p1', name: 'WP 01', lat: 36.05, lon: -5.18, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'p2', name: 'WP 02', lat: 36.02, lon: -5.45, speed: 10, xtePort: 0.3, xteStbd: 0.3 }
+  ];
+  const early = submitAssessment({ nowMs: t0 });
+  assert.equal(early.ok, false);
+  assert.equal(early.reason, 'EXAM_NOT_STARTED');
+  assert.equal(isRouteLocked(State), false);
+  State.waypoints = [];
+
+  // The exercise's safety depth (11 m) cannot be lowered, before or during the exam
+  assert.equal(applyUkcSetup({ safetyDepth: 1.0 }), false);
+  startAssessmentTimer({ forceStart: true, nowMs: t0 });
+  assert.equal(applyUkcSetup({ safetyDepth: 1.0 }), false);
+  assert.equal(getAuthoritativeSafetyConfig(State).safetyDepth, 11.0);
+
+  // After Start: planning and submission work, and the snapshot keeps the exercise's 11 m
+  assert.equal(addWaypoint(36.05, -5.18), true);
+  assert.equal(addWaypoint(36.02, -5.45), true);
+  const res = submitAssessment({ nowMs: t0 + 60_000 });
+  assert.equal(res.ok, true);
+  assert.equal(State.session.submittedRouteSnapshot.safetyConfig.safetyDepth, 11.0);
+  assert.equal(State.assessmentResult.elapsedSecs, 60);
+});
+
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

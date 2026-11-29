@@ -4133,3 +4133,12 @@ body.create-picking .maplibregl-canvas {
   .welcome-screen:not(.is-creating) .welcome-tagline,
   .welcome-screen:not(.is-creating) .welcome-brand-foot { display: none; }
 }
+
+/* Safety setup: read-only note when an exercise fixes the safety values */
+.ukc-locked-note {
+  margin: 0 auto 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ukc-locked-note[hidden] { display: none; }

@@ -13,6 +13,8 @@ import {
 import {
   State,
   isRouteLocked,
+  isExamNotStarted,
+  EXAM_NOT_STARTED_MESSAGE,
   computeChartFingerprint,
   getAuthoritativeSafetyConfig,
   showToast,
@@ -253,6 +255,11 @@ export function openSubmitConfirmModal() {
     return;
   }
 
+  if (isExamNotStarted(State)) {
+    showToast(EXAM_NOT_STARTED_MESSAGE, 'warning', 3200);
+    return;
+  }
+
   if (State.waypoints.length < 2) {
     showToast('Cannot submit assessment. Route requires at least 2 waypoints.', 'warning');
     return;
@@ -269,6 +276,13 @@ export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {
       reason: 'DUPLICATE_SUBMISSION_BLOCKED',
       result: State.assessmentResult
     };
+  }
+
+  // A scenario exam must be started before it can be submitted (otherwise the route was planned
+  // outside the timed window and would score full time points).
+  if (!autoExpired && isExamNotStarted(State)) {
+    showToast(EXAM_NOT_STARTED_MESSAGE, 'warning', 3200);
+    return { ok: false, reason: 'EXAM_NOT_STARTED' };
   }
 
   if (!autoExpired && State.waypoints.length < 2) {

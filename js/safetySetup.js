@@ -8,7 +8,7 @@
 import {
   State,
   isRouteLocked,
-  ensureRouteEditable,
+  isSafetyLocked,
   getAuthoritativeSafetyConfig,
   applySafetyConfigToState,
   showToast
@@ -170,7 +170,9 @@ export function syncSafetySetupInputsFromState() {
   const enforceCheckbox = document.getElementById('ukcModalEnforceCheckbox');
   if (enforceCheckbox) enforceCheckbox.checked = Boolean(cfg.ukcEnabled);
 
-  const locked = isRouteLocked(State);
+  const locked = isSafetyLocked(State);
+  const lockedNote = document.getElementById('ukcLockedNote');
+  if (lockedNote) lockedNote.hidden = !locked || isRouteLocked(State);
   [
     'ukcModalEnforceCheckbox',
     'ukcDraftInput',
@@ -204,7 +206,16 @@ export function openSafetySetupModal() {
 }
 
 export function applyUkcSetup(overrides = null) {
-  if (!ensureRouteEditable('modify safety depth or UKC settings')) return false;
+  if (isSafetyLocked(State)) {
+    showToast(
+      isRouteLocked(State)
+        ? 'Submission finalized — cannot modify safety depth or UKC settings.'
+        : 'Safety depth, XTE and UKC are set by this exercise and cannot be changed.',
+      'warning',
+      3000
+    );
+    return false;
+  }
 
   const auth = getAuthoritativeSafetyConfig(State);
   const inputCfg = overrides ? { ...auth, ...overrides } : readDraftConfigFromInputs();
@@ -276,7 +287,7 @@ export function wireUkcModalEvents() {
 
   if (policySelect) {
     policySelect.addEventListener('change', (e) => {
-      if (isRouteLocked(State)) return;
+      if (isSafetyLocked(State)) return;
       toggleUkcPolicyFields(e.target.value);
       updateUkcFormula(true);
     });
@@ -284,7 +295,7 @@ export function wireUkcModalEvents() {
 
   if (enforceCheckbox) {
     enforceCheckbox.addEventListener('change', (e) => {
-      if (isRouteLocked(State)) {
+      if (isSafetyLocked(State)) {
         e.target.checked = getAuthoritativeSafetyConfig(State).ukcEnabled;
         return;
       }
@@ -303,10 +314,10 @@ export function wireUkcModalEvents() {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', () => {
-      if (!isRouteLocked(State)) updateUkcFormula(true);
+      if (!isSafetyLocked(State)) updateUkcFormula(true);
     });
     el.addEventListener('change', () => {
-      if (!isRouteLocked(State)) updateUkcFormula(true);
+      if (!isSafetyLocked(State)) updateUkcFormula(true);
     });
   });
 

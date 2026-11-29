@@ -161,18 +161,46 @@ export function isRouteLocked(stateObj = State) {
 }
 
 /**
- * Guard helper for core mutation entry points. Returns true if editable, false if locked.
+ * A scenario exam that is loaded but not started yet. Planning waits for "Start Assessment &
+ * Plot Route", so the route cannot be drawn (or submitted) outside the timed window.
+ * Free plotting (no scenario loaded) is never affected.
+ */
+export function isExamNotStarted(stateObj = State) {
+  return Boolean(
+    stateObj?.currentScenario?.isLoaded &&
+      !isRouteLocked(stateObj) &&
+      !stateObj?.session?.startedAtMs
+  );
+}
+
+export const EXAM_NOT_STARTED_MESSAGE =
+  "Start the exam first: press Start Assessment & Plot Route in the briefing.";
+
+/**
+ * Guard helper for core mutation entry points. Returns true if editable, false if locked
+ * (submitted) or if a scenario exam has not been started yet.
  */
 export function ensureRouteEditable(actionDescription = "modify route") {
-  if (!isRouteLocked(State)) return true;
-  if (typeof document !== "undefined") {
-    showToast(
-      `Submission finalized — cannot ${actionDescription}.`,
-      "warning",
-      2400
-    );
+  if (isRouteLocked(State)) {
+    if (typeof document !== "undefined") {
+      showToast(`Submission finalized — cannot ${actionDescription}.`, "warning", 2400);
+    }
+    return false;
   }
-  return false;
+  if (isExamNotStarted(State)) {
+    if (typeof document !== "undefined") showToast(EXAM_NOT_STARTED_MESSAGE, "warning", 3200);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Safety depth, XTE and UKC values of a loaded scenario are the instructor's: a trainee may view
+ * them but not change them (a lower safety depth would hide depth alerts and raise the score).
+ * They stay editable in free plotting.
+ */
+export function isSafetyLocked(stateObj = State) {
+  return Boolean(isRouteLocked(stateObj) || stateObj?.currentScenario?.isLoaded);
 }
 
 /**
