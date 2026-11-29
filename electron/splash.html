@@ -2,7 +2,7 @@
 <!--
   electron/splash.html: start-up splash shown by electron/main.cjs while the built-in
   server starts and the app window loads (kept on screen for at least 2 seconds).
-  The full animation (intro + progress bar) finishes at about 7.1 s; keep SPLASH_MIN_MS in main.cjs at least that long.
+  The full animation (intro + progress bar) finishes at about 9.1 s; keep SPLASH_MIN_MS in main.cjs at least that long.
   Static page: no scripts (the CSP blocks them). Motion is CSS plus SVG (SMIL) animation;
   the ring's engraving, beads and spikes are precomputed into the markup.
 -->
@@ -142,12 +142,13 @@
 
       .loader { position: relative; z-index: 1; width: 220px; margin-top: 16px; opacity: 0; animation: fade 0.4s ease 2s forwards; }
       .bar { position: relative; height: 5px; border-radius: 999px; background: rgba(11, 119, 194, 0.15); overflow: hidden; }
-      /* fills in steps (8% at 2.2 s, 30% at 3.3 s, 55% at 4.4 s, 80% at 5.5 s, 100% at ~7.1 s);
-         main.cjs SPLASH_MIN_MS keeps the splash up that long. A shimmer runs over it throughout. */
+      /* fills in steps (8% at ~2.7 s, 30% at ~3.8 s, 55% at ~4.9 s, 80% at ~6 s), then a slower
+         last stretch from 80% to 100% (6.6 s to 9.1 s); main.cjs SPLASH_MIN_MS keeps the splash
+         up that long. A shimmer runs over it throughout. */
       .bar span {
         display: block; width: 0; height: 100%; border-radius: inherit;
         background: linear-gradient(90deg, #3d97df, #4fc3b4);
-        animation: fill 4.9s ease 2.2s forwards;
+        animation: fill 6.9s ease 2.2s forwards;
       }
       .bar::after {
         content: ""; position: absolute; top: 0; bottom: 0; width: 30%;
@@ -155,8 +156,8 @@
         animation: slide 1.6s ease-in-out infinite;
       }
       @keyframes fill {
-        0% { width: 0; } 10.2%, 22.4% { width: 8%; } 32.7%, 44.9% { width: 30%; }
-        55.1%, 67.3% { width: 55%; } 77.6%, 89.8% { width: 80%; } 100% { width: 100%; }
+        0% { width: 0; } 7.2%, 15.9% { width: 8%; } 23.2%, 31.9% { width: 30%; }
+        39.1%, 47.8% { width: 55%; } 55.1%, 63.8% { width: 80%; } 100% { width: 100%; }
       }
       @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
       .status {
