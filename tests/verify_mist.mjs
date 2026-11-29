@@ -670,6 +670,22 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(addWaypoint(36.04, -5.2), true);
   saveActiveSession(State);
 
+  // A reload with an unstarted attempt that saved an older (90-minute) copy: the exam starts at 20 min
+  const cara = { traineeName: 'Cara Lim', studentId: 'S-3' };
+  signIn(cara);
+  State.currentScenario.examDurationMinutes = 90;
+  saveActiveSession(State);
+  const caraRec = loadSessionRecord(scenId, cara);
+  assert.equal(caraRec.scenario.examDurationMinutes, 90);
+  assert.equal(caraRec.startedAtMs, null);
+  resetInMemoryState();
+  State.candidate.traineeName = cara.traineeName;
+  State.candidate.studentId = cara.studentId;
+  assert.equal(restoreSessionRecord(caraRec), true);
+  assert.equal(State.currentScenario.examDurationMinutes, 20);
+  startAssessmentTimer({ forceStart: true, nowMs: t0 + 150_000 });
+  assert.equal(State.session.timeLimitSecs, 20 * 60);
+
   // Back to Ana: her submitted attempt is intact, under the rules she took it with
   signIn(ana);
   assert.equal(isRouteLocked(State), true);

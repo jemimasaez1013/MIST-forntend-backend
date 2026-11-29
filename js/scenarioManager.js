@@ -406,7 +406,11 @@ export function restoreSessionRecord(record) {
   if (!record) return false;
 
   if (record.scenario && record.scenario.isLoaded) {
-    applyScenario(record.scenario, true, {
+    // An attempt that hasn't started yet gets the exercise as it is now (its saved copy may be older,
+    // e.g. a longer time limit); a started or submitted attempt keeps the copy it was taken with.
+    const started = record.isSubmitted || record.startedAtMs || record.waypoints?.length > 0;
+    const scenario = (!started && currentExerciseDefinition(record.scenario.scenarioId)) || record.scenario;
+    applyScenario(scenario, true, {
       preserveChart: false,
       preserveRubric: true,
       skipFlyTo: false,
