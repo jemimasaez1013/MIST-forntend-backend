@@ -387,9 +387,9 @@ export function renderSelectedWaypointPanel() {
   const locked = isRouteLocked(State);
   container.innerHTML = `
     <div class="wp-inspector-header">
-      <div>
-        <span class="wp-inspector-tag">WP ${(idx + 1).toString().padStart(2, '0')}</span>
-        <strong class="wp-inspector-title">${escapeHtml(wp.name)}</strong>
+      <div class="wp-inspector-name">
+        <span class="wp-num">${(idx + 1).toString().padStart(2, '0')}</span>
+        <input type="text" class="form-input wp-name-input" id="wpInfoNameInput" value="${escapeHtml(wp.name)}" aria-label="Waypoint ${idx + 1} name" title="Waypoint name (press Enter to save)" ${locked ? 'disabled' : ''} />
       </div>
       <div style="display:flex; gap:4px; align-items:center;">
         <button type="button" class="btn btn-sm" id="wpInfoPrevBtn" ${idx === 0 ? 'disabled' : ''} title="Previous waypoint" aria-label="Previous waypoint">&lsaquo;</button>
@@ -406,7 +406,7 @@ export function renderSelectedWaypointPanel() {
       <div><dt>Outbound</dt><dd>${rowInfo.courseDeg !== null ? `${rowInfo.courseText}T · ${rowInfo.distText}` : 'End'}</dd></div>
       <div><dt>Turn</dt><dd>${turnText}</dd></div>
       <div><dt>ETA</dt><dd>${rowInfo.etaText}</dd></div>
-      <div><dt>Speed</dt><dd>${rowInfo.speedKts.toFixed(1)} kn · ${rowInfo.legDurationText}</dd></div>
+      <div><dt>Speed · next leg</dt><dd>${rowInfo.speedKts.toFixed(1)} kn · ${rowInfo.legDurationText}</dd></div>
       <div><dt>XTE P / S</dt><dd>${Number(wp.xtePort)} / ${Number(wp.xteStbd)} NM</dd></div>
     </dl>
     <div class="wp-inspector-actions">
@@ -417,6 +417,22 @@ export function renderSelectedWaypointPanel() {
     </div>
   `;
 
+  const nameInput = container.querySelector('#wpInfoNameInput');
+  nameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') nameInput.blur();
+    if (e.key === 'Escape') { nameInput.value = wp.name; nameInput.blur(); }
+  });
+  nameInput?.addEventListener('change', () => {
+    const value = nameInput.value.trim();
+    if (!value || value === wp.name) { nameInput.value = wp.name; return; }
+    const ok = commitRouteEdit('rename waypoints', () => { State.waypoints[idx].name = value; }, { skipResequence: true });
+    if (ok) {
+      renderPassageTable();
+      selectWaypoint(idx);
+    } else {
+      nameInput.value = wp.name;
+    }
+  });
   container.querySelector('#wpInfoPrevBtn')?.addEventListener('click', () => selectWaypoint(idx - 1, { flyTo: true, scrollTable: true }));
   container.querySelector('#wpInfoNextBtn')?.addEventListener('click', () => selectWaypoint(idx + 1, { flyTo: true, scrollTable: true }));
   container.querySelector('#wpInfoCenterBtn')?.addEventListener('click', () => selectWaypoint(idx, { flyTo: true }));
@@ -761,7 +777,7 @@ export function renderPassageTable() {
     const locked = isRouteLocked(State);
     tbody.innerHTML = `
       <tr class="passage-empty-row">
-        <td colspan="8">
+        <td colspan="7">
           <div class="passage-empty">
             <strong>No waypoints yet</strong>
             <span>Plot the route on the chart, or add waypoints and type their positions.</span>
@@ -790,10 +806,13 @@ export function renderPassageTable() {
     tr.dataset.idx = idx;
 
     const dis = locked ? 'disabled' : '';
+    // Custom names (anything other than "WP nn") show under the number; names are edited in the
+    // waypoint panel below the table, which keeps this table narrow enough to need no sideways scroll.
+    const customName = /^WP\s*\d+$/i.test(String(wp.name || '').trim()) ? '' : wp.name;
     tr.innerHTML = `
-      <td class="t-center"><span class="wp-num">${(idx + 1).toString().padStart(2, '0')}</span></td>
-      <td>
-        <input type="text" class="cell-input name-input" value="${escapeHtml(wp.name)}" data-idx="${idx}" data-field="name" aria-label="Waypoint ${idx + 1} name" title="Waypoint name" ${dis} />
+      <td class="t-center">
+        <span class="wp-num">${(idx + 1).toString().padStart(2, '0')}</span>
+        ${customName ? `<span class="wp-custom-name" title="${escapeHtml(customName)}">${escapeHtml(customName)}</span>` : ''}
       </td>
       <td>
         <div class="pos-stack">
@@ -802,27 +821,26 @@ export function renderPassageTable() {
         </div>
       </td>
       <td>
-        <div class="leg-stack" title="Outbound course (°T) and distance (NM)">
+        <div class="leg-stack" title="True course and distance to the next waypoint">
           <span class="course-cell">—</span>
           <span class="dist-cell">—</span>
         </div>
       </td>
-      <td>
+      <td class="t-right">
         <input type="number" step="0.5" min="0.5" max="30" class="cell-input speed-input" value="${Number(wp.speed)}" data-idx="${idx}" data-field="speed" aria-label="Waypoint ${idx + 1} leg speed (knots)" title="Leg speed (kn)" ${dis} />
       </td>
-      <td>
-        <div class="xte-stack">
-          <label class="xte-pair xte-port" title="Port XTE (NM)"><span>P</span><input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input" value="${Number(wp.xtePort)}" data-idx="${idx}" data-field="xtePort" aria-label="Waypoint ${idx + 1} port XTE (NM)" ${dis} /></label>
-          <label class="xte-pair xte-stbd" title="Starboard XTE (NM)"><span>S</span><input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input" value="${Number(wp.xteStbd)}" data-idx="${idx}" data-field="xteStbd" aria-label="Waypoint ${idx + 1} starboard XTE (NM)" ${dis} /></label>
+      <td class="t-right">
+        <div class="xte-row">
+          <input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input xte-port-input" value="${Number(wp.xtePort)}" data-idx="${idx}" data-field="xtePort" aria-label="Waypoint ${idx + 1} port XTE (NM)" title="Port XTE (NM)" ${dis} />
+          <span class="xte-sep" aria-hidden="true">/</span>
+          <input type="number" step="0.05" min="0.01" max="2.0" class="cell-input xte-input xte-stbd-input" value="${Number(wp.xteStbd)}" data-idx="${idx}" data-field="xteStbd" aria-label="Waypoint ${idx + 1} starboard XTE (NM)" title="Starboard XTE (NM)" ${dis} />
         </div>
       </td>
-      <td class="eta-cell">08:00</td>
-      <td>
-        <div class="row-actions">
-          <button type="button" class="row-action-btn move-wp-up-btn" data-idx="${idx}" ${locked || idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move waypoint ${idx + 1} up">&uarr;</button>
-          <button type="button" class="row-action-btn move-wp-down-btn" data-idx="${idx}" ${locked || idx === State.waypoints.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move waypoint ${idx + 1} down">&darr;</button>
-          <button type="button" class="row-action-btn delete-wp-btn" data-idx="${idx}" ${dis} title="Delete" aria-label="Delete waypoint ${idx + 1}">&times;</button>
-        </div>
+      <td class="eta-cell t-right">08:00</td>
+      <td class="t-center">
+        <button type="button" class="row-action-btn delete-wp-btn" data-idx="${idx}" ${dis} title="Delete waypoint" aria-label="Delete waypoint ${idx + 1}">
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+        </button>
       </td>
     `;
 

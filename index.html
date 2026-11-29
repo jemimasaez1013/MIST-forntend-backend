@@ -489,19 +489,18 @@
             <div class="table-wrapper">
               <table class="passage-table" id="passageTable">
                 <colgroup>
-                  <col class="col-num" /><col class="col-name" /><col class="col-pos" /><col class="col-leg" />
+                  <col class="col-num" /><col class="col-pos" /><col class="col-leg" />
                   <col class="col-spd" /><col class="col-xte" /><col class="col-eta" /><col class="col-act" />
                 </colgroup>
                 <thead>
                   <tr>
-                    <th class="t-center">#</th>
-                    <th>Name</th>
+                    <th class="t-center">WP</th>
                     <th>Position</th>
-                    <th title="Outbound true course and leg distance">Leg</th>
-                    <th title="Leg speed (knots)">Kn</th>
-                    <th title="Cross-track limits, port / starboard (NM)">XTE</th>
-                    <th>ETA</th>
-                    <th aria-label="Row actions"></th>
+                    <th title="True course and distance to the next waypoint">Course</th>
+                    <th class="t-right" title="Leg speed in knots">Kn</th>
+                    <th class="t-center" title="Cross-track limits in NM: port (red) / starboard (green)">XTE</th>
+                    <th class="t-right">ETA</th>
+                    <th aria-label="Delete"></th>
                   </tr>
                 </thead>
                 <tbody id="passageTableBody">

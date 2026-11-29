@@ -4238,3 +4238,181 @@ body.create-picking .maplibregl-canvas {
 
 /* Top bar: Instructions button beside the timer */
 .instructions-btn[hidden] { display: none; }
+
+/* ===== Schedule tab: organised passage plan (no sideways scroll, readable positions) ===== */
+#tabSchedule .table-wrapper { overflow-x: hidden; border-radius: 10px; }
+#tabSchedule table.passage-table { table-layout: fixed; width: 100%; min-width: 0; }
+#tabSchedule table.passage-table col.col-num { width: 13%; }
+#tabSchedule table.passage-table col.col-pos { width: 30%; }
+#tabSchedule table.passage-table col.col-leg { width: 17%; }
+#tabSchedule table.passage-table col.col-spd { width: 10%; }
+#tabSchedule table.passage-table col.col-xte { width: 15%; }
+#tabSchedule table.passage-table col.col-eta { width: 9%; }
+#tabSchedule table.passage-table col.col-act { width: 6%; }
+#tabSchedule table.passage-table th {
+  padding: 8px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tabSchedule table.passage-table td { padding: 8px 6px; vertical-align: middle; }
+#tabSchedule table.passage-table .t-right { text-align: right; }
+#tabSchedule table.passage-table td.t-center { vertical-align: top; padding-top: 10px; }
+#tabSchedule .wp-num { min-width: 26px; height: 20px; border-radius: 10px; font-size: 10.5px; }
+#tabSchedule .wp-custom-name {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tabSchedule table.passage-table input.cell-input {
+  width: 100%;
+  font-size: 11px;
+  padding: 3px 5px;
+  border-color: transparent;
+  background: transparent;
+}
+#tabSchedule table.passage-table tr:hover input.cell-input:not(:disabled),
+#tabSchedule table.passage-table tr.selected input.cell-input:not(:disabled) {
+  border-color: var(--border-color);
+  background: var(--bg-panel);
+}
+#tabSchedule .pos-stack { gap: 1px; }
+#tabSchedule .pos-stack input.cell-input { font-size: 11px; padding: 2px 5px; }
+#tabSchedule .leg-stack { gap: 2px; }
+#tabSchedule .leg-stack .course-cell { font-size: 12px; }
+#tabSchedule .leg-stack .dist-cell { font-size: 10.5px; color: var(--text-secondary); }
+#tabSchedule .xte-row { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+#tabSchedule .xte-row input.cell-input { width: 34px; text-align: right; }
+#tabSchedule .xte-row .xte-port-input { color: #dc2626; }
+#tabSchedule .xte-row .xte-stbd-input { color: #16a34a; }
+#tabSchedule .xte-sep { color: var(--text-muted); font-size: 11px; }
+#tabSchedule td.eta-cell { font-size: 12px; }
+#tabSchedule .delete-wp-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#tabSchedule tr:hover .delete-wp-btn,
+#tabSchedule tr.selected .delete-wp-btn,
+#tabSchedule .delete-wp-btn:focus-visible { opacity: 1; }
+#tabSchedule .delete-wp-btn:disabled { display: none; }
+#tabSchedule .schedule-toolbar { margin-top: 2px; }
+#tabSchedule .schedule-toolbar .assess-card-title { font-size: 14px; }
+
+/* Waypoint panel under the table */
+#tabSchedule .wp-inspector-panel { padding: 14px 16px; gap: 12px; border-radius: 10px; }
+#tabSchedule .wp-inspector-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+#tabSchedule .wp-name-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 8px;
+}
+#tabSchedule .wp-name-input:disabled { border-color: transparent; background: transparent; }
+#tabSchedule .wp-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+#tabSchedule .wp-facts dt { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+#tabSchedule .wp-facts dd { font-size: 12px; }
+#tabSchedule .wp-inspector-actions { padding-top: 10px; border-top: 1px solid var(--border-color); }
+
+/* ===== Workspace panel: one consistent card style across all four tabs ===== */
+.drawer-content { padding: 16px; gap: 14px; }
+.drawer-content .assess-card,
+.drawer-content .export-group,
+.drawer-content .safety-summary-strip,
+.drawer-content .summary-banner,
+#tabSchedule .wp-inspector-panel {
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background-color: var(--bg-panel);
+  padding: 14px 16px;
+}
+.drawer-content .assess-card-title,
+.drawer-content .export-group-title,
+#tabSchedule .schedule-toolbar .assess-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.drawer-content .export-group { gap: 10px; }
+.drawer-content .export-group-desc { font-size: 12px; line-height: 1.5; }
+.drawer-content .export-group .btn { min-height: 32px; }
+
+/* Route Review: status card, then a tidy 3 x 3 grid of the nine checks */
+#tabSafety .safety-summary-strip { gap: 12px; }
+#tabSafety #safetyStatusTitle { font-size: 14px !important; }
+#tabSafety #safetyStatusSubtitle { font-size: 12px !important; margin-top: 2px; }
+#tabSafety .safety-matrix-compact { gap: 6px; }
+#tabSafety .safety-matrix-chip {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--bg-panel);
+}
+#tabSafety .safety-matrix-chip .chip-num {
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  background: var(--bg-panel-subtle);
+  color: var(--text-secondary);
+}
+#tabSafety .safety-matrix-chip .chip-name { font-size: 11px; }
+#tabSafety .safety-matrix-chip .chip-status { font-family: var(--font-sans); font-size: 10.5px; }
+#tabSafety .alert-card { border-radius: 10px; padding: 12px 14px; }
+
+/* Schedule: widths tuned for the Workspace panel's default 430 px (about 380 px of table) */
+#tabSchedule table.passage-table col.col-num { width: 10%; }
+#tabSchedule table.passage-table col.col-pos { width: 28%; }
+#tabSchedule table.passage-table col.col-leg { width: 16%; }
+#tabSchedule table.passage-table col.col-spd { width: 9%; }
+#tabSchedule table.passage-table col.col-xte { width: 18%; }
+#tabSchedule table.passage-table col.col-eta { width: 12%; }
+#tabSchedule table.passage-table col.col-act { width: 7%; }
+#tabSchedule table.passage-table th,
+#tabSchedule table.passage-table td { padding-left: 4px; padding-right: 4px; }
+#tabSchedule table.passage-table th:first-child,
+#tabSchedule table.passage-table td:first-child { padding-left: 6px; }
+#tabSchedule table.passage-table td:last-child { padding-left: 0; padding-right: 2px; }
+#tabSchedule .xte-row input.cell-input { width: 27px; padding: 3px 2px; font-size: 10.5px; }
+#tabSchedule td.eta-cell { font-size: 11.5px; }
+#tabSchedule .delete-wp-btn { width: 24px; height: 24px; }
+#tabSchedule .wp-num { min-width: 24px; }
+#tabSchedule table.passage-table col.col-pos { width: 29%; }
+#tabSchedule table.passage-table col.col-leg { width: 15%; }
+#tabSchedule table.passage-table col.col-spd { width: 8%; }
+#tabSchedule table.passage-table col.col-xte { width: 19%; }
+#tabSchedule .pos-stack input.cell-input { font-size: 10.5px; padding: 2px 3px; }
+#tabSchedule .xte-row { justify-content: center; gap: 1px; }
+#tabSchedule .xte-row input.cell-input { width: 29px; padding: 2px 1px; text-align: center; }
+#tabSchedule .table-wrapper { min-height: 196px; }
+#tabSchedule .wp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* (same specificity as the base cell rule above, so these sizes win) */
+#tabSchedule table.passage-table .pos-stack input.cell-input { font-size: 10.5px; padding: 2px 3px; }
+#tabSchedule table.passage-table input.speed-input { font-size: 10.5px; padding: 2px 2px; }
+#tabSchedule table.passage-table .xte-row input.cell-input { width: 29px; font-size: 10.5px; padding: 2px 1px; text-align: center; }
+#tabSafety .safety-matrix-chip { align-items: start; }
+#tabSafety .safety-matrix-chip .chip-num { grid-row: span 2; align-self: center; }
+#tabSafety .safety-matrix-chip .chip-name { white-space: normal; overflow: visible; line-height: 1.25; }

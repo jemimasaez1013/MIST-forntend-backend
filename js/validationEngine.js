@@ -772,6 +772,19 @@ export function runAutomatedSafetyCheck() {
   return result;
 }
 
+/** Short labels for the 9 checks in Route Review (the full name stays in the chip's tooltip). */
+const CHECK_SHORT_NAMES = {
+  route_geometry: 'Route shape',
+  start_dest_proximity: 'Start & destination',
+  required_waypoints: 'Required gates',
+  land_intersection: 'Land',
+  unsafe_depth: 'Safety depth',
+  isolated_dangers: 'Charted dangers',
+  corridor_encroachment: 'XTE corridor',
+  restricted_tss: 'TSS & no-go areas',
+  sharp_alterations: 'Course changes'
+};
+
 // RENDER SAFETY ALERTS DRAWER PANEL & 9-CHECK MATRIX
 export function renderSafetyAlerts() {
   if (typeof document === 'undefined') return;
@@ -815,11 +828,11 @@ export function renderSafetyAlerts() {
       matrixCompact.style.display = 'grid';
       matrixCompact.innerHTML = State.validationSummary.map((c) => {
         const cls = c.status === 'PASSED' ? 'passed' : (c.status === 'FAILED' ? 'failed' : 'warning');
-        const label = c.status === 'PASSED' ? 'PASS' : (c.status === 'FAILED' ? `FAIL (${c.criticalCount})` : `WARN (${c.warningCount})`);
+        const label = c.status === 'PASSED' ? 'OK' : (c.status === 'FAILED' ? `${c.criticalCount} danger${c.criticalCount === 1 ? '' : 's'}` : `${c.warningCount} warning${c.warningCount === 1 ? '' : 's'}`);
         return `
           <div class="safety-matrix-chip ${cls}" title="${escapeHtml(c.name)}: ${c.findingsCount} finding(s)">
-            <span class="chip-num">#${c.number}</span>
-            <span class="chip-name">${escapeHtml(c.name)}</span>
+            <span class="chip-num">${c.number}</span>
+            <span class="chip-name">${escapeHtml(CHECK_SHORT_NAMES[c.id] || c.name)}</span>
             <span class="chip-status">${label}</span>
           </div>
         `;
