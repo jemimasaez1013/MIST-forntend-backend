@@ -971,8 +971,9 @@ function enterFromWelcome({ name, id }) {
   if (State.currentScenario?.isLoaded) switchDrawerTab('schedule');
   if (State.waypoints?.length) runAutomatedSafetyCheck(); // Route Review shows the current route at once
   showToast(`Welcome, ${name}.`, 'success', 2400);
-  // An exercise that has not started yet opens on its full briefing, where Start exam is
-  if (State.currentScenario?.isLoaded && !isRouteLocked(State) && !State.session?.startedAtMs) openBriefingScreen();
+  // The instructions are always the first thing after choosing an exercise: Start exam (new attempt),
+  // Back to chart (attempt in progress) or View results (submitted). Free plotting has no briefing.
+  if (State.currentScenario?.isLoaded) openBriefingScreen();
 }
 
 // ---------------------------------------------------------------------------
