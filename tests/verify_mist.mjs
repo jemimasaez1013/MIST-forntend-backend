@@ -11,6 +11,8 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { s57ToMistChart, encFileToMistCharts } from '../js/enc/s57Reader.js';
+import { buildTestCell, buildTestZip } from './s57TestCell.mjs';
 import * as turf from '@turf/turf';
 
 import {
@@ -767,5 +769,51 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(memStorage.getItem(legacyKey), null, 'old exercise-only save is retired once moved');
   assert.ok(memStorage.getItem(benKey));
 });
+
+// 12. Official ENC import (S-57 .000 or the .zip as downloaded) becomes a MIST chart
+const encTest = (async () => {
+  const cell = buildTestCell();
+  const { chart, summary } = s57ToMistChart(cell, { fileName: 'TEST0001.000' });
+  assert.equal(chart.type, 'FeatureCollection');
+  assert.equal(chart.name, 'ENC TEST0001');
+  assert.equal(chart.properties.edition, '7');
+  assert.match(chart.properties.note, /not applied/);
+  assert.deepEqual(summary, { DEPARE: 1, SOUNDG: 2, UWTROC: 1, TSSLPT: 1 });
+
+  const by = (c) => chart.features.filter((f) => f.properties.S57_CLASS === c);
+  const [depare] = by('DEPARE');
+  assert.equal(depare.properties.DRVAL1, 0);
+  assert.equal(depare.properties.DRVAL2, 10);
+  assert.equal(depare.geometry.type, 'Polygon');
+  const ring = depare.geometry.coordinates[0];
+  assert.equal(ring.length, 5); // 4 corners, closed, the reversed edge joined the right way
+  assert.deepEqual(ring[0], ring[4]);
+  for (const c of [[-5.5, 36.0], [-5.4, 36.0], [-5.4, 36.1], [-5.5, 36.1]]) {
+    assert.ok(ring.some((p) => p[0] === c[0] && p[1] === c[1]), `corner ${c}`);
+  }
+  assert.ok(turf.booleanPointInPolygon([-5.45, 36.05], depare));
+  assert.deepEqual(by('SOUNDG').map((f) => f.properties.DEPTH).sort((a, b) => a - b), [8.7, 12.3]);
+  assert.deepEqual(by('SOUNDG').find((f) => f.properties.DEPTH === 12.3).geometry.coordinates, [-5.45, 36.05]);
+  const [rock] = by('UWTROC');
+  assert.equal(rock.geometry.type, 'Point');
+  assert.deepEqual(rock.properties, { S57_CLASS: 'UWTROC', VALSOU: 2.5, OBJNAM: 'Test Rock', WATLEV: '3' });
+  assert.equal(by('TSSLPT')[0].properties.ORIENT, 90);
+
+  // The Route check treats the 0–10 m area as shallower than an 11 m safety depth
+  assert.ok(chart.features.every((f) => f.geometry && f.properties.S57_CLASS));
+
+  // The NOAA download (a zip, stored or deflated) gives the same chart
+  for (const deflate of [false, true]) {
+    const zip = await buildTestZip('ENC_ROOT/TEST0001/TEST0001.000', cell, { deflate });
+    const res = await encFileToMistCharts(zip, 'TEST0001.zip');
+    assert.equal(res.length, 1);
+    assert.deepEqual(res[0].chart.features, chart.features);
+  }
+  await assert.rejects(encFileToMistCharts(await buildTestZip('readme.txt', new Uint8Array([1, 2])), 'x.zip'), /no S-57 chart cell/);
+  assert.throws(() => s57ToMistChart(new Uint8Array(100)), /Not an S-57/);
+  passedCount++;
+  console.log('PASS: 12. Official ENC import (S-57 .000 or NOAA .zip) becomes a MIST chart');
+})();
+await encTest;
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

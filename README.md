@@ -57,6 +57,26 @@ Open **Data & Library → JSON Library & Backups** in the left toolbar to:
   - a tinted separation zone and magenta light flares.
 - When a scenario is loaded, the view is limited to the chart's data coverage, so the edge of
   the chart data never shows on screen.
+- The Gibraltar chart is a **simplified training chart**, not an official one.
+- Display categories follow IHO S-52: **Base** (land, depths and safety contour, dangers, TSS),
+  **Standard** (+ lights, buoys, beacons), **All** (+ spot soundings).
+- Outside the loaded chart, the world map shows faint **overview depths** (Natural Earth
+  bathymetry, public domain, bundled in `js/data/world-bathymetry.geojson`, works offline).
+  They are cut away over the chart and never used by the Route check. Not for navigation.
+
+### Importing an official ENC (e.g. free NOAA charts)
+1. Download a cell from NOAA (https://charts.noaa.gov/ENCs/ENCs.shtml), e.g. `US3WA01M.zip`
+   (Strait of Juan de Fuca approaches).
+2. In MIST: **JSON Library → Charts → Upload chart** and pick the `.zip` as downloaded, or the
+   `.000` file inside it.
+3. MIST converts it (in the browser, offline, `js/enc/s57Reader.js`) and adds it to the library.
+   Depth areas, contours, soundings, rocks, wrecks, obstructions, lights, buoys, beacons and the
+   traffic separation scheme (with lane directions) are kept, so the Route check works on it.
+
+Only the **base edition** is read: NOAA's update files (`.001`, `.002`, …) are not applied, and the
+chart notes its edition and issue date. A converted chart must stay under the library's 15 MB limit;
+choose a larger-scale (smaller area) cell if it doesn't. MIST is a training tool, not a
+type-approved ECDIS: imported charts are for training, not navigation.
 
 ## Tests
 ```

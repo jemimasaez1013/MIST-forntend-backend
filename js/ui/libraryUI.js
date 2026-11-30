@@ -119,8 +119,12 @@ function renderToolbar() {
     return;
   }
   const label = LIBRARY_KIND_LABELS[activeTab];
+  const uploadLabel = activeTab === "charts" ? "Upload chart (.geojson or ENC .000 / .zip)" : `Upload ${label} (.json)`;
+  const uploadTitle = activeTab === "charts"
+    ? "A GeoJSON chart, or an official S-57 ENC: the .000 cell or the .zip as downloaded (e.g. free NOAA ENCs from charts.noaa.gov)"
+    : "";
   bar.innerHTML = `
-    <button type="button" class="btn btn-primary btn-sm" data-lib-action="upload">Upload ${escapeHtml(label)} (.json)</button>
+    <button type="button" class="btn btn-primary btn-sm" data-lib-action="upload" title="${escapeHtml(uploadTitle)}">${escapeHtml(uploadLabel)}</button>
     <button type="button" class="btn btn-sm" data-lib-action="save-current">Save current ${escapeHtml(label.toLowerCase())} to library</button>
     <button type="button" class="btn btn-sm" data-lib-action="refresh">Refresh</button>
   `;
@@ -263,8 +267,38 @@ function pickFile(kind, replaceId = null) {
   uploadMode = { kind, replaceId };
   const input = document.getElementById("libraryFileInput");
   if (!input) return;
-  input.accept = kind === "charts" ? ".json,.geojson" : ".json";
+  // Charts also take an official S-57 ENC: the .000 cell or the .zip as downloaded (e.g. from NOAA)
+  input.accept = kind === "charts" ? ".json,.geojson,.000,.zip" : ".json";
   input.click();
+}
+
+const ENC_MAX_BYTES = 60 * 1024 * 1024;
+
+/** Converts an ENC upload (.000 / .zip) to MIST charts and adds each one to the library. */
+async function importEncCharts(file, replaceId) {
+  if (file.size > ENC_MAX_BYTES) throw new Error(`"${file.name}" is larger than ${ENC_MAX_BYTES / 1024 / 1024} MB.`);
+  setStatus(`Reading the ENC chart "${file.name}"…`, "info");
+  const { encFileToMistCharts } = await import("../enc/s57Reader.js");
+  const results = await encFileToMistCharts(await file.arrayBuffer(), file.name);
+  if (replaceId && results.length !== 1) throw new Error(`"${file.name}" holds ${results.length} chart cells; replace needs exactly one.`);
+  const added = [];
+  for (const { chart, summary } of results) {
+    const size = new Blob([JSON.stringify(chart)]).size;
+    if (size > LIBRARY_MAX_BYTES) {
+      throw new Error(`${chart.name} is ${(size / 1024 / 1024).toFixed(1)} MB after conversion, over the ${LIBRARY_MAX_BYTES / 1024 / 1024} MB limit. Use a larger-scale (smaller area) cell.`);
+    }
+    const label = `${chart.name}.geojson`;
+    const item = replaceId
+      ? await libraryApi.update("charts", replaceId, chart, label)
+      : await libraryApi.create("charts", chart, label);
+    const n = (k) => summary[k] || 0;
+    added.push(
+      `"${item.title}": ${n("DEPARE")} depth areas, ${n("DEPCNT")} contours, ${n("SOUNDG")} soundings, ` +
+      `${n("UWTROC") + n("WRECKS") + n("OBSTRN")} dangers, ${n("TSSLPT")} traffic lanes`
+    );
+  }
+  setStatus(`Imported ${added.join("; ")}. Base edition only: NOAA update files are not applied. For training, not navigation.`, "success");
+  toast(results.length === 1 ? `Added ENC chart "${results[0].chart.name}" to the library.` : `Added ${results.length} ENC charts to the library.`, "success");
 }
 
 async function handleFileChosen(file) {
@@ -272,6 +306,12 @@ async function handleFileChosen(file) {
   uploadMode = { kind: null, replaceId: null };
   if (!file) return;
   try {
+    if (kind === "charts" && /\.(000|zip)$/i.test(file.name)) {
+      if (replaceId && !window.confirm(`Replace "${replaceId}" with the chart in "${file.name}"? The previous version is kept in data/library/.versions.`)) return;
+      await importEncCharts(file, replaceId);
+      await renderList();
+      return;
+    }
     const content = await readFileAsJson(file);
     if (kind === "__sessions__") {
       const overwrite = Boolean(document.getElementById("libraryImportOverwrite")?.checked);

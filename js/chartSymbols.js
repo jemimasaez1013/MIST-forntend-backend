@@ -118,6 +118,9 @@ export function computeDepthContourLines(chartData, { maxDepth = 50 } = {}) {
     (Math.abs(a[1] - maxY) < tol && Math.abs(b[1] - maxY) < tol);
 
   const out = [];
+  // A chart with its own contour lines (an ENC import) uses those; otherwise they are traced
+  // from the depth-area edges, which would only draw the same lines twice.
+  const hasDepcnt = features.some((f) => f?.properties?.S57_CLASS === "DEPCNT");
   for (const f of features) {
     const cls = f?.properties?.S57_CLASS;
     const g = f?.geometry;
@@ -126,7 +129,7 @@ export function computeDepthContourLines(chartData, { maxDepth = 50 } = {}) {
       out.push({ type: "Feature", properties: { ...f.properties }, geometry: g });
       continue;
     }
-    if (cls !== "DEPARE") continue;
+    if (cls !== "DEPARE" || hasDepcnt) continue;
     const d1 = Number(f.properties?.DRVAL1);
     if (isFinite(d1) && d1 >= maxDepth) continue;
     const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];

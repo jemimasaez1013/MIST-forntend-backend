@@ -40,6 +40,12 @@ export const CHART_LAYER_GROUPS = {
  *  - All (All Other): Standard plus spot soundings.
  * The Layers panel can still switch a group off; a category never switches one on that it excludes.
  */
+// Buoys and beacons (lights are drawn separately as flares). ENC imports bring all of these.
+const ATON_CLASSES = [
+  "BOYSAW", "BOYLAT", "BOYCAR", "BOYSPP", "BOYISD", "BOYINB",
+  "BCNLAT", "BCNCAR", "BCNSPP", "BCNISD", "BCNSAW", "PILBOP",
+];
+
 export const DISPLAY_CATEGORY_GROUPS = {
   base: ["land", "depthAreas", "depthContours", "hazards", "tss"],
   standard: ["land", "depthAreas", "depthContours", "hazards", "tss", "atons"],
@@ -1215,9 +1221,10 @@ export function setupChartSourcesAndLayers() {
     ],
     paint: {
       // never shrinks below a clear dot when zoomed out: dangers must stay visible at every scale
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 12, 9],
+      // (smaller when a chart has many, as an ENC with hundreds of charted rocks does)
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 2.5, 9, 5, 12, 7, 14, 9],
+      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 9, 1.5, 12, 2],
       "circle-color": dayPal.hazard,
-      "circle-stroke-width": 2,
       "circle-stroke-color": "#ffffff",
     },
   });
@@ -1226,24 +1233,27 @@ export function setupChartSourcesAndLayers() {
     id: "atons-circles",
     type: "circle",
     source: "chart-source",
-    filter: [
-      "in",
-      ["get", "S57_CLASS"],
-      ["literal", ["BOYSAW", "BOYLAT", "BOYCAR", "PILBOP"]],
-    ],
+    filter: ["in", ["get", "S57_CLASS"], ["literal", ATON_CLASSES]],
     paint: {
-      "circle-radius": 6,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 4.5, 12, 6],
+      // Charted colour first (S-57 COLOUR: 1 white, 2 black, 3 red, 4 green, 6 yellow), then by type
       "circle-color": [
-        "case",
-        ["==", ["get", "S57_CLASS"], "BOYSAW"],
-        "#C82333",
-        ["==", ["get", "S57_CLASS"], "PILBOP"],
-        "#0284c7",
-        ["==", ["get", "S57_CLASS"], "BOYCAR"],
-        "#D97735",
-        ["==", ["get", "S57_CLASS"], "LIGHT"],
-        "#D97735",
-        "#0d9488",
+        "match",
+        ["slice", ["to-string", ["coalesce", ["get", "COLOUR"], ""]], 0, 1],
+        "3", "#C82333",
+        "4", "#15803d",
+        "6", "#eab308",
+        "2", "#1f2937",
+        [
+          "case",
+          ["==", ["get", "S57_CLASS"], "BOYSAW"],
+          "#C82333",
+          ["==", ["get", "S57_CLASS"], "PILBOP"],
+          "#0284c7",
+          ["in", ["get", "S57_CLASS"], ["literal", ["BOYCAR", "BCNCAR"]]],
+          "#D97735",
+          "#0d9488",
+        ],
       ],
       "circle-stroke-width": 2,
       "circle-stroke-color": "#ffffff",
@@ -2668,7 +2678,7 @@ export function syncChartLabelsFilter() {
     hiddenClasses.push("WRECKS", "UWTROC", "OBSTRN");
   }
   if (!isGroupShown("atons")) {
-    hiddenClasses.push("LIGHT", "BOYSAW", "BOYLAT", "BOYCAR", "PILBOP");
+    hiddenClasses.push("LIGHT", ...ATON_CLASSES);
   }
   map.setFilter("chart-labels", [
     "all",

@@ -57,8 +57,10 @@ function writeFileAtomic(filePath, text) {
   }
 }
 
-function serialize(content) {
-  const text = JSON.stringify(content, null, 2) + "\n";
+// Scenarios and rubrics are saved indented (people read them); charts compactly: indenting thousands
+// of coordinates would triple an imported ENC chart and push it past the size limit.
+function serialize(content, kind = "") {
+  const text = (kind === "charts" ? JSON.stringify(content) : JSON.stringify(content, null, 2)) + "\n";
   if (Buffer.byteLength(text, "utf8") > LIBRARY_MAX_BYTES) {
     throw new LibraryError(
       413,
@@ -166,7 +168,7 @@ export function createLibraryStore(dataDir) {
 
     create(kind, content, fileName = "") {
       const v = requireValid(kind, content, fileName);
-      const text = serialize(content);
+      const text = serialize(content, kind);
       const id = uniqueId(kind, v.title);
       writeFileAtomic(itemPath(kind, id), text);
       return describe(kind, id, itemPath(kind, id));
@@ -176,7 +178,7 @@ export function createLibraryStore(dataDir) {
       const p = itemPath(kind, id);
       if (!fs.existsSync(p)) throw new LibraryError(404, "NOT_FOUND", "Library item not found.");
       requireValid(kind, content, fileName);
-      const text = serialize(content);
+      const text = serialize(content, kind);
       const versionFile = path.join(versionsDir, kind, id, `${Date.now()}.json`);
       fs.mkdirSync(path.dirname(versionFile), { recursive: true });
       fs.copyFileSync(p, versionFile);
