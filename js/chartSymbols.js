@@ -149,9 +149,17 @@ export function computeDepthContourLines(chartData, { maxDepth = 50 } = {}) {
       }
     }
     if (lines.length) {
+      // A depth area's seaward edge is where the water reaches its deeper limit (DRVAL2), so that is
+      // the contour's value (S-57 VALDCO) printed along the line; DRVAL1 still drives the colouring.
+      const d2 = Number(f.properties?.DRVAL2);
       out.push({
         type: "Feature",
-        properties: { S57_CLASS: "DEPCNT", DRVAL1: f.properties?.DRVAL1, VALDCO: f.properties?.DRVAL1 },
+        properties: {
+          S57_CLASS: "DEPCNT",
+          DRVAL1: f.properties?.DRVAL1,
+          DRVAL2: f.properties?.DRVAL2,
+          VALDCO: isFinite(d2) ? d2 : f.properties?.DRVAL1,
+        },
         geometry: { type: "MultiLineString", coordinates: lines },
       });
     }

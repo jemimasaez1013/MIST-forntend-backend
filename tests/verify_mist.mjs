@@ -581,6 +581,9 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
       assert.equal(alongEdge, false);
     }
   }
+  // Each contour is labelled with the depth at its seaward edge (the band's deeper limit, DRVAL2)
+  const contourValues = computeDepthContourLines(chart).features.map((f) => f.properties.VALDCO).sort((a, b) => a - b);
+  assert.deepEqual([...new Set(contourValues)], [10, 20]);
 
   // View limits are clamped to the chart coverage (old wider scenario bounds included)
   const clamped = clampBoundsToChartCoverage([[-6.15, 35.65], [-4.95, 36.32]], chart);

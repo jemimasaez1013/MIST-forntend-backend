@@ -23,7 +23,7 @@ import {
  */
 export const CHART_LAYER_GROUPS = {
   depthAreas: ["depth-areas-fill"],
-  depthContours: ["depth-areas-outline", "depth-areas-labels"],
+  depthContours: ["depth-areas-outline", "depth-contour-labels", "depth-areas-labels"],
   soundings: ["soundings-labels"],
   atons: ["atons-circles", "lights-flare"],
   hazards: ["hazards-wrecks-circles"],
@@ -1025,6 +1025,31 @@ export function setupChartSourcesAndLayers() {
       "line-width": 0.8,
     },
   });
+  // Contour values printed along the lines (paper-chart style), readable from the widest zoom
+  map.addLayer({
+    id: "depth-contour-labels",
+    type: "symbol",
+    source: "depth-contours-source",
+    filter: ["has", "VALDCO"],
+    layout: {
+      "symbol-placement": "line",
+      "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 9, 220, 13, 420],
+      "text-field": [
+        "number-format",
+        ["to-number", ["get", "VALDCO"]],
+        { "min-fraction-digits": 0, "max-fraction-digits": 1 },
+      ],
+      "text-font": ["Noto Sans Bold"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 13, 11.5],
+      "text-keep-upright": true,
+      "text-padding": 2,
+    },
+    paint: {
+      "text-color": dayPal.contour,
+      "text-halo-color": "rgba(255, 255, 255, 0.9)",
+      "text-halo-width": 1.6,
+    },
+  });
 
   // 2. LOCAL SCENARIO VECTOR LAND AREAS (LNDARE) - SOLID OPAQUE S-52 FILL
   map.addLayer({
@@ -1134,7 +1159,8 @@ export function setupChartSourcesAndLayers() {
       ["literal", ["WRECKS", "UWTROC", "OBSTRN"]],
     ],
     paint: {
-      "circle-radius": 9,
+      // never shrinks below a clear dot when zoomed out: dangers must stay visible at every scale
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 12, 9],
       "circle-color": dayPal.hazard,
       "circle-stroke-width": 2,
       "circle-stroke-color": "#ffffff",
@@ -1242,9 +1268,14 @@ export function setupChartSourcesAndLayers() {
         ],
       ],
       "text-font": ["Noto Sans Regular"],
-      "text-size": 10.5,
+      // readable at the widest exercise zoom, and the shallowest soundings win when labels collide
+      "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 12, 10.5, 14, 11.5],
+      "symbol-sort-key": [
+        "to-number",
+        ["coalesce", ["get", "DEPTH"], ["get", "VALSOU"], ["get", "DRVAL1"], 0],
+      ],
       "text-anchor": "center",
-      "text-padding": 6,
+      "text-padding": 2,
       "text-allow-overlap": false,
     },
     paint: {
@@ -1313,6 +1344,13 @@ export function setupChartSourcesAndLayers() {
       "text-max-width": 12,
       "text-padding": 4,
       "text-allow-overlap": false,
+      // danger names (shoals, rocks, wrecks) are placed first so they survive label collisions
+      "symbol-sort-key": [
+        "case",
+        ["in", ["get", "S57_CLASS"], ["literal", ["WRECKS", "UWTROC", "OBSTRN"]]],
+        0,
+        1,
+      ],
     },
     paint: {
       "text-color": [
@@ -2298,20 +2336,21 @@ export function applyDepthRecolor() {
   map.setPaintProperty("depth-areas-fill", "fill-opacity", 1);
   if (map.getLayer("depth-areas-outline")) {
     map.setPaintProperty("depth-areas-outline", "line-color", pal.contour);
-    // Heavier line on shallower-than-safety-depth contours so the safety contour stands out
+    // Heavier line on shallower-than-safety-depth contours so the safety contour stands out; both
+    // a little thicker when zoomed out so the contours still read at the widest exercise scale
+    const isSafetySide = [
+      "<",
+      ["to-number", ["coalesce", ["get", "DRVAL1"], ["get", "VALDCO"], safetyDepth]],
+      safetyDepth,
+    ];
     map.setPaintProperty("depth-areas-outline", "line-width", [
-      "case",
-      [
-        "<",
-        [
-          "to-number",
-          ["coalesce", ["get", "DRVAL1"], ["get", "VALDCO"], safetyDepth],
-        ],
-        safetyDepth,
-      ],
-      1.4,
-      0.7,
+      "interpolate", ["linear"], ["zoom"],
+      9, ["case", isSafetySide, 1.8, 1.0],
+      13, ["case", isSafetySide, 1.5, 0.8],
     ]);
+  }
+  if (map.getLayer("depth-contour-labels")) {
+    map.setPaintProperty("depth-contour-labels", "text-color", pal.contour);
   }
   refreshTssArrows();
   registerChartIcons(map, pal);
