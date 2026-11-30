@@ -585,9 +585,15 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
       assert.equal(alongEdge, false);
     }
   }
-  // Each contour is labelled with the depth at its seaward edge (the band's deeper limit, DRVAL2)
+  // The Gibraltar chart carries its own contour lines (EMODnet): those are drawn, with their values
   const contourValues = computeDepthContourLines(chart).features.map((f) => f.properties.VALDCO).sort((a, b) => a - b);
-  assert.deepEqual([...new Set(contourValues)], [10, 20]);
+  assert.deepEqual([...new Set(contourValues)], [5, 10, 20, 50, 100, 200, 500]);
+  // A chart with depth areas only: contours are traced from them, each labelled with the depth at
+  // its seaward edge (the band's deeper limit, DRVAL2)
+  const areasOnly = { type: 'FeatureCollection', features: chart.features.filter((f) => f.properties.S57_CLASS !== 'DEPCNT') };
+  const traced = computeDepthContourLines(areasOnly).features;
+  assert.ok(traced.length > 0);
+  for (const f of traced) assert.equal(f.properties.VALDCO, f.properties.DRVAL2);
 
   // World overview depths (bundled, offline) are cut away over the exercise chart, so they never
   // sit under or contradict its depths; elsewhere they are kept as they are

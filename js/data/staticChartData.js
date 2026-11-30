@@ -4,6 +4,8 @@
  * default map constraints, baseline scenario templates, and declarative instructor rubric presets.
  */
 
+import { GIBRALTAR_DETAIL_FEATURES } from "./gibraltarChartDetail.js";
+
 export const S52_PALETTES = {
   day: {
     // Day map colours: sky-blue sea, sage-green land, dark teal coastline (user's reference map).
@@ -773,6 +775,16 @@ export const GIBRALTAR_CHART_GEOJSON = {
     },
   ],
 };
+
+// Detail from free real data (js/data/gibraltarChartDetail.js): EMODnet Bathymetry depth areas,
+// contours and spot soundings replace the simplified depth bands and hand-placed soundings above;
+// OpenSeaMap lights, buoys, beacons and wrecks are added. The real coastline, the TSS (and so the
+// ESTI-MAR 0065 scoring), the TSS gate buoy, Tarifa and Europa Point lights and the named shoals stay.
+GIBRALTAR_CHART_GEOJSON.name = "Strait of Gibraltar (training chart: EMODnet depths, OpenSeaMap seamarks)";
+GIBRALTAR_CHART_GEOJSON.features = [
+  ...GIBRALTAR_CHART_GEOJSON.features.filter((f) => !["DEPARE", "SOUNDG"].includes(f.properties.S57_CLASS)),
+  ...GIBRALTAR_DETAIL_FEATURES,
+];
 
 export const DEFAULT_MAP_CONSTRAINTS = {
   minZoom: 3,

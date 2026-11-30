@@ -57,7 +57,11 @@ Open **Data & Library → JSON Library & Backups** in the left toolbar to:
   - a tinted separation zone and magenta light flares.
 - When a scenario is loaded, the view is limited to the chart's data coverage, so the edge of
   the chart data never shows on screen.
-- The Gibraltar chart is a **simplified training chart**, not an official one.
+- The Gibraltar chart is a **training chart, not an official one**. Its depth areas, contours
+  (5–500 m) and spot soundings are built from **EMODnet Bathymetry** (EMODnet Bathymetry
+  Consortium, CC-BY 4.0), and its lights, buoys, beacons and wrecks come from **OpenSeaMap**
+  (© OpenStreetMap contributors, ODbL); see `js/data/gibraltarChartDetail.js`. Its TSS, the TSS
+  gate buoy, Tarifa and Europa Point lights and the two named shoals are MIST's own.
 - Display categories follow IHO S-52: **Base** (land, depths and safety contour, dangers, TSS),
   **Standard** (+ lights, buoys, beacons), **All** (+ spot soundings).
 - Outside the loaded chart, the world map shows faint **overview depths** (Natural Earth
