@@ -614,9 +614,15 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   const far = world.features.filter((f) => { const b = turf.bbox(f); return b[0] > 100; }).length;
   assert.equal(masked.features.filter((f) => { const b = turf.bbox(f); return b[0] > 100; }).length, far);
 
-  // View limits are clamped to the chart coverage (old wider scenario bounds included)
-  const clamped = clampBoundsToChartCoverage([[-6.15, 35.65], [-4.95, 36.32]], chart);
+  // View limits are clamped to the chart coverage: wider bounds shrink to it, bounds inside it stay
+  const clamped = clampBoundsToChartCoverage([[minX - 0.5, minY - 0.5], [maxX + 0.5, maxY + 0.5]], chart);
   assert.deepEqual(clamped, [[minX, minY], [maxX, maxY]]);
+  assert.deepEqual(clampBoundsToChartCoverage([[-6.15, 35.65], [-4.95, 36.32]], chart), [[-6.15, 35.65], [-4.95, 36.32]]);
+  // ESTI-MAR 0065's view is locked to its chart: fully zoomed out it shows the chart and nothing past it
+  const estiBounds = ESTI_MAR_0065_TEMPLATE_SCENARIO.mapConstraints.maxBounds;
+  assert.ok(Math.abs(estiBounds[0][0] - minX) < 0.001 && Math.abs(estiBounds[1][0] - maxX) < 0.001
+    && Math.abs(estiBounds[0][1] - minY) < 0.001 && Math.abs(estiBounds[1][1] - maxY) < 0.001);
+  assert.notEqual(ESTI_MAR_0065_TEMPLATE_SCENARIO.mapConstraints.showBeyondChart, true);
   // A scenario elsewhere (no overlap) keeps its own bounds
   assert.deepEqual(clampBoundsToChartCoverage([[120, 10], [121, 11]], chart), [[120, 10], [121, 11]]);
   // A scenario can ask to show the area around its chart: its own bounds are then kept
