@@ -1110,6 +1110,18 @@ export function centerMapOnFeaturesOrScenario(scenario, chartGeoJson, constraint
 
   const fitMaxZoom = resolvedConstraints?.maxZoom || 16;
 
+  // A scenario's own starting view (mapView: the instructor's chosen centre and zoom) wins over
+  // fitting its start, destination and landmarks
+  if (scenario?.mapView && Array.isArray(scenario.mapView.center)) {
+    let targetZoom = scenario.mapView.zoom || 10.6;
+    if (resolvedConstraints) {
+      targetZoom = Math.max(resolvedConstraints.minZoom, Math.min(resolvedConstraints.maxZoom, targetZoom));
+    }
+    map.flyTo({ center: scenario.mapView.center, zoom: targetZoom, duration: 800 });
+    if (scenario.isLoaded) scheduleScenarioConstraintLock(resolvedConstraints);
+    return;
+  }
+
   if (scenario) {
     const scenarioBounds = buildScenarioFitBounds(scenario);
     if (!scenarioBounds.isEmpty()) {

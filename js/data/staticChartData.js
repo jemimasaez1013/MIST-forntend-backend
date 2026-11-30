@@ -1098,7 +1098,8 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
   scenarioId: "ESTI-MAR-0065-GIBRALTAR-WB",
   title: "ESTI-MAR 0065: Gibraltar Strait Westbound (M/V SUNSHINE)",
   chartRegion: "gibraltar",
-  mapView: { center: [-5.48, 36.01], zoom: 10.6 },
+  // Opening view and Center Chart (F): the strait from Tarifa to the TSS entrance (about 1:594,000)
+  mapView: { center: [-5.59, 35.985], zoom: 9.66 },
   mapConstraints: {
     minZoom: 8,
     maxZoom: 15,

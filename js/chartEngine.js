@@ -3249,6 +3249,14 @@ export function fitRouteInView() {
     ? State.activeMapConstraints.maxZoom
     : 16;
 
+  // Center Chart (F) returns a scenario to its own starting view (mapView), if it has one
+  const view = State.currentScenario?.isLoaded ? State.currentScenario.mapView : null;
+  if (view && Array.isArray(view.center)) {
+    const minZoom = State.activeMapConstraints?.isScenarioLocked ? State.activeMapConstraints.minZoom : 0;
+    map.flyTo({ center: view.center, zoom: Math.max(minZoom, Math.min(maxZoom, view.zoom || 10.6)), duration: 800 });
+    return;
+  }
+
   if (State.currentScenario?.isLoaded) {
     const scenarioBounds = buildScenarioFitBounds(State.currentScenario);
     if (!scenarioBounds.isEmpty()) {
