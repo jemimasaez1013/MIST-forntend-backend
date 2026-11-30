@@ -1101,13 +1101,13 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
   // Opening view and Center Chart (F): the strait from Tarifa to the TSS entrance (about 1:594,000)
   mapView: { center: [-5.59, 35.985], zoom: 9.66 },
   mapConstraints: {
-    minZoom: 8,
+    // Locked to the exercise's main view: no zooming out past it, no panning past its edges
+    // (the strait from Punta de Gracia to Gibraltar and Ceuta). The chart's depths reach further.
+    minZoom: 9.66,
     maxZoom: 15,
-    // Locked to the Gibraltar chart's coverage (its EMODnet depths run 6°27'W–4°33'W,
-    // 35°37'N–36°23'N): fully zoomed out, the chart fills the screen and can't be dragged away.
     maxBounds: [
-      [-6.449, 35.621],
-      [-4.551, 36.379],
+      [-6.26, 35.74],
+      [-4.93, 36.23],
     ],
   },
   instructions:
