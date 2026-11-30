@@ -4755,3 +4755,28 @@ body.theme-day .top-limit-val { color: #0369a1; }
   }
   .welcome-screen:not(.is-creating) .welcome-mode-hint { display: none; }
 }
+
+/* Switch animation: a white thumb slides (and resizes) under the chosen option */
+.welcome-mode { position: relative; isolation: isolate; }
+.welcome-mode-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--thumb-w, 0px);
+  transform: translateX(var(--thumb-x, 3px));
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  z-index: -1;
+  transition: transform 0.32s cubic-bezier(0.34, 1.36, 0.64, 1), width 0.32s cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+.welcome-mode.is-ready .welcome-mode-opt[aria-checked="true"] { background: transparent; box-shadow: none; }
+.welcome-mode-opt { transition: color 0.25s ease, transform 0.12s ease; }
+.welcome-mode-opt:active { transform: scale(0.96); }
+.welcome-mode-opt svg { transition: transform 0.32s ease; }
+.welcome-mode-opt[aria-checked="true"] svg { transform: scale(1.12); }
+.welcome-mode:not(.is-ready) .welcome-mode-thumb { visibility: hidden; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-mode-thumb, .welcome-mode-opt, .welcome-mode-opt svg { transition: none; }
+}

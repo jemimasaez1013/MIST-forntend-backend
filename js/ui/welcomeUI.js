@@ -553,6 +553,18 @@ export async function showInstructorResults() {
 function syncModeSwitch(instructor) {
   $("welcomeModeTrainee")?.setAttribute("aria-checked", String(!instructor));
   $("welcomeManageBtn")?.setAttribute("aria-checked", String(Boolean(instructor)));
+  placeModeThumb();
+}
+
+/** Moves the switch's white thumb under the chosen option (CSS animates the slide). */
+function placeModeThumb() {
+  const sw = $("welcomeModeSwitch");
+  const on = sw?.querySelector('.welcome-mode-opt[aria-checked="true"]');
+  if (!sw || !on || !on.offsetWidth) return; // hidden (welcome closed): placed when shown
+  sw.style.setProperty("--thumb-x", `${on.offsetLeft}px`);
+  sw.style.setProperty("--thumb-w", `${on.offsetWidth}px`);
+  // first placement without a slide in from the left
+  if (!sw.classList.contains("is-ready")) requestAnimationFrame(() => sw.classList.add("is-ready"));
 }
 
 async function closeManage() {
@@ -689,6 +701,7 @@ export async function showWelcome() {
   document.body.classList.add("welcome-open");
   el.hidden = false;
   cb.onOpen?.();
+  requestAnimationFrame(placeModeThumb);
 
   const current = cb.getCurrent?.() || {};
   // Closing goes back to the chart, which only makes sense once someone is signed in.
@@ -811,6 +824,9 @@ export function wireWelcome(callbacks = {}) {
   $("welcomeChangeUserBtn").addEventListener("click", () => setStage("user"));
 
   // Manage view
+  // the thumb follows layout changes (window resize, narrow/wide layout, fonts loading)
+  window.addEventListener("resize", placeModeThumb);
+  document.fonts?.ready?.then(placeModeThumb);
   // Trainee / Instructor switch: Instructor opens Manage (PIN), Trainee locks it and goes back
   $("welcomeManageBtn").addEventListener("click", () => {
     if ($("welcomeManageView").hidden) openManage();
