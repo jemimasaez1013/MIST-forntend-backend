@@ -1088,13 +1088,16 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
   chartRegion: "gibraltar",
   mapView: { center: [-5.48, 36.01], zoom: 10.6 },
   mapConstraints: {
-    minZoom: 9,
+    minZoom: 8,
     maxZoom: 15,
-    // = the Gibraltar chart's data coverage, so the chart edge is never on screen
+    // Like JDF 01: the view reaches past the Gibraltar chart (Cádiz and Tangier to Málaga), with
+    // the background map and the offline overview depths around it. Chart data covers
+    // [-5.92, 35.72]–[-5.1, 36.22] only; the exercise route stays inside it.
     maxBounds: [
-      [-5.92, 35.72],
-      [-5.1, 36.22],
+      [-6.8, 35.3],
+      [-4.4, 36.8],
     ],
+    showBeyondChart: true,
   },
   instructions:
     "Plan a safe westbound passage for M/V SUNSHINE through the Strait of Gibraltar from Initial Position (36°05.6'N, 005°12.0'W) at 10.0 knots, departing 10:00H. Plot WP 1 at Initial Position, WP 2 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 3 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 3 inside the Westbound TSS on course 270°T (±1°). Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
