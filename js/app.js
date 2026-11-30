@@ -1077,18 +1077,24 @@ function getInstructorResults() {
   return startedAttemptRecords()
     .map((r) => {
       const a = r.isSubmitted ? r.assessmentResult : null;
-      const left = !r.isSubmitted && r.deadlineAtMs ? Math.max(0, Math.round((r.deadlineAtMs - now) / 60000)) : null;
+      const msLeft = !r.isSubmitted && r.deadlineAtMs ? r.deadlineAtMs - now : null;
+      // status: passed / failed (submitted), running (time left), timeup (time ran out, never submitted:
+      // it is submitted automatically the next time that trainee opens it)
+      const status = a ? (a.passed ? 'passed' : 'failed') : msLeft !== null && msLeft <= 0 ? 'timeup' : 'running';
+      const title = r.scenario?.title || r.scenarioId;
       return {
         slot: attemptSlot(r.scenarioId, r.candidate),
         traineeName: r.candidate?.traineeName || '',
         traineeId: r.candidate?.studentId || '',
-        exerciseTitle: r.scenario?.title || r.scenarioId,
+        exerciseTitle: title,
+        exerciseCode: String(title).split(':')[0].trim() || title,
         submittedAtMs: r.isSubmitted ? (r.submittedAtMs || r.savedAtMs) : null,
+        startedAtMs: r.startedAtMs || null,
         sortAtMs: r.submittedAtMs || r.startedAtMs || r.savedAtMs || 0,
         submitted: Boolean(a),
-        scoreText: a
-          ? (a.mode === 'raw' ? (a.passed ? 'Pass' : 'Not yet') : `${a.score} / ${a.maxScore}`)
-          : (left !== null ? `In progress · ${left} min left` : 'In progress'),
+        status,
+        minutesLeft: status === 'running' && msLeft !== null ? Math.max(1, Math.ceil(msLeft / 60000)) : null,
+        scoreText: a ? (a.mode === 'raw' ? (a.passed ? 'Pass' : 'Not yet') : `${a.score} / ${a.maxScore}`) : '',
         passed: Boolean(a?.passed)
       };
     })

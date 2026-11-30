@@ -953,7 +953,17 @@
                 <button type="button" role="tab" class="manage-tab" data-tab="trainees" aria-selected="false">Trainees <span class="manage-count" id="manageTraineeCount"></span></button>
                 <button type="button" role="tab" class="manage-tab" data-tab="scenarios" aria-selected="false">Scenarios <span class="manage-count" id="manageScenarioCount"></span></button>
               </div>
-              <input type="search" id="manageSearch" class="form-input welcome-input" autocomplete="off" placeholder="Search…" aria-controls="manageList" />
+              <div class="manage-tools">
+                <input type="search" id="manageSearch" class="form-input welcome-input" autocomplete="off" placeholder="Search…" aria-controls="manageList" />
+                <select id="manageStatusFilter" class="form-input manage-filter" aria-label="Show results with status">
+                  <option value="all">All statuses</option>
+                  <option value="submitted">Submitted</option>
+                  <option value="passed">Passed</option>
+                  <option value="failed">Not yet competent</option>
+                  <option value="running">In progress</option>
+                  <option value="timeup">Time up · not submitted</option>
+                </select>
+              </div>
               <ul id="manageList" class="welcome-list manage-list" aria-live="polite"></ul>
               <p class="manage-note" id="manageNote"></p>
               <div class="welcome-error" id="manageError" role="alert" hidden></div>

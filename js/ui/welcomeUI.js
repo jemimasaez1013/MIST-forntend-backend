@@ -25,8 +25,6 @@ let pinMode = "enter"; // 'enter' | 'create'
 let results = []; // submitted attempts, for the instructor
 let openingResult = false; // hiding the welcome screen to show a result keeps Manage unlocked
 
-const TRASH_ICON =
-  '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
 const userKey = (u) => `${u.name.toLowerCase()}|${(u.id || "").toLowerCase()}`;
 
 const $ = (id) => document.getElementById(id);
@@ -307,110 +305,152 @@ function fmtDateTime(ms) {
   return `${fmtDate(ms)} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
 
+// Status pill text and colour for an attempt in the Results table
+const RESULT_STATUS = {
+  passed: { cls: "is-pass", text: (r) => `${r.scoreText} · Passed` },
+  failed: { cls: "is-fail", text: (r) => `${r.scoreText} · Not yet` },
+  running: { cls: "is-running", text: (r) => (r.minutesLeft ? `In progress · ${r.minutesLeft} min` : "In progress") },
+  timeup: { cls: "is-timeup", text: () => "Time up · not submitted" },
+};
+
+function attemptsOf(u) {
+  const k = userKey(u);
+  return results.filter((r) => `${String(r.traineeName).toLowerCase()}|${String(r.traineeId).toLowerCase()}` === k).length;
+}
+
 function manageRows() {
   if (manageTab === "results") {
-    return results.map((r) => ({
-      key: `r:${r.slot}`,
-      title: r.traineeName || "No trainee",
-      sub: [r.traineeId, r.exerciseTitle, r.submittedAtMs ? `submitted ${fmtDateTime(r.submittedAtMs)}` : ""].filter(Boolean).join(" · "),
-      score: r.scoreText,
-      passed: r.passed,
-      submitted: r.submitted,
-      slot: r.slot,
-      action: "Retry",
-      question: r.submitted
-        ? `Let <strong>${escapeHtml(r.traineeName || "this trainee")}</strong> take it again? This result leaves the list; it stays in Backups.`
-        : `Restart <strong>${escapeHtml(r.traineeName || "this trainee")}</strong>'s attempt? Their route so far is cleared; it stays in Backups.`,
+    const filter = $("manageStatusFilter")?.value || "all";
+    return results
+      .filter((r) => filter === "all" || (filter === "submitted" ? r.submitted : r.status === filter))
+      .map((r) => ({
+        key: `r:${r.slot}`,
+        title: r.traineeName || "No trainee",
+        search: [r.traineeName, r.traineeId, r.exerciseTitle].join(" "),
+        r,
+        question: r.submitted
+          ? `Let <strong>${escapeHtml(r.traineeName || "this trainee")}</strong> take ${escapeHtml(r.exerciseCode)} again? This result leaves the list; it stays in Backups.`
+          : `Restart <strong>${escapeHtml(r.traineeName || "this trainee")}</strong>'s ${escapeHtml(r.exerciseCode)} attempt? Their route so far is cleared; it stays in Backups.`,
+      }));
+  }
+  if (manageTab === "trainees") {
+    return users.map((u) => ({
+      key: `u:${userKey(u)}`,
+      title: u.name,
+      search: `${u.name} ${u.id || ""}`,
+      user: u,
+      action: "Remove",
+      question: `Remove <strong>${escapeHtml(u.name)}</strong> from the sign-in list? Their attempts and results are kept.`,
     }));
   }
-  return manageTab === "trainees"
-    ? users.map((u) => ({
-        key: `u:${userKey(u)}`,
-        title: u.name,
-        sub: `${u.id || "No ID"}${u.savedAtMs ? ` · last active ${fmtDate(u.savedAtMs)}` : ""}`,
-        deletable: true,
-        action: "Remove",
-        question: `Remove <strong>${escapeHtml(u.name)}</strong> from the list?`,
-        user: u,
-      }))
-    : exercises
-        .filter((ex) => ex.key !== "free" && ex.key !== "current")
-        .map((ex) => ({
-          key: ex.key,
-          title: ex.title,
-          sub: ex.subtitle,
-          deletable: Boolean(ex.deletable),
-          action: "Delete",
-          question: `Delete <strong>${escapeHtml(ex.title)}</strong>?`,
-        }));
+  return exercises
+    .filter((ex) => ex.key !== "free" && ex.key !== "current")
+    .map((ex) => ({
+      key: ex.key,
+      title: ex.title,
+      search: `${ex.title} ${ex.subtitle || ""}`,
+      ex,
+      deletable: Boolean(ex.deletable),
+      action: "Delete",
+      question: `Delete <strong>${escapeHtml(ex.title)}</strong>? It goes to the JSON Library trash.`,
+    }));
+}
+
+const MANAGE_HEADS = {
+  results: ["Trainee", "Exercise", "Status", ""],
+  trainees: ["Trainee", "Last active", "Attempts", ""],
+  scenarios: ["Exercise", "Source", "Details", ""],
+};
+const MANAGE_PLACEHOLDER = {
+  results: "Search name, ID or exercise",
+  trainees: "Search name or student ID",
+  scenarios: "Search exercises",
+};
+
+function confirmRowHtml(r, yesLabel, yesClass = "") {
+  return `<li class="welcome-list-item manage-row is-confirming" data-key="${escapeHtml(r.key)}"${r.r ? ` data-slot="${escapeHtml(r.r.slot)}"` : ""}>
+    <span class="welcome-confirm-text">${r.question}</span>
+    <span class="manage-actions">
+      <button type="button" class="manage-act is-primary welcome-confirm-yes ${yesClass}">${escapeHtml(yesLabel)}</button>
+      <button type="button" class="manage-act welcome-confirm-no">Cancel</button>
+    </span>
+  </li>`;
+}
+
+const cell = (main, sub = "", title = "") =>
+  `<span class="manage-cell"${title ? ` title="${escapeHtml(title)}"` : ""}><span class="manage-main">${escapeHtml(main)}</span>${sub ? `<span class="manage-sub">${escapeHtml(sub)}</span>` : ""}</span>`;
+
+function rowHtml(r) {
+  if (manageTab === "results") {
+    const x = r.r;
+    if (confirming === r.key) return confirmRowHtml(r, x.submitted ? "Let them retry" : "Restart", "manage-retry-yes");
+    const st = RESULT_STATUS[x.status] || RESULT_STATUS.running;
+    const when = x.submittedAtMs ? `submitted ${fmtDateTime(x.submittedAtMs)}` : x.startedAtMs ? `started ${fmtDateTime(x.startedAtMs)}` : "";
+    return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(x.slot)}">
+      ${cell(x.traineeName || "No trainee", x.traineeId)}
+      ${cell(x.exerciseCode, when, x.exerciseTitle)}
+      <span class="manage-cell"><span class="manage-pill ${st.cls}">${escapeHtml(st.text(x))}</span></span>
+      <span class="manage-actions">
+        ${x.submitted ? `<button type="button" class="manage-act is-primary manage-open" aria-label="${escapeHtml(`Open results for ${r.title}`)}">Open</button>` : ""}
+        <button type="button" class="manage-act manage-retry" aria-label="${escapeHtml(`Let ${r.title} retry`)}">Retry</button>
+      </span>
+    </li>`;
+  }
+  if (confirming === r.key) return confirmRowHtml(r, r.action, "is-danger");
+  if (manageTab === "trainees") {
+    const u = r.user;
+    const n = attemptsOf(u);
+    return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}">
+      ${cell(u.name, u.id || "No ID")}
+      ${cell(u.savedAtMs ? fmtDateTime(u.savedAtMs) : "—")}
+      ${cell(n ? `${n} attempt${n === 1 ? "" : "s"}` : "None")}
+      <span class="manage-actions"><button type="button" class="manage-act is-danger manage-delete" aria-label="${escapeHtml(`Remove ${u.name}`)}">Remove</button></span>
+    </li>`;
+  }
+  const ex = r.ex;
+  const code = String(ex.title).split(":")[0].trim();
+  const name = String(ex.title).includes(":") ? String(ex.title).split(":").slice(1).join(":").trim() : "";
+  const parts = String(ex.subtitle || "").split(" · ");
+  const source = /library/i.test(parts[0] || "") ? "JSON Library" : "Built-in";
+  const details = parts.slice(1).join(" · ") || parts[0] || "";
+  return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}">
+    ${cell(code, name, ex.title)}
+    ${cell(source)}
+    ${cell(details)}
+    <span class="manage-actions">${
+      r.deletable
+        ? `<button type="button" class="manage-act is-danger manage-delete" aria-label="${escapeHtml(`Delete ${ex.title}`)}">Delete</button>`
+        : `<span class="manage-locked" title="Built-in exercises can't be deleted">Built-in</span>`
+    }</span>
+  </li>`;
 }
 
 function renderManage() {
   document.querySelectorAll(".manage-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === manageTab)));
   $("manageResultCount").textContent = String(results.length);
   $("manageTraineeCount").textContent = String(users.length);
-  $("manageScenarioCount").textContent = String(exercises.filter((e) => e.deletable).length);
+  $("manageScenarioCount").textContent = String(exercises.filter((e) => e.key !== "free" && e.key !== "current").length);
+  $("manageSearch").placeholder = MANAGE_PLACEHOLDER[manageTab];
+  const filter = $("manageStatusFilter");
+  if (filter) filter.hidden = manageTab !== "results";
   $("manageNote").textContent =
     manageTab === "results"
-      ? "Attempts on this computer. Trainees can't see their scores. Open shows the route, score breakdown and debrief; Retry lets a trainee take the exercise again."
+      ? "Trainees can't see their scores. Open shows the route, score breakdown and debrief. Retry lets a trainee take the exercise again (the old attempt stays in Backups)."
       : manageTab === "trainees"
-        ? "Removing a trainee only hides them from the sign-in list. Their saved attempts and backups are kept, and they come back if they sign in again."
-        : "Deleted scenarios go to the JSON Library trash and can be restored from the JSON Library. Built-in exercises can't be deleted.";
+        ? "Removing a trainee only hides them from the sign-in list. Their attempts and results are kept, and they come back if they sign in again."
+        : "Deleted scenarios go to the JSON Library trash and can be restored from there. Built-in exercises can't be deleted.";
   const q = $("manageSearch").value.trim().toLowerCase();
-  const rows = manageRows().filter((r) => !q || r.title.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q));
+  const rows = manageRows().filter((r) => !q || r.search.toLowerCase().includes(q));
   const list = $("manageList");
+  list.dataset.tab = manageTab;
+  const head = `<li class="manage-row manage-head" aria-hidden="true">${MANAGE_HEADS[manageTab].map((h) => `<span>${h}</span>`).join("")}</li>`;
   if (rows.length === 0) {
-    const empty = { results: "No submitted attempts yet.", trainees: "No trainees yet.", scenarios: "No scenarios yet." }[manageTab];
-    list.innerHTML = `<li class="welcome-list-empty">${q ? "Nothing matches your search." : empty}</li>`;
+    const empty = { results: "No attempts yet.", trainees: "No trainees yet.", scenarios: "No scenarios yet." }[manageTab];
+    const filtered = q || (manageTab === "results" && filter && filter.value !== "all");
+    list.innerHTML = `${head}<li class="welcome-list-empty">${filtered ? "Nothing matches." : empty}</li>`;
     return;
   }
-  if (manageTab === "results") {
-    list.innerHTML = rows
-      .map((r) => {
-        const attrs = `data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(r.slot)}"`;
-        if (confirming === r.key) {
-          return `<li class="welcome-list-item is-confirming" ${attrs}>
-          <span class="welcome-confirm-text">${r.question}</span>
-          <button type="button" class="welcome-confirm-yes manage-retry-yes">${r.submitted ? "Let them retry" : "Restart"}</button>
-          <button type="button" class="welcome-confirm-no">Cancel</button>
-        </li>`;
-        }
-        const status = r.submitted ? (r.passed ? "is-pass" : "is-fail") : "is-running";
-        return `<li class="welcome-list-item" ${attrs}>
-        <span class="manage-item-text">
-          <span class="welcome-item-main">${escapeHtml(r.title)}</span>
-          <span class="welcome-item-sub">${escapeHtml(r.sub)}</span>
-        </span>
-        <span class="manage-score ${status}">${escapeHtml(r.score || "")}</span>
-        ${r.submitted ? `<button type="button" class="manage-open" aria-label="${escapeHtml(`Open results for ${r.title}`)}">Open</button>` : ""}
-        <button type="button" class="manage-retry" aria-label="${escapeHtml(`Let ${r.title} retry`)}">Retry</button>
-      </li>`;
-      })
-      .join("");
-    return;
-  }
-  list.innerHTML = rows
-    .map((r) => {
-      const attrs = `data-key="${escapeHtml(r.key)}"`;
-      if (confirming === r.key) {
-        return `<li class="welcome-list-item is-confirming" ${attrs}>
-          <span class="welcome-confirm-text">${r.question}</span>
-          <button type="button" class="welcome-confirm-yes">${escapeHtml(r.action)}</button>
-          <button type="button" class="welcome-confirm-no">Cancel</button>
-        </li>`;
-      }
-      return `<li class="welcome-list-item" ${attrs}>
-        <span class="manage-item-text">
-          <span class="welcome-item-main">${escapeHtml(r.title)}</span>
-          <span class="welcome-item-sub">${escapeHtml(r.sub || "")}</span>
-        </span>${
-          r.deletable
-            ? `<button type="button" class="manage-delete" aria-label="${escapeHtml(`${r.action} ${r.title}`)}">${TRASH_ICON}${escapeHtml(r.action)}</button>`
-            : `<span class="manage-locked" title="Built-in exercises cannot be deleted">Locked</span>`
-        }
-      </li>`;
-    })
-    .join("");
+  list.innerHTML = head + rows.map(rowHtml).join("");
 }
 
 async function doDelete(key) {
@@ -857,6 +897,10 @@ export function wireWelcome(callbacks = {}) {
     })
   );
   $("managePinGate").addEventListener("submit", submitPin);
+  $("manageStatusFilter")?.addEventListener("change", () => {
+    confirming = null;
+    renderManage();
+  });
   $("manageList").addEventListener("click", (e) => {
     const li = e.target.closest(".welcome-list-item");
     if (!li) return;

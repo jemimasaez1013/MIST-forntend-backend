@@ -4780,3 +4780,124 @@ body.theme-day .top-limit-val { color: #0369a1; }
 @media (prefers-reduced-motion: reduce) {
   .welcome-mode-thumb, .welcome-mode-opt, .welcome-mode-opt svg { transition: none; }
 }
+
+/* ===== Instructor Manage: tables (Results, Trainees, Scenarios) ===== */
+/* underline tabs, as in the Workspace */
+.manage-view .manage-tabs {
+  display: flex;
+  gap: 22px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-color);
+}
+.manage-view .manage-tab {
+  padding: 8px 2px 10px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.manage-view .manage-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); background: transparent; box-shadow: none; }
+.manage-view .manage-count { background: var(--bg-panel-subtle); color: var(--text-secondary); font-weight: 600; }
+.manage-view .manage-tab[aria-selected="true"] .manage-count { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+
+.manage-tools { display: flex; gap: 8px; }
+.manage-tools #manageSearch { flex: 1; min-width: 0; font-size: 13px; padding: 8px 11px; }
+.manage-filter { width: auto; font-size: 12.5px; padding: 7px 10px; color: var(--text-primary); }
+.manage-filter[hidden] { display: none; }
+
+/* the table */
+.manage-view .manage-list {
+  max-height: 340px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-panel);
+}
+.manage-list .manage-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  margin: 0;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 0;
+  background: transparent;
+}
+.manage-list .manage-row:last-child { border-bottom: none; }
+.manage-list[data-tab="results"] .manage-row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.15fr) auto; }
+.manage-list[data-tab="trainees"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) auto; }
+.manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.4fr) auto; }
+.manage-list .manage-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: var(--bg-panel-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+}
+.manage-list .manage-row.welcome-list-item:hover { background: var(--bg-panel-subtle); }
+.manage-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.manage-main { font-size: 13px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manage-sub { font-size: 11.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manage-list[data-tab="trainees"] .manage-cell + .manage-cell .manage-main,
+.manage-list[data-tab="scenarios"] .manage-cell + .manage-cell .manage-main { font-weight: 400; color: var(--text-secondary); font-size: 12.5px; }
+
+/* status pills */
+.manage-pill {
+  justify-self: start;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.manage-pill.is-pass { background: #dcfce7; color: #15803d; }
+.manage-pill.is-fail { background: #fee2e2; color: #b42318; }
+.manage-pill.is-running { background: #fef3c7; color: #92400e; }
+.manage-pill.is-timeup { background: var(--bg-panel-subtle); color: var(--text-secondary); border: 1px solid var(--border-color); }
+
+/* quiet text actions */
+.manage-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+.manage-act {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.manage-act:hover { background: var(--bg-panel-subtle); color: var(--text-primary); }
+.manage-act.is-primary { color: var(--accent); }
+.manage-act.is-primary:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.manage-act.is-danger { color: #b42318; }
+.manage-act.is-danger:hover { background: #fee2e2; color: #b42318; }
+.manage-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.manage-list .manage-locked { font-size: 11.5px; text-transform: none; letter-spacing: 0; color: var(--text-muted); padding: 4px 8px; }
+
+/* confirmation row spans the table */
+.manage-list .manage-row.is-confirming { grid-template-columns: minmax(0, 1fr) auto; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.manage-list .manage-row.is-confirming .welcome-confirm-text { font-size: 12.5px; white-space: normal; }
+.manage-list .welcome-list-empty { padding: 18px 14px; font-size: 12.5px; }
+.manage-view .manage-note { font-size: 11.5px; }
+/* header and data rows share exactly the same columns (fixed-width actions column) and padding */
+.manage-view .manage-list .manage-row { padding: 9px 14px; }
+.manage-view .manage-list .manage-head { padding-top: 8px; padding-bottom: 8px; }
+.manage-list[data-tab="results"] .manage-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) 112px; }
+.manage-list[data-tab="trainees"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 84px; }
+.manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.5fr) 84px; }
+.manage-list .manage-row.is-confirming { grid-template-columns: minmax(0, 1fr) auto; }
