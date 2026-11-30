@@ -4713,3 +4713,45 @@ body.theme-day .top-limit-val { color: #0369a1; }
 .briefing-fact-link { display: block; margin-top: 3px; font-size: 11.5px; }
 /* PIN boxes: wide spacing for the digits only, so "Type the PIN again" isn't cut off */
 .manage-pin-input:placeholder-shown { letter-spacing: normal; font-family: inherit; }
+
+/* Welcome: Trainee / Instructor switch on the brand panel */
+.welcome-screen:not(.is-creating) .welcome-brand-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
+.welcome-mode {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.welcome-mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #b5d4f4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.welcome-mode-opt:hover { color: #ffffff; }
+.welcome-mode-opt[aria-checked="true"] { background: #ffffff; color: #0c447c; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.welcome-mode-opt:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.welcome-mode-hint { font-size: 11px; color: rgba(181, 212, 244, 0.85); }
+/* Narrow screens: the brand panel becomes a header row; the switch moves into it (instructors must
+   always be able to reach Manage) */
+@media (max-width: 860px) {
+  .welcome-screen:not(.is-creating) .welcome-brand-foot {
+    display: flex;
+    width: auto;
+    margin-left: auto;
+    padding-top: 0;
+    border-top: none;
+  }
+  .welcome-screen:not(.is-creating) .welcome-mode-hint { display: none; }
+}

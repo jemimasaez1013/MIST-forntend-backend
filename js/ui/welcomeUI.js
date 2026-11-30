@@ -508,6 +508,7 @@ async function openManage() {
   confirming = null;
   setManageError("");
   $("manageSearch").value = "";
+  syncModeSwitch(true);
   $("welcomeMainView").hidden = true;
   $("welcomeManageView").hidden = false;
   if (manageUnlocked) await showManageContent();
@@ -548,9 +549,16 @@ export async function showInstructorResults() {
   await openManage();
 }
 
+/** The Trainee / Instructor switch on the brand panel shows which side is open. */
+function syncModeSwitch(instructor) {
+  $("welcomeModeTrainee")?.setAttribute("aria-checked", String(!instructor));
+  $("welcomeManageBtn")?.setAttribute("aria-checked", String(Boolean(instructor)));
+}
+
 async function closeManage() {
   confirming = null;
   lockManage();
+  syncModeSwitch(false);
   $("welcomeManageView").hidden = true;
   $("welcomeMainView").hidden = false;
   renderUsers($("welcomeNameInput").value && selectedUser ? "" : $("welcomeNameInput").value);
@@ -676,6 +684,7 @@ export async function showWelcome() {
   trainee = null;
   setStage("user");
   if ($("welcomeManageView")) $("welcomeManageView").hidden = true;
+  syncModeSwitch(false);
   if ($("welcomeCreateView")?.hidden !== false) $("welcomeMainView").hidden = false;
   document.body.classList.add("welcome-open");
   el.hidden = false;
@@ -802,7 +811,22 @@ export function wireWelcome(callbacks = {}) {
   $("welcomeChangeUserBtn").addEventListener("click", () => setStage("user"));
 
   // Manage view
-  $("welcomeManageBtn").addEventListener("click", openManage);
+  // Trainee / Instructor switch: Instructor opens Manage (PIN), Trainee locks it and goes back
+  $("welcomeManageBtn").addEventListener("click", () => {
+    if ($("welcomeManageView").hidden) openManage();
+  });
+  $("welcomeModeTrainee")?.addEventListener("click", () => {
+    if (!$("welcomeManageView").hidden) closeManage();
+  });
+  $("welcomeBrandFoot")?.addEventListener("keydown", (e) => {
+    // arrow keys move between the two options, as in any switch
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const toInstructor = e.key === "ArrowRight";
+    (toInstructor ? $("welcomeManageBtn") : $("welcomeModeTrainee")).focus();
+    if (toInstructor && $("welcomeManageView").hidden) openManage();
+    if (!toInstructor && !$("welcomeManageView").hidden) closeManage();
+  });
   $("manageBackBtn").addEventListener("click", closeManage);
   $("manageSearch").addEventListener("input", () => {
     confirming = null;

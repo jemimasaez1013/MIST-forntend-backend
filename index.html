@@ -867,10 +867,16 @@
               </span>
               <p class="welcome-tagline">Plan the passage.<br />Keep the margins.<br />Submit on time.<small>Voyage planning trainer</small></p>
               <div class="welcome-brand-foot" id="welcomeBrandFoot">
-                <button type="button" class="link-btn welcome-manage-link" id="welcomeManageBtn" title="For instructors: results, trainees and scenarios (PIN required)">
-                  <span class="welcome-instructor-tag"><svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Instructor</span>
-                  <span>Manage trainees &amp; scenarios</span>
-                </button>
+                <!-- Trainee / Instructor switch: Instructor opens Manage (PIN), Trainee goes back to sign-in -->
+                <div class="welcome-mode" role="radiogroup" aria-label="Who is using MIST">
+                  <button type="button" role="radio" aria-checked="true" class="welcome-mode-opt" id="welcomeModeTrainee" title="Sign in and take an exercise">
+                    <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Trainee
+                  </button>
+                  <button type="button" role="radio" aria-checked="false" class="welcome-mode-opt" id="welcomeManageBtn" title="For instructors: results, trainees and scenarios (PIN required)">
+                    <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Instructor
+                  </button>
+                </div>
+                <span class="welcome-mode-hint" id="welcomeModeHint">Instructors: results, trainees and scenarios (PIN)</span>
               </div>
             </div>
 
