@@ -167,6 +167,44 @@ export function computeDepthContourLines(chartData, { maxDepth = 50 } = {}) {
   return { type: "FeatureCollection", features: out };
 }
 
+/**
+ * World overview depths (Natural Earth bathymetry, bundled for offline use) with the loaded
+ * chart's area cut out, so the coarse overview never sits under or contradicts the exercise
+ * chart's own depths. Each feature is "deeper than `depth` metres". Not for navigation.
+ */
+export function maskWorldBathymetry(bathymetry, chartData) {
+  const features = bathymetry?.features || [];
+  if (!chartData?.features?.length) return { type: "FeatureCollection", features };
+  let cover;
+  try {
+    cover = turf.bboxPolygon(turf.bbox(chartData));
+  } catch {
+    return { type: "FeatureCollection", features };
+  }
+  const [cx1, cy1, cx2, cy2] = cover.bbox || turf.bbox(cover);
+  const out = [];
+  for (const f of features) {
+    let fb;
+    try {
+      fb = f.bbox || turf.bbox(f);
+    } catch {
+      continue;
+    }
+    const overlaps = !(fb[2] < cx1 || fb[0] > cx2 || fb[3] < cy1 || fb[1] > cy2);
+    if (!overlaps) {
+      out.push(f);
+      continue;
+    }
+    try {
+      const cut = turf.difference(turf.featureCollection([f, cover]));
+      if (cut) out.push({ type: "Feature", properties: { ...f.properties }, geometry: cut.geometry });
+    } catch {
+      // A polygon the clipper can't handle is dropped near the chart rather than drawn under it
+    }
+  }
+  return { type: "FeatureCollection", features: out };
+}
+
 // ---------------------------------------------------------------------------
 // Canvas-drawn icons
 // ---------------------------------------------------------------------------

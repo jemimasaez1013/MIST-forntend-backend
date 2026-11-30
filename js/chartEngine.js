@@ -13,6 +13,7 @@ import { maplibregl, turf, State, formatMaritimeCoord } from "./state.js";
 import {
   computeTssArrowFeatures,
   computeDepthContourLines,
+  maskWorldBathymetry,
   registerChartIcons,
   CHART_ICON_IDS,
 } from "./chartSymbols.js";
@@ -934,6 +935,36 @@ export function refreshTssArrows() {
   if (map.getSource("depth-contours-source")) {
     map.getSource("depth-contours-source").setData(computeDepthContourLines(State.chartData));
   }
+  refreshWorldBathymetry();
+}
+
+// ---------------------------------------------------------------------------
+// World overview depths (offline): Natural Earth bathymetry bands (200 m … 5000 m, public domain,
+// js/data/world-bathymetry.geojson, simplified with mapshaper), shown faintly
+// outside the loaded chart's area only. The exercise chart stays the one source of depths where
+// trainees plot, and the Route check never uses these. Not for navigation.
+// ---------------------------------------------------------------------------
+const WORLD_BATHYMETRY_URL = "js/data/world-bathymetry.geojson";
+let worldBathymetry = null; // loaded once
+let worldBathymetryLoading = null;
+
+function refreshWorldBathymetry() {
+  if (!map || !map.getSource("world-bathymetry-source")) return;
+  if (!worldBathymetry) {
+    if (!worldBathymetryLoading && typeof fetch === "function") {
+      worldBathymetryLoading = fetch(WORLD_BATHYMETRY_URL)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          worldBathymetry = data;
+          if (data) refreshWorldBathymetry();
+        })
+        .catch(() => {
+          worldBathymetryLoading = null; // missing file: the world map simply has no overview depths
+        });
+    }
+    return;
+  }
+  map.getSource("world-bathymetry-source").setData(maskWorldBathymetry(worldBathymetry, State.chartData));
 }
 
 // ---------------------------------------------------------------------------
@@ -992,6 +1023,30 @@ export function setupChartSourcesAndLayers() {
     type: "geojson",
     data: State.chartData,
   });
+
+  // 0. WORLD OVERVIEW DEPTHS (outside the chart): deeper water a little darker (200, 1000, 2000,
+  //    3000, 4000, 5000 m bands). Drawn under everything from the chart.
+  map.addSource("world-bathymetry-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+    attribution: "Overview depths: Natural Earth (not for navigation)",
+  });
+  map.addLayer({
+    id: "world-bathymetry-fill",
+    type: "fill",
+    source: "world-bathymetry-source",
+    paint: {
+      "fill-color": "#0b3d73",
+      "fill-opacity": [
+        "interpolate", ["linear"], ["to-number", ["get", "depth"], 200],
+        200, 0.05, 1000, 0.09, 2000, 0.12, 3000, 0.15, 4000, 0.18, 5000, 0.21,
+      ],
+      "fill-antialias": false,
+    },
+  });
+  // (No outline or labels: the source polygons are cut into tiles, so their edges include straight
+  //  seams that are not contours. The shading bands show the depths on their own.)
+  refreshWorldBathymetry();
 
   // 1. LOCAL DEPTH AREAS (DEPARE) & DEPTH CONTOURS (DEPARE / DEPCNT)
   map.addLayer({
@@ -2682,6 +2737,7 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     "country-border-source",
     "country-outline-source",
     "depth-contours-source",
+    "world-bathymetry-source",
     "tss-arrows-source",
     "create-route-preview", // scenario creator route preview (js/ui/scenarioCreatorUI.js)
   ]);

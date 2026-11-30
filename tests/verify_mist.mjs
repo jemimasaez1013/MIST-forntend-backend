@@ -10,6 +10,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as turf from '@turf/turf';
 
 import {
@@ -57,7 +58,7 @@ import {
 } from '../js/scheduleManager.js';
 
 import { runAutomatedSafetyCheck, computeSpatialValidation } from '../js/validationEngine.js';
-import { computeTssArrowFeatures, computeDepthContourLines } from '../js/chartSymbols.js';
+import { computeTssArrowFeatures, computeDepthContourLines, maskWorldBathymetry } from '../js/chartSymbols.js';
 import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS } from '../js/chartEngine.js';
 import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
 import {
@@ -584,6 +585,21 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   // Each contour is labelled with the depth at its seaward edge (the band's deeper limit, DRVAL2)
   const contourValues = computeDepthContourLines(chart).features.map((f) => f.properties.VALDCO).sort((a, b) => a - b);
   assert.deepEqual([...new Set(contourValues)], [10, 20]);
+
+  // World overview depths (bundled, offline) are cut away over the exercise chart, so they never
+  // sit under or contradict its depths; elsewhere they are kept as they are
+  const world = JSON.parse(readFileSync(new URL('../js/data/world-bathymetry.geojson', import.meta.url), 'utf8'));
+  assert.ok(world.features.length > 100 && world.features.every((f) => Number.isFinite(f.properties.depth)));
+  const masked = maskWorldBathymetry(world, chart);
+  const [cx1, cy1, cx2, cy2] = turf.bbox(chart);
+  const inner = turf.bboxPolygon([cx1 + 0.01, cy1 + 0.01, cx2 - 0.01, cy2 - 0.01]);
+  for (const f of masked.features) {
+    const fb = turf.bbox(f);
+    if (fb[2] < cx1 || fb[0] > cx2 || fb[3] < cy1 || fb[1] > cy2) continue;
+    assert.equal(turf.booleanIntersects(f, inner), false, `overview depth ${f.properties.depth} m inside the chart`);
+  }
+  const far = world.features.filter((f) => { const b = turf.bbox(f); return b[0] > 100; }).length;
+  assert.equal(masked.features.filter((f) => { const b = turf.bbox(f); return b[0] > 100; }).length, far);
 
   // View limits are clamped to the chart coverage (old wider scenario bounds included)
   const clamped = clampBoundsToChartCoverage([[-6.15, 35.65], [-4.95, 36.32]], chart);
