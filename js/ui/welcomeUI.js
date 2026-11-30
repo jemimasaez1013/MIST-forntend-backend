@@ -59,6 +59,9 @@ function setNewUserOpen(open) {
   const btn = $("welcomeNewUserBtn");
   btn.setAttribute("aria-expanded", String(open));
   btn.textContent = open ? "Cancel new trainee" : "Add new trainee";
+  // The box searches the list; for a new trainee it takes their full name
+  const input = $("welcomeNameInput");
+  if (input) input.placeholder = open ? "Your full name" : "Search trainees";
 }
 
 /** Next is only enabled once there is something to confirm: a name, plus an ID for a new trainee. */
@@ -67,7 +70,7 @@ function updateNext() {
   if (!btn) return;
   const name = $("welcomeNameInput")?.value.trim();
   const id = $("welcomeIdInput")?.value.trim();
-  btn.disabled = !name || (isNewUser && !id);
+  btn.disabled = isNewUser ? !name || !id : !name && !selectedUser;
 }
 
 function renderUsers(filter = "") {
@@ -103,7 +106,8 @@ function selectUser(u) {
   selectedUser = u ? { name: u.name, id: u.id || "" } : null;
   isNewUser = false;
   setNewUserOpen(false);
-  if (u) $("welcomeNameInput").value = u.name;
+  // The box is a search box: picking a trainee clears it; the ✓ on their row shows who is chosen
+  if (u) $("welcomeNameInput").value = "";
   // The picked row already shows the ID; the line below the list is only for a trainee not in it.
   const line = $("welcomeIdLine");
   if (line) line.textContent = "";
@@ -565,6 +569,15 @@ async function closeManage() {
 // Enter
 // ---------------------------------------------------------------------------
 
+/** The chosen trainee's exam in progress / submitted note (step 2 only). */
+function showAttemptNote(show) {
+  const el = $("welcomeAttempt");
+  if (!el) return;
+  const text = show ? cb.getCurrent?.()?.attemptText || "" : "";
+  el.hidden = !text;
+  el.textContent = text;
+}
+
 function setStage(stage) {
   $("welcomeMainView").dataset.stage = stage;
   setError("");
@@ -574,6 +587,7 @@ function setStage(stage) {
     if (li.dataset.stage === stage) li.setAttribute("aria-current", "step");
     else li.removeAttribute("aria-current");
   });
+  showAttemptNote(stage === "exercise");
   if (stage === "exercise") {
     $("welcomeWhoName").textContent = trainee ? `${trainee.name} · ${trainee.id}` : "";
     setTimeout(() => $("welcomeExerciseList").querySelector(".selected")?.focus({ preventScroll: true }) ?? $("welcomeEnterBtn").focus(), 0);
@@ -584,7 +598,9 @@ function setStage(stage) {
 
 /** Step 1 -> 2: check the name (+ ID for a new trainee) and move on to the exercise. */
 function confirmTrainee() {
-  const name = $("welcomeNameInput").value.trim();
+  const typed = $("welcomeNameInput").value.trim();
+  // A chosen trainee (✓) goes on with an empty search box
+  const name = !isNewUser && selectedUser && (!typed || typed === selectedUser.name) ? selectedUser.name : typed;
   let id = "";
   if (isNewUser) {
     id = $("welcomeIdInput").value.trim();
@@ -676,19 +692,16 @@ export async function showWelcome() {
   users = users || [];
   exercises = exercises || [];
 
-  const attempt = $("welcomeAttempt");
-  if (attempt) {
-    attempt.hidden = !current.attemptText;
-    attempt.textContent = current.attemptText || "";
-  }
+  // The exam-in-progress note belongs to a trainee: it is shown in step 2, once they are chosen
+  showAttemptNote(false);
 
   const t = current.trainee;
   const known = t?.name && users.find((u) => u.name === t.name && (u.id || "") === (t.id || ""));
   if (known) selectUser(known);
   else if (t?.name) {
     selectedUser = { name: t.name, id: t.id || "" };
-    $("welcomeNameInput").value = t.name;
-    $("welcomeIdLine").textContent = t.id ? `Student ID: ${t.id}` : "";
+    $("welcomeNameInput").value = "";
+    $("welcomeIdLine").textContent = `Chosen: ${t.name}${t.id ? ` · ${t.id}` : ""}`;
     renderUsers("");
   } else {
     selectedUser = null;
@@ -732,7 +745,8 @@ export function wireWelcome(callbacks = {}) {
   const nameInput = $("welcomeNameInput");
   nameInput.addEventListener("input", () => {
     setError("");
-    if (selectedUser && selectedUser.name !== nameInput.value) {
+    // typing a search keeps the chosen trainee only while the box is empty again
+    if (selectedUser && nameInput.value.trim() && selectedUser.name !== nameInput.value) {
       selectedUser = null;
       $("welcomeIdLine").textContent = "";
     }

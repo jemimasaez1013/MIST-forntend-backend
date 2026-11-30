@@ -17,6 +17,11 @@ const ALLOWED = {
   toolSet: (v) => ["route", "measure"].includes(v),
   // Trainees removed from the welcome list ("name|id", lower case); their saved attempts are kept
   hiddenTrainees: (v) => Array.isArray(v) && v.length <= 1000 && v.every((k) => typeof k === "string" && k.length <= 300),
+  // Instructor PIN for Manage: a random salt and the SHA-256 of salt + PIN (the PIN itself is never stored)
+  instructorPin: (v) =>
+    v !== null && typeof v === "object" &&
+    typeof v.salt === "string" && /^[0-9a-f]{16,64}$/.test(v.salt) &&
+    typeof v.hash === "string" && /^[0-9a-f]{64}$/.test(v.hash),
   // Floating workspace panel position/size in px ({ left, top, width, height }; any may be null)
   panelRect: (v) =>
     v !== null &&

@@ -4711,3 +4711,5 @@ body.theme-day .top-limit-val { color: #0369a1; }
   .top-limit-key { display: none; }
 }
 .briefing-fact-link { display: block; margin-top: 3px; font-size: 11.5px; }
+/* PIN boxes: wide spacing for the digits only, so "Type the PIN again" isn't cut off */
+.manage-pin-input:placeholder-shown { letter-spacing: normal; font-family: inherit; }

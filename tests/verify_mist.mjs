@@ -11,6 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { getSetting, setSetting } from '../js/storage/settingsStore.js';
 import { s57ToMistChart, encFileToMistCharts } from '../js/enc/s57Reader.js';
 import { buildTestCell, buildTestZip } from './s57TestCell.mjs';
 import * as turf from '@turf/turf';
@@ -726,6 +727,13 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(openResultsForInstructor(), true);
   assert.equal(buildPrintableReportData().includeScore, true);
   setInstructorResultsAccess(false);
+
+  // The instructor PIN is remembered (as salt + hash): a second visit asks for it, not for a new one
+  const pinRecord = { salt: 'a1b2c3d4e5f60718a1b2c3d4e5f60718', hash: 'f'.repeat(64) };
+  assert.equal(setSetting('instructorPin', pinRecord), true);
+  assert.deepEqual(getSetting('instructorPin'), pinRecord);
+  assert.equal(setSetting('instructorPin', { salt: 'x', hash: '1234' }), false); // never a plain PIN
+  assert.deepEqual(getSetting('instructorPin'), pinRecord);
 
   // Ben on the same computer gets a fresh, unlocked attempt, not Ana's results
   signIn(ben);

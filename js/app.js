@@ -980,10 +980,10 @@ function getWelcomeCurrent() {
   const s = State.session || {};
   let attemptText = '';
   if (cur?.isLoaded && isRouteLocked(State)) {
-    attemptText = `Your attempt on “${cur.title}” is submitted. Your instructor will review the results.`;
+    attemptText = `You have already submitted “${cur.title}”. Your instructor will review the results.`;
   } else if (cur?.isLoaded && s.status === 'in_progress' && s.startedAtMs) {
     const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
-    attemptText = `Attempt in progress on “${cur.title}”${left !== null ? ` · ${left} min left` : ''}. Press Start exercise to resume.`;
+    attemptText = `Your exam on “${cur.title}” is in progress${left !== null ? ` · ${left} min left` : ''}. Choose it and press Start exercise to continue.`;
   }
   const removed = (getSetting('hiddenTrainees') || []).includes(traineeKey(State.candidate?.traineeName, State.candidate?.studentId));
   return {
@@ -1050,7 +1050,9 @@ async function hashInstructorPin(pin, salt) {
 
 async function setInstructorPin(pin) {
   const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  setSetting('instructorPin', { salt, hash: await hashInstructorPin(pin, salt) });
+  if (!setSetting('instructorPin', { salt, hash: await hashInstructorPin(pin, salt) })) {
+    throw new Error('Could not save the PIN on this computer. Try again.');
+  }
 }
 
 async function checkInstructorPin(pin) {
