@@ -794,7 +794,10 @@ export function parseOptionalMapConstraints(rawConstraints) {
     constraints: {
       minZoom,
       maxZoom,
-      maxBounds: normalizedBounds
+      maxBounds: normalizedBounds,
+      // true: the view may go past the chart's own coverage (the background map and overview
+      // depths show around it), up to maxBounds. Default: held inside the chart.
+      ...(rawConstraints.showBeyondChart === true ? { showBeyondChart: true } : {})
     }
   };
 }

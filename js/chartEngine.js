@@ -743,10 +743,12 @@ export function applyScenarioMapConstraints(constraints) {
   const normalizedMin = Math.min(minZoom, maxZoom);
   const normalizedMax = Math.max(minZoom, maxZoom);
   // Never let the view extend past the chart's data coverage: beyond it the chart would
-  // show an artificial "cut-off" edge. Scenario bounds are intersected with the coverage.
-  const maxBounds = clampBoundsToChartCoverage(
-    Array.isArray(constraints.maxBounds) ? constraints.maxBounds : null,
-  );
+  // show an artificial "cut-off" edge. Scenario bounds are intersected with the coverage,
+  // unless the scenario asks to show the area around its chart (showBeyondChart).
+  const ownBounds = Array.isArray(constraints.maxBounds) ? constraints.maxBounds : null;
+  const maxBounds = constraints.showBeyondChart && ownBounds
+    ? ownBounds
+    : clampBoundsToChartCoverage(ownBounds);
 
   State.activeMapConstraints = {
     minZoom: normalizedMin,

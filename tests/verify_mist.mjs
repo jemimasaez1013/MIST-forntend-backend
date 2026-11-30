@@ -61,7 +61,7 @@ import {
 
 import { runAutomatedSafetyCheck, computeSpatialValidation, laneFlowDirection } from '../js/validationEngine.js';
 import { computeTssArrowFeatures, computeDepthContourLines, maskWorldBathymetry } from '../js/chartSymbols.js';
-import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS } from '../js/chartEngine.js';
+import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS, applyScenarioMapConstraints } from '../js/chartEngine.js';
 import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
 import {
   setAssessmentToolResetHandler,
@@ -84,6 +84,7 @@ import {
   validateAndParseLocalScenario,
   restoreDefaultBaseChart,
   handleGeoJsonChartFile,
+  parseOptionalMapConstraints,
   loadAttemptForCurrentTrainee
 } from '../js/scenarioManager.js';
 import {
@@ -608,6 +609,17 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   assert.deepEqual(clamped, [[minX, minY], [maxX, maxY]]);
   // A scenario elsewhere (no overlap) keeps its own bounds
   assert.deepEqual(clampBoundsToChartCoverage([[120, 10], [121, 11]], chart), [[120, 10], [121, 11]]);
+  // A scenario can ask to show the area around its chart: its own bounds are then kept
+  const wide = [[minX - 1, minY - 1], [maxX + 1, maxY + 1]];
+  const savedChart = State.chartData;
+  State.chartData = chart;
+  applyScenarioMapConstraints({ minZoom: 7, maxZoom: 15, maxBounds: wide });
+  assert.deepEqual(State.activeMapConstraints.maxBounds, [[minX, minY], [maxX, maxY]]); // default: held to the chart
+  applyScenarioMapConstraints({ minZoom: 7, maxZoom: 15, maxBounds: wide, showBeyondChart: true });
+  assert.deepEqual(State.activeMapConstraints.maxBounds, wide);
+  assert.equal(parseOptionalMapConstraints({ maxBounds: wide, showBeyondChart: true }).constraints.showBeyondChart, true);
+  assert.equal('showBeyondChart' in parseOptionalMapConstraints({ maxBounds: wide }).constraints, false);
+  State.chartData = savedChart;
 
   // ECDIS display categories follow IHO S-52: Display Base always keeps land, depths and the
   // safety contour, dangers and the traffic separation scheme; Standard adds aids to navigation;
