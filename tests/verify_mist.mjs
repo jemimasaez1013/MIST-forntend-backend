@@ -587,7 +587,11 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   }
   // The Gibraltar chart carries its own contour lines (EMODnet): those are drawn, with their values
   const contourValues = computeDepthContourLines(chart).features.map((f) => f.properties.VALDCO).sort((a, b) => a - b);
-  assert.deepEqual([...new Set(contourValues)], [5, 10, 20, 50, 100, 200, 500]);
+  assert.deepEqual([...new Set(contourValues)], [5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900]);
+  // Every depth area is a real water band (no land band stored as a depth area)
+  for (const f of chart.features.filter((x) => x.properties.S57_CLASS === 'DEPARE')) {
+    assert.ok(f.properties.DRVAL1 >= 0 && f.properties.DRVAL2 > f.properties.DRVAL1 && f.properties.DRVAL2 <= 2000, `${f.properties.DRVAL1}-${f.properties.DRVAL2}`);
+  }
   // A chart with depth areas only: contours are traced from them, each labelled with the depth at
   // its seaward edge (the band's deeper limit, DRVAL2)
   const areasOnly = { type: 'FeatureCollection', features: chart.features.filter((f) => f.properties.S57_CLASS !== 'DEPCNT') };
