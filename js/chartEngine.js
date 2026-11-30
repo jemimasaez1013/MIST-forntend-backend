@@ -926,6 +926,9 @@ export function normalizeChartGeoJson(fc) {
 
   return {
     type: "FeatureCollection",
+    // keep the chart's own name and metadata (e.g. an imported ENC's source and edition)
+    ...(typeof fc.name === "string" ? { name: fc.name } : {}),
+    ...(fc.properties && typeof fc.properties === "object" ? { properties: { ...fc.properties } } : {}),
     features: normalizedFeatures,
   };
 }

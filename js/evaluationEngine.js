@@ -232,14 +232,17 @@ export function evaluateDeclarativeNavRules({
 
       const approach = rule.approachConstraint;
       let violatedApproach = false;
-      if (approach?.mode === "east_of_target") {
+      // The waypoint must be placed before the gate: east of it for a westbound passage
+      // ("east_of_target"), west of it for an eastbound one ("west_of_target")
+      if (approach?.mode === "east_of_target" || approach?.mode === "west_of_target") {
         const tol = Number(approach.lonTolerance ?? 0.0002);
-        const isBefore = wp.lon >= target.lon - tol;
+        const eastbound = approach.mode === "west_of_target";
+        const isBefore = eastbound ? wp.lon <= target.lon + tol : wp.lon >= target.lon - tol;
         if (!isBefore) {
           violatedApproach = true;
           pts = Number(approach.violationPoints ?? pts);
           status = approach.violationStatus || "PAST_GATE";
-          measured = `${dist.toFixed(2)} NM past/west of gate`;
+          measured = `${dist.toFixed(2)} NM past/${eastbound ? "east" : "west"} of gate`;
         } else {
           measured = `${dist.toFixed(2)} NM before gate`;
         }
@@ -383,9 +386,11 @@ export function evaluateDeclarativeNavRules({
           rule.laneType &&
           String(l.properties?.LANE_TYPE || "").toUpperCase() ===
             String(rule.laneType).toUpperCase();
+        // MIST charts: FLOW_DIR; official S-57 ENCs: ORIENT
+        const flow = l.properties?.FLOW_DIR ?? l.properties?.ORIENT;
         const flowMatch =
           rule.laneFlowDir !== undefined &&
-          Number(l.properties?.FLOW_DIR) === Number(rule.laneFlowDir);
+          flow !== undefined && flow !== null && Number(flow) === Number(rule.laneFlowDir);
         return typeMatch || flowMatch;
       });
       const inTargetLane =

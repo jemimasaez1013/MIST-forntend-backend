@@ -27,6 +27,81 @@ import {
 
 import { evaluateDeclarativeNavRules } from './evaluationEngine.js';
 
+// ---------------------------------------------------------------------------
+// Speed-ups for large charts (an official ENC has hundreds of depth and land areas). Neither
+// changes any result: bounding boxes only skip features that cannot touch a leg, and the shallow
+// areas are the same whether worked out now or remembered from the last check on this chart.
+// ---------------------------------------------------------------------------
+const boxCache = new WeakMap();
+function featureBox(f) {
+  if (!f || typeof f !== "object") return [-Infinity, -Infinity, Infinity, Infinity];
+  let b = boxCache.get(f);
+  if (!b) {
+    try {
+      b = turf.bbox(f);
+    } catch {
+      b = [-Infinity, -Infinity, Infinity, Infinity];
+    }
+    boxCache.set(f, b);
+  }
+  return b;
+}
+const boxesOverlap = (a, b) => !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]);
+const expandBox = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+
+const shallowCache = new WeakMap(); // chart feature array → Map(safety depth → shallow areas)
+function getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps = false } = {}) {
+  let bySafety = shallowCache.get(chartFeatures);
+  const key = `${safetyDepth}|${chartFeatures.length}|${noOverlaps}`;
+  if (bySafety?.has(key)) return bySafety.get(key);
+  const safeDepthPolygons = noOverlaps ? [] : depthPolygons.filter(d => Number(d.properties.DRVAL1) >= safetyDepth);
+  const out = [];
+  depthPolygons.forEach(depth => {
+    const minDepth = Number(depth.properties.DRVAL1);
+    if (isNaN(minDepth) || minDepth >= safetyDepth) return;
+    let effectiveGeom = depth;
+    for (const safePoly of safeDepthPolygons) {
+      if (!effectiveGeom) break;
+      if (!boxesOverlap(featureBox(effectiveGeom), featureBox(safePoly))) continue;
+      try {
+        if (turf.booleanIntersects(effectiveGeom, safePoly)) {
+          effectiveGeom = safeTurfDifference(effectiveGeom, safePoly);
+        }
+      } catch {
+        // Retain effectiveGeom if imported polygon geometry fails boolean operation
+      }
+    }
+    if (effectiveGeom && effectiveGeom.geometry) {
+      out.push({
+        minDepth,
+        label: depth.properties.LABEL || depth.properties.OBJNAM || `DEPARE ${minDepth}m`,
+        feature: effectiveGeom
+      });
+    }
+  });
+  if (!bySafety) {
+    bySafety = new Map();
+    shallowCache.set(chartFeatures, bySafety);
+  }
+  bySafety.set(key, out);
+  return out;
+}
+
+/** A TSS lane's traffic direction (°T): FLOW_DIR on MIST charts, ORIENT on official S-57 ENCs. */
+export function laneFlowDirection(props = {}) {
+  for (const v of [props.FLOW_DIR, props.ORIENT]) {
+    if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) return Number(v);
+  }
+  return null;
+}
+
+/** "Inbound TSS lane (090°T)" when an ENC lane has no name of its own. */
+function laneName(props = {}, flow = null) {
+  if (props.OBJNAM) return props.OBJNAM;
+  const dir = flow === null ? "" : ` (${String(Math.round(flow)).padStart(3, "0")}°T)`;
+  return props.INFORM ? `${props.INFORM} TSS lane${dir}` : `Traffic Separation Scheme lane${dir}`;
+}
+
 let safetyTabSwitchHandler = null;
 
 export function setSafetyTabSwitchHandler(fn) {
@@ -277,33 +352,12 @@ export function computeSpatialValidation({
   const tssSepZones = chartFeatures.filter(f => f.properties?.S57_CLASS === 'TSEZNE');
   const precautionaryAreas = chartFeatures.filter(f => f.properties?.S57_CLASS === 'PRCARE');
 
-  // Subtract deeper navigable contours (DRVAL1 >= safetyDepth) from overlapping shallower DEPARE polygons
-  const safeDepthPolygons = depthPolygons.filter(d => Number(d.properties.DRVAL1) >= safetyDepth);
-  const effectiveShallowPolygons = [];
-
-  depthPolygons.forEach(depth => {
-    const minDepth = Number(depth.properties.DRVAL1);
-    if (!isNaN(minDepth) && minDepth < safetyDepth) {
-      let effectiveGeom = depth;
-      for (const safePoly of safeDepthPolygons) {
-        if (!effectiveGeom) break;
-        try {
-          if (turf.booleanIntersects(effectiveGeom, safePoly)) {
-            effectiveGeom = safeTurfDifference(effectiveGeom, safePoly);
-          }
-        } catch {
-          // Retain effectiveGeom if imported polygon geometry fails boolean operation
-        }
-      }
-      if (effectiveGeom && effectiveGeom.geometry) {
-        effectiveShallowPolygons.push({
-          minDepth,
-          label: depth.properties.LABEL || depth.properties.OBJNAM || `DEPARE ${minDepth}m`,
-          feature: effectiveGeom
-        });
-      }
-    }
-  });
+  // Shallow water: DEPARE shallower than the safety depth, minus any deeper area overlapping it.
+  // Worked out once per chart and safety depth (an official ENC has hundreds of depth areas).
+  // (On an official S-57 ENC depth areas never overlap, IHO S-57 "skin of the earth", so nothing
+  //  needs subtracting: skipping it saves seconds on a large chart.)
+  const isEncChart = chartData?.properties?.source === "S-57 ENC";
+  const effectiveShallowPolygons = getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps: isEncChart });
 
   // Route legs evaluation for Checks 4 through 9
   if (wpList.length >= 2) {
@@ -318,9 +372,13 @@ export function computeSpatialValidation({
       const corridor = createLegCorridor(p1, p2, wp1.xtePort, wp1.xteStbd);
       const legBearing = calculateBearing(p1, p2);
       const legLabel = `Leg ${(i + 1).toString().padStart(2, '0')} (${wp1.name} → ${wp2.name})`;
+      // Only chart features whose bounding box reaches this leg's corridor can touch it
+      const legBox = expandBox(featureBox(corridor), featureBox(legLine));
+      const nearLeg = (f) => boxesOverlap(featureBox(f), legBox);
 
       // CHECK 4: Landmass Clearance (LNDARE) - Centerline intersection
       landPolygons.forEach((land, landIdx) => {
+        if (!nearLeg(land)) return;
         let centerIntersects = false;
         try {
           centerIntersects = turf.booleanIntersects(legLine, land);
@@ -347,6 +405,7 @@ export function computeSpatialValidation({
 
       // CHECK 5: Bathymetric Safety Depth Clearance (DRVAL1 < safetyDepth & SOUNDG centerline)
       effectiveShallowPolygons.forEach((shallowItem, shIdx) => {
+        if (!nearLeg(shallowItem.feature)) return;
         const minDepth = shallowItem.minDepth;
         let centerCrosses = false;
         try {
@@ -375,6 +434,7 @@ export function computeSpatialValidation({
       spotSoundings.forEach((snd, sIdx) => {
         const sDepth = Number(snd.properties.DEPTH ?? snd.properties.VALSOU ?? snd.properties.DRVAL1);
         if (!isFinite(sDepth) || sDepth >= safetyDepth || !snd.geometry?.coordinates) return;
+        if (!nearLeg(snd)) return;
         const pt = turf.point(snd.geometry.coordinates);
         let distToCenter = Infinity;
         try {
@@ -425,6 +485,13 @@ export function computeSpatialValidation({
 
       // CHECK 6: Isolated Dangers & Wrecks in Safety Corridor
       hazardPoints.forEach((hazard, hIdx) => {
+        if (!nearLeg(hazard)) return;
+        // As on an ECDIS: a rock, wreck or obstruction is a danger to this ship when its charted
+        // depth (VALSOU) is unknown or shallower than the safety depth. One with more water over
+        // it (e.g. a 67 m obstruction for a 13.2 m safety depth) is not.
+        const charted = Number(hazard.properties.VALSOU);
+        if (hazard.properties.VALSOU !== undefined && hazard.properties.VALSOU !== null && hazard.properties.VALSOU !== ""
+          && Number.isFinite(charted) && charted >= safetyDepth) return;
         const pt = turf.point(hazard.geometry.coordinates);
         let inCorridor = false;
         try {
@@ -445,8 +512,9 @@ export function computeSpatialValidation({
             severity: 'CRITICAL',
             legIndex: i,
             leg: legLabel,
-            title: `${s57Type} in Safety Corridor: ${hazard.properties.OBJNAM}`,
-            featureName: hazard.properties.OBJNAM,
+            // most charted rocks and obstructions on an ENC have no name: describe them by depth instead
+            title: `${s57Type} in Safety Corridor: ${hazard.properties.OBJNAM || (hazard.properties.VALSOU !== undefined ? `charted ${s57Type.toLowerCase()}, ${hazard.properties.VALSOU} m` : `charted ${s57Type.toLowerCase()}`)}`,
+            featureName: hazard.properties.OBJNAM || s57Type,
             explanation: `Charted hazard (${s57Type}, sounding clearance: ${depthVal}m) lies inside the designated XTE corridor.`,
             desc: 'Safety margin inadequate for cross-track deviation. Re-route track or narrow corridor clear of hazard.',
             coord: hazard.geometry.coordinates
@@ -474,6 +542,7 @@ export function computeSpatialValidation({
       }
 
       landPolygons.forEach((land, landIdx) => {
+        if (!nearLeg(land)) return;
         let centerIntersects = false;
         let corridorIntersects = false;
         try {
@@ -503,6 +572,7 @@ export function computeSpatialValidation({
       });
 
       effectiveShallowPolygons.forEach((shallowItem, shIdx) => {
+        if (!nearLeg(shallowItem.feature)) return;
         const minDepth = shallowItem.minDepth;
         let centerCrosses = false;
         let corridorCrosses = false;
@@ -559,6 +629,7 @@ export function computeSpatialValidation({
       });
 
       tssSepZones.forEach((zone, zIdx) => {
+        if (!nearLeg(zone)) return;
         let intersectsZone = false;
         try {
           intersectsZone = turf.booleanIntersects(legLine, zone) || turf.booleanIntersects(corridor, zone);
@@ -584,6 +655,7 @@ export function computeSpatialValidation({
       });
 
       precautionaryAreas.forEach((prc, pIdx) => {
+        if (!nearLeg(prc)) return;
         let crossesPrc = false;
         try {
           crossesPrc = turf.booleanIntersects(legLine, prc);
@@ -609,14 +681,16 @@ export function computeSpatialValidation({
       });
 
       tssLanes.forEach((lane, lIdx) => {
+        if (!nearLeg(lane)) return;
         let inLane = false;
         try {
           inLane = turf.booleanIntersects(legLine, lane);
         } catch {
           inLane = false;
         }
-        if (inLane && lane.properties.FLOW_DIR) {
-          const flow = lane.properties.FLOW_DIR;
+        // Lane traffic direction: MIST charts use FLOW_DIR, official ENCs ORIENT (S-57)
+        const flow = laneFlowDirection(lane.properties);
+        if (inLane && flow !== null) {
           let angleDiff = Math.abs(legBearing - flow);
           if (angleDiff > 180) angleDiff = 360 - angleDiff;
 
@@ -630,8 +704,8 @@ export function computeSpatialValidation({
               legIndex: i,
               leg: legLabel,
               title: 'COLREGs Rule 10 Violation: Opposing TSS Traffic Flow',
-              featureName: lane.properties.OBJNAM || 'Traffic Separation Scheme',
-              explanation: `Vessel heading of ${legBearing.toFixed(1)}°T is directly opposing charted lane traffic flow (${flow}°T) in ${lane.properties.OBJNAM}.`,
+              featureName: laneName(lane.properties, flow),
+              explanation: `Vessel heading of ${legBearing.toFixed(1)}°T is directly opposing charted lane traffic flow (${flow}°T) in ${laneName(lane.properties, flow)}.`,
               desc: 'Navigating against the established traffic flow in a TSS constitutes a grave violation of Rule 10 and creates severe head-on collision danger.',
               coord: computeIntersectionCoord(legLine, lane, p1)
             });

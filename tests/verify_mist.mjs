@@ -59,7 +59,7 @@ import {
   computePassage
 } from '../js/scheduleManager.js';
 
-import { runAutomatedSafetyCheck, computeSpatialValidation } from '../js/validationEngine.js';
+import { runAutomatedSafetyCheck, computeSpatialValidation, laneFlowDirection } from '../js/validationEngine.js';
 import { computeTssArrowFeatures, computeDepthContourLines, maskWorldBathymetry } from '../js/chartSymbols.js';
 import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS } from '../js/chartEngine.js';
 import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
@@ -798,6 +798,37 @@ const encTest = (async () => {
   assert.equal(rock.geometry.type, 'Point');
   assert.deepEqual(rock.properties, { S57_CLASS: 'UWTROC', VALSOU: 2.5, OBJNAM: 'Test Rock', WATLEV: '3' });
   assert.equal(by('TSSLPT')[0].properties.ORIENT, 90);
+  assert.equal(by('TSSLPT')[0].properties.FLOW_DIR, 90); // MIST's lane direction field is filled in
+
+  // ENC lanes carry their direction as ORIENT: the Route check and the rubric read it too
+  assert.equal(laneFlowDirection({ ORIENT: 115 }), 115);
+  assert.equal(laneFlowDirection({ FLOW_DIR: 270, ORIENT: 90 }), 270);
+  assert.equal(laneFlowDirection({}), null);
+  const encLane = { type: 'Feature', properties: { S57_CLASS: 'TSSLPT', ORIENT: 90 },
+    geometry: { type: 'Polygon', coordinates: [[[-5.5, 36.0], [-5.4, 36.0], [-5.4, 36.02], [-5.5, 36.02], [-5.5, 36.0]]] } };
+  const eastRubric = {
+    rubricId: 'EAST', title: 'Eastbound', evaluationMode: 'points_awarded', maxScore: 25, passingScore: 10,
+    criteria: [
+      { checkId: 'gate', name: 'Gate', maxPoints: 10, rule: { type: 'waypoint_proximity', waypointIndex: 1, targetSource: 'landmark', landmarkId: 'g',
+        approachConstraint: { mode: 'west_of_target', violationPoints: 3, violationStatus: 'PAST_GATE' },
+        tiers: [{ maxNM: 0.5, inclusive: false, points: 10, status: 'PASS' }], fallbackPoints: 3 } },
+      { checkId: 'lane', name: 'Lane', maxPoints: 15, rule: { type: 'leg_course_in_lane', startWaypointIndex: 1, endWaypointIndex: 2,
+        laneFlowDir: 90, targetCourse: 90, toleranceDeg: 1, fullPoints: 15, abovePoints: 10, belowPoints: 5, outsideLanePoints: 5 } },
+    ],
+  };
+  const eastScenario = { scenarioId: 'EAST', isLoaded: true, title: 'East', examDurationMinutes: 20,
+    passageBounds: { startPoint: { lat: 36.01, lon: -5.6 }, destinationPoint: { lat: 36.01, lon: -5.3 } },
+    referenceLandmarks: [{ id: 'g', name: 'Gate', lat: 36.01, lon: -5.5 }] };
+  const scoreOf = (wps) => {
+    const r = evaluateAssessment({ scenario: eastScenario, rubric: eastRubric, waypoints: wps.map(([lon, lat], k) => ({ id: `w${k}`, name: `WP ${k + 1}`, lon, lat })),
+      validationSummary: [], safetyAlerts: [], routeAdvisories: [], elapsedSecs: 60, timeLimitSecs: 1200, chartFeatures: [encLane], submittedAtMs: 0 });
+    return Object.fromEntries((r.criteriaResults || r.breakdown).map((c) => [c.checkId, c.status]));
+  };
+  // eastbound: WP 2 just west of the gate passes; east of it is past the gate. Leg inside the
+  // ORIENT-only lane passes; a leg north of it is outside the lane.
+  assert.deepEqual(scoreOf([[-5.6, 36.01], [-5.501, 36.01], [-5.41, 36.01]]), { gate: 'PASS', lane: 'PASS' });
+  assert.deepEqual(scoreOf([[-5.6, 36.01], [-5.49, 36.03], [-5.41, 36.03]]), { gate: 'PAST_GATE', lane: 'OUTSIDE_TSS' });
+  assert.deepEqual(scoreOf([[-5.6, 36.01], [-5.501, 36.01], [-5.41, 36.001]]).lane, 'PARTIAL'); // in the lane, course > 091°
 
   // The Route check treats the 0–10 m area as shallower than an 11 m safety depth
   assert.ok(chart.features.every((f) => f.geometry && f.properties.S57_CLASS));

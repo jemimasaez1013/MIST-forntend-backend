@@ -57,10 +57,12 @@ function writeFileAtomic(filePath, text) {
   }
 }
 
-// Scenarios and rubrics are saved indented (people read them); charts compactly: indenting thousands
-// of coordinates would triple an imported ENC chart and push it past the size limit.
+// Scenarios and rubrics are saved indented (people read them); charts, and scenarios that carry a
+// large chart, compactly: indenting thousands of coordinates would triple an imported ENC chart
+// and push it past the size limit.
 function serialize(content, kind = "") {
-  const text = (kind === "charts" ? JSON.stringify(content) : JSON.stringify(content, null, 2)) + "\n";
+  const compact = kind === "charts" || (Array.isArray(content?.chartData?.features) && content.chartData.features.length > 500);
+  const text = (compact ? JSON.stringify(content) : JSON.stringify(content, null, 2)) + "\n";
   if (Buffer.byteLength(text, "utf8") > LIBRARY_MAX_BYTES) {
     throw new LibraryError(
       413,

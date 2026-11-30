@@ -409,6 +409,10 @@ export function s57ToMistChart(input, { fileName = "" } = {}) {
       add("DEPARE", geometry, { ...props, DREDGED: true });
       continue;
     }
+    if (cls === "TSSLPT" && Number.isFinite(props.ORIENT)) {
+      // MIST's lane direction field (arrows, Route check, rubric) alongside the S-57 ORIENT
+      props.FLOW_DIR = props.ORIENT;
+    }
     if (POINT_ONLY.has(cls) && geometry.type !== "Point") {
       geometry = { type: "Point", coordinates: representativePoint(geometry) };
       props.FROM_AREA = true;
