@@ -45,6 +45,7 @@ import {
 import {
   getMap,
   initMap,
+  setGridVisible,
   applyDepthRecolor,
   applyDisplayCategory,
   clearPlottingLine,
@@ -1270,6 +1271,10 @@ function wireWelcomeScreen() {
 
   // Home button in the top bar (always visible, also in Free plotting): back to the welcome screen
   document.getElementById('topHomeBtn')?.addEventListener('click', () => showWelcome());
+  document.getElementById('topGridToggle')?.addEventListener('change', (e) => {
+    setGridVisible(e.target.checked);
+    setSetting('showGrid', e.target.checked);
+  });
   const badge = document.getElementById('mistBrandBadge');
   badge?.addEventListener('click', () => showWelcome());
   badge?.addEventListener('keydown', (e) => {
@@ -1332,6 +1337,11 @@ function applySavedDisplaySettings() {
   if (settings.displayCategory) {
     document.querySelector(`#displayCategoryControl button[data-cat="${settings.displayCategory}"]`)?.click();
   }
+  // Lat/long grid: on unless switched off in View
+  const showGrid = settings.showGrid !== false;
+  const gridToggle = document.getElementById('topGridToggle');
+  if (gridToggle) gridToggle.checked = showGrid;
+  setGridVisible(showGrid);
 }
 
 // DOM EVENT WIRING & INITIALIZATION

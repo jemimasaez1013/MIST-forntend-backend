@@ -4931,3 +4931,31 @@ body.theme-day .top-limit-val { color: #0369a1; }
   .top-home { padding: 5px 8px; }
 }
 #top-bar .ecdis-clock[hidden] { display: none; }
+
+/* Lat/long grid labels along the top and left map edges (paper-chart border style) */
+.graticule-labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.graticule-label {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 30, 50, 0.12);
+  color: #1e3a5f;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.graticule-label.is-lon { transform: translateX(-50%); }
+.graticule-label.is-lat { transform: translateY(-50%); }
+body.theme-dusk .graticule-label, body.theme-night .graticule-label {
+  background: rgba(15, 23, 42, 0.78);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+body.welcome-open .graticule-labels { display: none; }
+.top-view-check { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 4px 6px; border-radius: 6px; font-size: 12px; color: var(--text-primary); cursor: pointer; }
+.top-view-check:hover { background-color: var(--glass-pill-hover-bg); }
+.top-view-check input { accent-color: var(--accent); margin: 0; }

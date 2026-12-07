@@ -706,6 +706,7 @@ export function initMap(onReady) {
 
   map.on("move", () => {
     updateChartScaleDisplay();
+    updateGraticule(); // labels follow the lines while dragging
   });
 
   map.on("zoomend", () => {
@@ -1967,7 +1968,129 @@ export function updateScenarioBoundsLayers() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Latitude / longitude grid (graticule), like a paper chart: faint lines over the map, and the
+// position of each line labelled along the top and left edges. The spacing follows the zoom
+// (1', 2', 5', 10', 15', 20', 30', 1°, 2°, 5°) so there are about 4–8 lines across the screen.
+// ---------------------------------------------------------------------------
+const GRID_STEPS_MIN = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600];
+let gridVisible = true;
+
+export function setGridVisible(on) {
+  gridVisible = Boolean(on);
+  if (map?.getLayer("graticule-lines")) map.setLayoutProperty("graticule-lines", "visibility", gridVisible ? "visible" : "none");
+  updateGraticule();
+}
+
+export function isGridVisible() {
+  return gridVisible;
+}
+
+function gridStepMinutes(spanDeg) {
+  const target = (spanDeg * 60) / 7; // about 7 lines across
+  return GRID_STEPS_MIN.find((s) => s >= target) || GRID_STEPS_MIN[GRID_STEPS_MIN.length - 1];
+}
+
+/** "36°10'N" / "005°20'W" (minutes shown to one decimal only when needed). */
+export function formatGridLabel(value, isLat) {
+  const hemi = isLat ? (value >= 0 ? "N" : "S") : value >= 0 ? "E" : "W";
+  const a = Math.abs(value);
+  let d = Math.floor(a + 1e-9);
+  let m = Math.round((a - d) * 600) / 10;
+  if (m >= 60) {
+    d += 1;
+    m = 0;
+  }
+  const mm = Number.isInteger(m) ? String(m).padStart(2, "0") : m.toFixed(1).padStart(4, "0");
+  return `${String(d).padStart(isLat ? 2 : 3, "0")}°${mm}'${hemi}`;
+}
+
+/** Grid lines (meridians and parallels) for a lon/lat box at a step in minutes. */
+export function computeGraticule([west, south, east, north], stepMin) {
+  const step = stepMin / 60;
+  const features = [];
+  const lons = [];
+  const lats = [];
+  for (let lon = Math.ceil(west / step) * step; lon <= east + 1e-9; lon += step) lons.push(Math.round(lon * 1e6) / 1e6);
+  for (let lat = Math.ceil(south / step) * step; lat <= north + 1e-9; lat += step) lats.push(Math.round(lat * 1e6) / 1e6);
+  for (const lon of lons) features.push({ type: "Feature", properties: { kind: "meridian", value: lon }, geometry: { type: "LineString", coordinates: [[lon, south], [lon, north]] } });
+  for (const lat of lats) {
+    // parallels as several points so they bend correctly on the map
+    const coords = [];
+    const n = 24;
+    for (let i = 0; i <= n; i++) coords.push([west + ((east - west) * i) / n, lat]);
+    features.push({ type: "Feature", properties: { kind: "parallel", value: lat }, geometry: { type: "LineString", coordinates: coords } });
+  }
+  return { type: "FeatureCollection", features, lons, lats };
+}
+
+function gridLabelBox() {
+  let box = document.getElementById("graticuleLabels");
+  if (!box && map) {
+    box = document.createElement("div");
+    box.id = "graticuleLabels";
+    box.className = "graticule-labels";
+    box.setAttribute("aria-hidden", "true");
+    map.getContainer().appendChild(box);
+  }
+  return box;
+}
+
+export function updateGraticule() {
+  if (!map || !map.getSource("graticule-source") || typeof document === "undefined") return;
+  const box = gridLabelBox();
+  if (!gridVisible) {
+    if (box) box.innerHTML = "";
+    return;
+  }
+  const b = map.getBounds();
+  const west = b.getWest(), east = b.getEast(), south = Math.max(-85, b.getSouth()), north = Math.min(85, b.getNorth());
+  const stepMin = gridStepMinutes(Math.max(east - west, (north - south) * 1.5));
+  const pad = stepMin / 60;
+  const grid = computeGraticule([west - pad, south - pad, east + pad, north + pad], stepMin);
+  map.getSource("graticule-source").setData({ type: "FeatureCollection", features: grid.features });
+  if (!box) return;
+  // labels: longitudes along the top edge, latitudes along the left edge (clear of the top bar
+  // and the left toolbar)
+  const c = map.getContainer();
+  const W = c.clientWidth, H = c.clientHeight;
+  const topY = 66, leftX = 96;
+  const centre = map.getCenter();
+  const html = [];
+  for (const lon of grid.lons) {
+    const x = map.project([lon, centre.lat]).x;
+    if (x < leftX + 46 || x > W - 70) continue;
+    html.push(`<span class="graticule-label is-lon" style="left:${x.toFixed(0)}px;top:${topY}px">${formatGridLabel(lon, false)}</span>`);
+  }
+  for (const lat of grid.lats) {
+    const y = map.project([centre.lng, lat]).y;
+    if (y < topY + 26 || y > H - 60) continue;
+    html.push(`<span class="graticule-label is-lat" style="left:${leftX}px;top:${y.toFixed(0)}px">${formatGridLabel(lat, true)}</span>`);
+  }
+  box.innerHTML = html.join("");
+}
+
+function setupGraticuleLayer() {
+  map.addSource("graticule-source", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({
+    id: "graticule-lines",
+    type: "line",
+    source: "graticule-source",
+    layout: { visibility: gridVisible ? "visible" : "none" },
+    paint: {
+      "line-color": getChartThemeColors(normalizePaletteKey(State.palette)).label || "#1e3a5f",
+      "line-opacity": 0.28,
+      "line-width": 0.8,
+    },
+  });
+  map.on("moveend", updateGraticule);
+  map.on("resize", updateGraticule);
+  updateGraticule();
+}
+
 export function setupRouteSourcesAndLayers() {
+  // the lat/long grid sits on the chart, under the route and everything plotted
+  setupGraticuleLayer();
   const dayPal = getChartThemeColors("day");
   map.addSource("route-corridors-source", {
     type: "geojson",
@@ -2483,6 +2606,9 @@ export function applyDepthRecolor() {
   if (map.getLayer("depth-contour-labels")) {
     map.setPaintProperty("depth-contour-labels", "text-color", pal.contour);
   }
+  if (map.getLayer("graticule-lines")) {
+    map.setPaintProperty("graticule-lines", "line-color", pal.label || "#1e3a5f");
+  }
   refreshTssArrows();
   registerChartIcons(map, pal);
   if (map.getLayer("soundings-labels"))
@@ -2816,6 +2942,7 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     "country-outline-source",
     "depth-contours-source",
     "world-bathymetry-source",
+    "graticule-source",
     "tss-arrows-source",
     "create-route-preview", // scenario creator route preview (js/ui/scenarioCreatorUI.js)
   ]);

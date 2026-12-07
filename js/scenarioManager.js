@@ -176,15 +176,15 @@ export function populateBriefingFields(scen) {
 }
 
 /**
- * Top bar for the loaded exercise: Home button labelled with its code ("Free plotting" with none),
- * and the countdown and Instructions button only while an exercise is loaded.
+ * Top bar for the loaded exercise: the Home button (its tooltip names what is loaded), and the
+ * countdown and Instructions button only while an exercise is loaded.
  */
 export function syncTopBarForScenario(scenario = State.currentScenario) {
   if (typeof document === 'undefined') return;
   const isLoaded = Boolean(scenario?.isLoaded);
   const title = String(scenario?.title || '');
   const codeEl = document.getElementById('topExerciseCode');
-  if (codeEl) codeEl.textContent = isLoaded ? (title.split(':')[0].trim() || scenario.scenarioId || 'Exercise') : 'Free plotting';
+  if (codeEl) codeEl.textContent = 'Home'; // what is loaded is in the tooltip
   const home = document.getElementById('topHomeBtn');
   if (home) {
     home.title = `${isLoaded ? title : 'Free plotting'}: Home, back to the welcome screen to switch trainee or exercise`;
