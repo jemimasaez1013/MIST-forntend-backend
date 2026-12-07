@@ -1084,7 +1084,7 @@ export function deriveScenarioMapConstraints(scenario, chartGeoJson) {
   };
 }
 
-function scheduleScenarioConstraintLock(constraints) {
+function scheduleScenarioConstraintLock(constraints, target = null) {
   const map = getMap();
   if (!map || !constraints) return;
 
@@ -1104,6 +1104,12 @@ function scheduleScenarioConstraintLock(constraints) {
       pendingConstraintTimer = null;
     }
     if (State.currentScenario?.isLoaded) {
+      // If the fly-in is still running (slow or background window), finish it at its target
+      // first: locking mid-flight would clamp the camera to whichever edge it is passing
+      if (target && map.isMoving()) {
+        map.stop();
+        map.jumpTo(target);
+      }
       applyScenarioMapConstraints(constraints);
     }
   };
@@ -1132,7 +1138,7 @@ export function centerMapOnFeaturesOrScenario(scenario, chartGeoJson, constraint
       targetZoom = Math.max(resolvedConstraints.minZoom, Math.min(resolvedConstraints.maxZoom, targetZoom));
     }
     map.flyTo({ center: scenario.mapView.center, zoom: targetZoom, duration: 800 });
-    if (scenario.isLoaded) scheduleScenarioConstraintLock(resolvedConstraints);
+    if (scenario.isLoaded) scheduleScenarioConstraintLock(resolvedConstraints, { center: scenario.mapView.center, zoom: targetZoom });
     return;
   }
 

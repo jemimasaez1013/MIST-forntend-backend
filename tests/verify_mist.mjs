@@ -295,8 +295,10 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   const scen = State.currentScenario;
   const rub = State.rubric;
 
-  // Build exact passing 4-WP Gibraltar passage from scenario coordinates
+  // Build exact passing 5-WP Gibraltar passage, berth to sea, from scenario coordinates
   const startPt = scen.passageBounds.startPoint;
+  // WP 2: open water in the Bay of Gibraltar, about 1 NM west of the Detached Mole
+  const clearPt = { lat: 36.13, lon: -5.385 };
   const gatePt = scen.referenceLandmarks.find(l => l.id === 'tss-entrance');
   const tarifaPt = scen.referenceLandmarks.find(l => l.id === 'isla-tarifa-light');
   const tarifa = [tarifaPt.lon, tarifaPt.lat];
@@ -306,10 +308,13 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   const wp4Coord = turf.destination(wp3Coord, 11.0, 270.0, { units: 'nauticalmiles' }).geometry.coordinates;
 
   const goodWps = [
-    { id: 'wp1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
-    { id: 'wp2', name: 'WP 02', lat: gatePt.lat, lon: gatePt.lon, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
-    { id: 'wp3', name: 'WP 03', lat: wp3Coord[1], lon: wp3Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 },
-    { id: 'wp4', name: 'WP 04', lat: wp4Coord[1], lon: wp4Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 }
+    // narrow cross-track limit on the harbour leg, past the mole heads
+    { id: 'wp1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: 0.05, xteStbd: 0.05 },
+    { id: 'wp2', name: 'WP 02', lat: clearPt.lat, lon: clearPt.lon, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    // just before (east of) the TSS entrance, so the leg from the bay does not cut into the lane
+    { id: 'wp3', name: 'WP 03', lat: gatePt.lat, lon: gatePt.lon + 0.003, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp4', name: 'WP 04', lat: wp3Coord[1], lon: wp3Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp5', name: 'WP 05', lat: wp4Coord[1], lon: wp4Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 }
   ];
   State.waypoints = goodWps;
   const valGood = runAutomatedSafetyCheck();
@@ -329,9 +334,19 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   assert.equal(resGood.score, 85);
   assert.equal(resGood.passed, true);
 
+  // Berth start: the water alongside is shallower than the 11 m safety depth on this chart.
+  // Inside the berth area that is not a finding; without the berth area it would be.
+  const noBerthScen = JSON.parse(JSON.stringify(scen));
+  delete noBerthScen.passageBounds.startPoint.berthRadiusNM;
+  const valNoBerth = computeSpatialValidation({ waypoints: goodWps, scenario: noBerthScen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+  const depthAt = (v) => v.checks.find(c => c.id === 'unsafe_depth').findings.filter(f => f.legIndex === 0).length;
+  const valBerth = computeSpatialValidation({ waypoints: goodWps, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+  assert.ok(depthAt(valNoBerth) > 0, 'alongside depth is below safety depth on this chart');
+  assert.equal(depthAt(valBerth), 0, 'no depth finding inside the berth area');
+
   // Now verify past-gate WP2 + overtime penalties
   const pastGateWps = JSON.parse(JSON.stringify(goodWps));
-  pastGateWps[1].lon = gatePt.lon - 0.02; // West (past) TSS entrance gate
+  pastGateWps[2].lon = gatePt.lon - 0.02; // West (past) TSS entrance gate
   State.waypoints = pastGateWps;
   const valPast = runAutomatedSafetyCheck();
   const resPast = evaluateAssessment({

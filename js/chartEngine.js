@@ -45,6 +45,10 @@ const ATON_CLASSES = [
   "BOYSAW", "BOYLAT", "BOYCAR", "BOYSPP", "BOYISD", "BOYINB",
   "BCNLAT", "BCNCAR", "BCNSPP", "BCNISD", "BCNSAW", "PILBOP",
 ];
+// Opacity for unnamed lights/buoys/beacons: hidden below harbour scale, shown from zoom 11
+// Depth labels (contour values, spot soundings, depth areas) appear from this zoom in
+const DEPTH_LABELS_MIN_ZOOM = 11;
+const UNNAMED_HIDDEN_WIDE = ["step", ["zoom"], ["case", ["any", ["has", "name"], ["has", "OBJNAM"]], 1, 0], 11, 1];
 
 export const DISPLAY_CATEGORY_GROUPS = {
   base: ["land", "depthAreas", "depthContours", "hazards", "tss"],
@@ -189,6 +193,22 @@ let zoomButtonHandlers = { onZoomIn: null, onZoomOut: null };
 
 export function setZoomButtonHandlers(handlers = {}) {
   zoomButtonHandlers = { ...zoomButtonHandlers, ...handlers };
+}
+
+/** Chart scale (1:n) shown just above the scale bar; updateChartScaleDisplay() fills it in. */
+class ChartScaleControl {
+  onAdd() {
+    const el = document.createElement("div");
+    el.className = "maplibregl-ctrl mist-chart-scale";
+    el.innerHTML = '<span class="mist-chart-scale-label">Scale</span> <span id="chartScaleDisplay">1:50,000</span>';
+    el.title = "Chart scale at the centre of the screen";
+    this._el = el;
+    return el;
+  }
+
+  onRemove() {
+    this._el?.remove();
+  }
 }
 
 class ZoomButtonsControl {
@@ -606,7 +626,9 @@ export function initMap(onReady) {
     new mgl.ScaleControl({ maxWidth: 120, unit: "nautical" }),
     "bottom-right",
   );
-  // Added after the scale bar so it stacks just above it (bottom corners insert new controls on top)
+  // Chart scale (1:592,000) sits with the scale bar, as on a paper chart's border. Bottom corners
+  // insert new controls on top, so the order is: zoom buttons, chart scale, scale bar.
+  map.addControl(new ChartScaleControl(), "bottom-right");
   map.addControl(new ZoomButtonsControl(), "bottom-right");
 
   if (typeof ResizeObserver !== "undefined") {
@@ -699,6 +721,12 @@ export function initMap(onReady) {
     }
   });
 
+  // Pointer off the chart: no position (an old one would read as current)
+  map.on("mouseout", () => {
+    const cursorEl = document.getElementById("cursorLatLon");
+    if (cursorEl) cursorEl.textContent = "—";
+  });
+
   map.on("zoom", () => {
     updateChartScaleDisplay();
     updateZoomLimitIndicator();
@@ -743,43 +771,9 @@ export function updateChartScaleDisplay() {
   scaleEl.textContent = `1:${roundedScale.toLocaleString()}`;
 }
 
-export function updateZoomLimitIndicator(forcedBoundary = null) {
-  if (typeof document === "undefined") return;
-  const itemEl = document.getElementById("zoomLimitIndicator");
-  const badgeEl = document.getElementById("zoomLimitBadge");
-  if (!itemEl || !badgeEl) return;
-
-  const constraints = State.activeMapConstraints;
-  if (!map || !constraints || !constraints.isScenarioLocked) {
-    itemEl.style.display = "none";
-    badgeEl.className = "zoom-lock-badge";
-    badgeEl.textContent = "";
-    return;
-  }
-
-  const minZ = Number(constraints.minZoom);
-  const maxZ = Number(constraints.maxZoom);
-  const minLabel = Number.isInteger(minZ) ? minZ : minZ.toFixed(1);
-  const maxLabel = Number.isInteger(maxZ) ? maxZ : maxZ.toFixed(1);
-  const z = map.getZoom();
-  const eps = 0.06;
-
-  if (forcedBoundary === "max" || z >= maxZ - eps) {
-    itemEl.style.display = "flex";
-    badgeEl.className = "zoom-lock-badge at-max";
-    badgeEl.textContent = `OVERSCALE LIMIT (${minLabel}x–${maxLabel}x)`;
-    badgeEl.title = `Maximum chart zoom reached (${maxLabel}x).`;
-  } else if (forcedBoundary === "min" || z <= minZ + eps) {
-    itemEl.style.display = "flex";
-    badgeEl.className = "zoom-lock-badge at-min";
-    badgeEl.textContent = `ZOOM LOCK: ${minLabel}x–${maxLabel}x`;
-    badgeEl.title = `Minimum regional scenario zoom reached (${minLabel}x).`;
-  } else {
-    itemEl.style.display = "none";
-    badgeEl.className = "zoom-lock-badge";
-    badgeEl.textContent = "";
-  }
-}
+// Zoom limits are shown by the map simply stopping; no badge (it read as jargon to trainees).
+// Kept as a hook so existing callers need no change.
+export function updateZoomLimitIndicator() {}
 
 export function clearMapConstraintsTemporarily() {
   if (!map) return;
@@ -821,6 +815,18 @@ export function applyScenarioMapConstraints(constraints) {
 
   if (!map) return;
 
+  // Camera still outside the locked area (e.g. a resumed exercise that never flew in): move it
+  // to the exercise's own opening view first, otherwise locking would clamp it to an edge
+  if (maxBounds) {
+    const c = map.getCenter();
+    const [[w, so], [e, n]] = maxBounds;
+    if (c.lng < w || c.lng > e || c.lat < so || c.lat > n) {
+      const view = State.currentScenario?.isLoaded ? State.currentScenario.mapView : null;
+      const center = Array.isArray(view?.center) ? view.center : [(w + e) / 2, (so + n) / 2];
+      map.stop();
+      map.jumpTo({ center, zoom: Math.max(normalizedMin, Math.min(normalizedMax, Number(view?.zoom) || normalizedMin)) });
+    }
+  }
   map.setMinZoom(normalizedMin);
   map.setMaxZoom(normalizedMax);
   map.setMaxBounds(maxBounds);
@@ -1153,19 +1159,25 @@ export function setupChartSourcesAndLayers() {
       "line-width": 0.8,
     },
   });
-  // Contour values printed along the lines (paper-chart style), readable from the widest zoom
+  // Contour depths printed along the lines ("20 m"), only once zoomed in to harbour/approach
+  // scale: zoomed out, the lines and shading alone keep the overview clean
   map.addLayer({
     id: "depth-contour-labels",
     type: "symbol",
     source: "depth-contours-source",
+    minzoom: DEPTH_LABELS_MIN_ZOOM,
     filter: ["has", "VALDCO"],
     layout: {
       "symbol-placement": "line",
-      "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 9, 220, 13, 420],
+      "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 11, 260, 14, 420],
       "text-field": [
-        "number-format",
-        ["to-number", ["get", "VALDCO"]],
-        { "min-fraction-digits": 0, "max-fraction-digits": 1 },
+        "concat",
+        [
+          "number-format",
+          ["to-number", ["get", "VALDCO"]],
+          { "min-fraction-digits": 0, "max-fraction-digits": 1 },
+        ],
+        " m",
       ],
       "text-font": ["Noto Sans Bold"],
       "text-size": ["interpolate", ["linear"], ["zoom"], 9, 9.5, 13, 11.5],
@@ -1324,6 +1336,9 @@ export function setupChartSourcesAndLayers() {
       ],
       "circle-stroke-width": 2,
       "circle-stroke-color": "#ffffff",
+      // Unnamed minor buoys/beacons only from harbour scale (zoom 11) in, so the wide view stays readable
+      "circle-opacity": UNNAMED_HIDDEN_WIDE,
+      "circle-stroke-opacity": UNNAMED_HIDDEN_WIDE,
     },
   });
 
@@ -1341,12 +1356,14 @@ export function setupChartSourcesAndLayers() {
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
     },
+    paint: { "icon-opacity": UNNAMED_HIDDEN_WIDE },
   });
 
   map.addLayer({
     id: "soundings-labels",
     type: "symbol",
     source: "chart-source",
+    minzoom: DEPTH_LABELS_MIN_ZOOM, // spot depths only when zoomed in
     filter: [
       "all",
       ["==", ["get", "S57_CLASS"], "SOUNDG"],
@@ -1510,7 +1527,7 @@ export function setupChartSourcesAndLayers() {
     id: "depth-areas-labels",
     type: "symbol",
     source: "chart-source",
-    minzoom: 11.5, // avoid repeating the value on every piece of a coastal band at overview scales
+    minzoom: DEPTH_LABELS_MIN_ZOOM + 0.5, // avoid repeating the value on every piece of a coastal band
     filter: [
       "all",
       ["==", ["get", "S57_CLASS"], "DEPARE"],
@@ -1916,7 +1933,7 @@ export function updateScenarioBoundsLayers() {
 
   const hdgText =
     startHeading !== null
-      ? ` (HDG ${Math.round(startHeading).toString().padStart(3, "0")}°T)`
+      ? ` · ${Math.round(startHeading).toString().padStart(3, "0")}°T`
       : "";
 
   const features = [
@@ -1924,7 +1941,7 @@ export function updateScenarioBoundsLayers() {
       type: "Feature",
       properties: {
         pointRole: startHeading !== null ? "start-with-vessel" : "start",
-        label: `[START] ${bounds.startPoint.name}${hdgText}`,
+        label: `Start: ${bounds.startPoint.name}${hdgText}`,
         color: "#16a34a",
       },
       geometry: {
@@ -1936,7 +1953,7 @@ export function updateScenarioBoundsLayers() {
       type: "Feature",
       properties: {
         pointRole: "destination",
-        label: `[DESTINATION] ${bounds.destinationPoint.name}`,
+        label: `Destination: ${bounds.destinationPoint.name}`,
         color: "#dc2626",
       },
       geometry: {
@@ -1952,7 +1969,7 @@ export function updateScenarioBoundsLayers() {
       type: "Feature",
       properties: {
         pointRole: "landmark",
-        label: `[REF] ${lm.name}`,
+        label: lm.name,
         color: lm.color || "#0284c7",
       },
       geometry: {
@@ -1978,6 +1995,9 @@ let gridVisible = true;
 
 export function setGridVisible(on) {
   gridVisible = Boolean(on);
+  // The grid's edge rulers already show the pointer position; POS only when the grid is off
+  const posItem = typeof document !== "undefined" ? document.getElementById("cursorPosItem") : null;
+  if (posItem) posItem.hidden = gridVisible;
   if (map?.getLayer("graticule-lines")) map.setLayoutProperty("graticule-lines", "visibility", gridVisible ? "visible" : "none");
   updateGraticule();
 }
@@ -1986,8 +2006,8 @@ export function isGridVisible() {
   return gridVisible;
 }
 
-function gridStepMinutes(spanDeg) {
-  const target = (spanDeg * 60) / 7; // about 7 lines across
+function gridStepMinutes(spanDeg, lines = 7) {
+  const target = (spanDeg * 60) / lines; // about `lines` grid lines across
   return GRID_STEPS_MIN.find((s) => s >= target) || GRID_STEPS_MIN[GRID_STEPS_MIN.length - 1];
 }
 
@@ -2006,13 +2026,14 @@ export function formatGridLabel(value, isLat) {
 }
 
 /** Grid lines (meridians and parallels) for a lon/lat box at a step in minutes. */
-export function computeGraticule([west, south, east, north], stepMin) {
+export function computeGraticule([west, south, east, north], stepMin, stepLatMin = stepMin) {
   const step = stepMin / 60;
+  const stepLat = stepLatMin / 60;
   const features = [];
   const lons = [];
   const lats = [];
   for (let lon = Math.ceil(west / step) * step; lon <= east + 1e-9; lon += step) lons.push(Math.round(lon * 1e6) / 1e6);
-  for (let lat = Math.ceil(south / step) * step; lat <= north + 1e-9; lat += step) lats.push(Math.round(lat * 1e6) / 1e6);
+  for (let lat = Math.ceil(south / stepLat) * stepLat; lat <= north + 1e-9; lat += stepLat) lats.push(Math.round(lat * 1e6) / 1e6);
   for (const lon of lons) features.push({ type: "Feature", properties: { kind: "meridian", value: lon }, geometry: { type: "LineString", coordinates: [[lon, south], [lon, north]] } });
   for (const lat of lats) {
     // parallels as several points so they bend correctly on the map
@@ -2045,9 +2066,12 @@ export function updateGraticule() {
   }
   const b = map.getBounds();
   const west = b.getWest(), east = b.getEast(), south = Math.max(-85, b.getSouth()), north = Math.min(85, b.getNorth());
-  const stepMin = gridStepMinutes(Math.max(east - west, (north - south) * 1.5));
-  const pad = stepMin / 60;
-  const grid = computeGraticule([west - pad, south - pad, east + pad, north + pad], stepMin);
+  // Latitude and longitude get their own spacing, so both edges carry a handful of labels
+  // (on a wide screen the longitude span is much larger than the latitude span).
+  const stepLon = gridStepMinutes(east - west, 8);
+  const stepLat = gridStepMinutes(north - south, 7);
+  const pad = Math.max(stepLon, stepLat) / 60;
+  const grid = computeGraticule([west - pad, south - pad, east + pad, north + pad], stepLon, stepLat);
   map.getSource("graticule-source").setData({ type: "FeatureCollection", features: grid.features });
   if (!box) return;
   // Graduated scales, like a paper chart's border: longitude along the top, latitude down the
@@ -2057,21 +2081,22 @@ export function updateGraticule() {
   const W = c.clientWidth, H = c.clientHeight;
   const { top: T, left: L, size: S } = GRID_SCALE;
   const centre = map.getCenter();
-  const minor = GRID_MINOR_MIN[stepMin] / 60;
+  const minorLon = GRID_MINOR_MIN[stepLon] / 60;
+  const minorLat = GRID_MINOR_MIN[stepLat] / 60;
   const html = [
     `<div class="graticule-scale is-top" style="left:${L}px;top:${T}px;width:${W - L - 12}px;height:${S}px"></div>`,
     `<div class="graticule-scale is-left" style="left:${L}px;top:${T}px;width:${S}px;height:${H - T - 56}px"></div>`,
   ];
-  const isMajor = (v) => Math.abs(v * 60 / stepMin - Math.round(v * 60 / stepMin)) < 1e-6;
-  for (let lon = Math.ceil(west / minor) * minor; lon <= east; lon += minor) {
+  const isMajor = (v, stepMin) => Math.abs(v * 60 / stepMin - Math.round(v * 60 / stepMin)) < 1e-6;
+  for (let lon = Math.ceil(west / minorLon) * minorLon; lon <= east; lon += minorLon) {
     const x = map.project([lon, centre.lat]).x;
     if (x < L + S || x > W - 12) continue;
-    html.push(`<span class="graticule-tick is-x${isMajor(lon) ? " is-major" : ""}" style="left:${x.toFixed(1)}px;top:${T}px"></span>`);
+    html.push(`<span class="graticule-tick is-x${isMajor(lon, stepLon) ? " is-major" : ""}" style="left:${x.toFixed(1)}px;top:${T}px"></span>`);
   }
-  for (let lat = Math.ceil(south / minor) * minor; lat <= north; lat += minor) {
+  for (let lat = Math.ceil(south / minorLat) * minorLat; lat <= north; lat += minorLat) {
     const y = map.project([centre.lng, lat]).y;
     if (y < T + S || y > H - 56) continue;
-    html.push(`<span class="graticule-tick is-y${isMajor(lat) ? " is-major" : ""}" style="left:${L}px;top:${y.toFixed(1)}px"></span>`);
+    html.push(`<span class="graticule-tick is-y${isMajor(lat, stepLat) ? " is-major" : ""}" style="left:${L}px;top:${y.toFixed(1)}px"></span>`);
   }
   for (const lon of grid.lons) {
     const x = map.project([lon, centre.lat]).x;

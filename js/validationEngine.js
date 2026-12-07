@@ -131,6 +131,14 @@ function computeIntersectionCoord(legLine, polygonFeature, fallbackCoord) {
   return fallbackCoord || null;
 }
 
+/** The berth area around a berth start (startPoint.berthRadiusNM), or null. */
+export function berthZoneOf(scenario) {
+  const start = scenario?.passageBounds?.startPoint;
+  const radius = Number(start?.berthRadiusNM);
+  if (!start || !(radius > 0) || !Number.isFinite(start.lat) || !Number.isFinite(start.lon)) return null;
+  return turf.circle([start.lon, start.lat], radius, { units: 'nauticalmiles', steps: 32 });
+}
+
 function safeTurfDifference(polyA, polyB) {
   try {
     return turf.difference(turf.featureCollection([polyA, polyB]));
@@ -357,7 +365,23 @@ export function computeSpatialValidation({
   // (On an official S-57 ENC depth areas never overlap, IHO S-57 "skin of the earth", so nothing
   //  needs subtracting: skipping it saves seconds on a large chart.)
   const isEncChart = chartData?.properties?.source === "S-57 ENC";
-  const effectiveShallowPolygons = getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps: isEncChart });
+  const allShallowPolygons = getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps: isEncChart });
+
+  // Berth start: alongside, the berth itself (dredged and tug-assisted) is shallower than the
+  // sea-passage safety depth on a small-scale chart. Inside the berth area (berthRadiusNM around
+  // the start) depth and shoreline-corridor checks are not applied; the track to sea still is.
+  const berthZone = berthZoneOf(scenario);
+  const effectiveShallowPolygons = berthZone
+    ? allShallowPolygons
+        .map((item) => (boxesOverlap(featureBox(item.feature), featureBox(berthZone))
+          ? { ...item, feature: safeTurfDifference(item.feature, berthZone) }
+          : item))
+        .filter((item) => item.feature)
+    : allShallowPolygons;
+  const inBerthZone = (coord) => {
+    if (!berthZone) return false;
+    try { return turf.booleanPointInPolygon(turf.point(coord), berthZone); } catch { return false; }
+  };
 
   // Route legs evaluation for Checks 4 through 9
   if (wpList.length >= 2) {
@@ -434,6 +458,7 @@ export function computeSpatialValidation({
       spotSoundings.forEach((snd, sIdx) => {
         const sDepth = Number(snd.properties.DEPTH ?? snd.properties.VALSOU ?? snd.properties.DRVAL1);
         if (!isFinite(sDepth) || sDepth >= safetyDepth || !snd.geometry?.coordinates) return;
+        if (inBerthZone(snd.geometry.coordinates)) return;
         if (!nearLeg(snd)) return;
         const pt = turf.point(snd.geometry.coordinates);
         let distToCenter = Infinity;
@@ -548,7 +573,8 @@ export function computeSpatialValidation({
         try {
           centerIntersects = turf.booleanIntersects(legLine, land);
           if (!centerIntersects) {
-            corridorIntersects = turf.booleanIntersects(corridor, land);
+            const outsideBerth = berthZone ? safeTurfDifference(corridor, berthZone) : corridor;
+            corridorIntersects = Boolean(outsideBerth) && turf.booleanIntersects(outsideBerth, land);
           }
         } catch {
           corridorIntersects = false;

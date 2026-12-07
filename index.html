@@ -346,20 +346,14 @@
 
         <!-- FLOATING BOTTOM-LEFT CURSOR STATUS PILL -->
         <div id="cursor-nav-pill">
-          <div class="coord-item">
+          <!-- hidden while the lat/long grid is on: its edge rulers show the pointer position -->
+          <div class="coord-item" id="cursorPosItem" hidden>
             <span>POS:</span>
-            <span class="val" id="cursorLatLon">13° 25.800' N, 121° 50.400' E</span>
+            <span class="val" id="cursorLatLon" title="Position under the pointer">—</span>
           </div>
           <div class="coord-item" id="plottingHud" style="display:none;">
             <span>LEG:</span>
             <span class="val" id="plotBearingDist">085.4°T · 2.15 NM</span>
-          </div>
-          <div class="coord-item">
-            <span>SCALE:</span>
-            <span class="val" id="chartScaleDisplay">1:50,000</span>
-          </div>
-          <div class="coord-item zoom-lock-item" id="zoomLimitIndicator" style="display:none;">
-            <span class="zoom-lock-badge" id="zoomLimitBadge"></span>
           </div>
         </div>
 

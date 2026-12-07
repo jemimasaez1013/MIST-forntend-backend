@@ -948,14 +948,14 @@ export const ESTI_MAR_0065_RUBRIC = {
   criteria: [
     {
       checkId: "wp1_initial_position",
-      name: "WP 1 Distance from Initial Position (36°05.6'N, 005°12.0'W)",
+      name: "WP 1 at the Berth, North Mole, Gibraltar (36°08.8'N, 005°22.0'W)",
       maxPoints: 10,
       ruleSummary: "≤0.05 NM = 10 pts | <0.5 NM = 5 pts | >0.5 NM = 3 pts",
       rule: {
         type: "waypoint_proximity",
         waypointIndex: 0,
         targetSource: "startPoint",
-        targetLabel: "Initial Position (36°05.6'N, 005°12.0'W)",
+        targetLabel: "North Mole Berth, Gibraltar (36°08.8'N, 005°22.0'W)",
         validationCheckId: "start_dest_proximity",
         validationCheckIndex: 1,
         tiers: [
@@ -968,12 +968,12 @@ export const ESTI_MAR_0065_RUBRIC = {
     },
     {
       checkId: "wp2_tss_entrance",
-      name: "WP 2 Distance before Gibraltar Westbound TSS Entrance",
+      name: "WP 3 Distance before Gibraltar Westbound TSS Entrance",
       maxPoints: 10,
       ruleSummary: "<0.5 NM = 10 pts | 0.5–1.0 NM = 5 pts | >1.0 NM = 3 pts",
       rule: {
         type: "waypoint_proximity",
-        waypointIndex: 1,
+        waypointIndex: 2,
         targetSource: "landmark",
         landmarkId: "tss-entrance",
         landmarkPattern: "TSS Entrance",
@@ -996,12 +996,12 @@ export const ESTI_MAR_0065_RUBRIC = {
     },
     {
       checkId: "wp3_tarifa_bearing",
-      name: "WP 3 True Bearing to Isla de Tarifa Light",
+      name: "WP 4 True Bearing to Isla de Tarifa Light",
       maxPoints: 10,
       ruleSummary: "343°T ±1° = 10 pts | >343°T = 5 pts | <343°T = 3 pts",
       rule: {
         type: "waypoint_bearing_to_landmark",
-        waypointIndex: 2,
+        waypointIndex: 3,
         landmarkId: "isla-tarifa-light",
         landmarkPattern: "Tarifa",
         targetLabel: "Isla de Tarifa Light",
@@ -1016,13 +1016,13 @@ export const ESTI_MAR_0065_RUBRIC = {
     },
     {
       checkId: "wp3_tss_leg_course",
-      name: "Course of Leg Departing WP 3 Inside Westbound TSS",
+      name: "Course of Leg Departing WP 4 Inside Westbound TSS",
       maxPoints: 15,
       ruleSummary: "270°T ±1° = 15 pts | >272°T = 10 pts | <268°T = 5 pts",
       rule: {
         type: "leg_course_in_lane",
-        startWaypointIndex: 2,
-        endWaypointIndex: 3,
+        startWaypointIndex: 3,
+        endWaypointIndex: 4,
         laneType: "WESTBOUND",
         laneFlowDir: 270,
         laneLabel: "Gibraltar Strait Westbound TSS Lane (270°T)",
@@ -1044,7 +1044,7 @@ export const ESTI_MAR_0065_RUBRIC = {
         "20 pts (Full Safe Compliance) | 15 pts (Minor Cautions) | 10 pts (Critical Deviations)",
       rule: {
         type: "outcome_summary",
-        minWaypoints: 4,
+        minWaypoints: 5,
         requireAllPriorCriteriaFull: true,
         fullPoints: 20,
         partialPoints: 15,
@@ -1070,7 +1070,7 @@ export const ESTI_MAR_0065_RUBRIC = {
       minScore: 75,
       grade: "COMPETENT / PASS WITH DISTINCTION (ESTI-MAR 0065)",
       description:
-        "Route meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, spatial safety margins, and 20-minute time target.",
+        "Route leaves the berth clear of the moles, meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, spatial safety margins, and 20-minute time target.",
     },
     {
       minScore: 60,
@@ -1111,7 +1111,7 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
     ],
   },
   instructions:
-    "Plan a safe westbound passage for M/V SUNSHINE through the Strait of Gibraltar from Initial Position (36°05.6'N, 005°12.0'W) at 10.0 knots, departing 10:00H. Plot WP 1 at Initial Position, WP 2 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 3 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 3 inside the Westbound TSS on course 270°T (±1°). Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
+    "Plan a safe westbound passage for M/V SUNSHINE from her berth on the North Mole, Gibraltar (36°08.8'N, 005°22.0'W) out through the Strait of Gibraltar at 10.0 knots, departing 10:00H. Plot WP 1 at the berth, WP 2 in open water clear of the harbour moles (use a narrow cross-track limit on the harbour legs), WP 3 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 4 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 4 inside the Westbound TSS on course 270°T (±1°). Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
   examDurationMinutes: 20, // plotting 4 waypoints with a bearing and a TSS check, about the time it takes on a real ECDIS
   departureTime: "10:00",
   vesselParticulars: {
@@ -1140,11 +1140,13 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
     },
   },
   passageBounds: {
+    // Berth to sea: alongside the west face of the North Mole, bow south, ready to leave the berth
     startPoint: {
-      name: "INITIAL POSITION",
-      lat: 36.093333,
-      lon: -5.2,
-      heading: 236,
+      name: "NORTH MOLE BERTH, GIBRALTAR",
+      lat: 36.146,
+      lon: -5.366,
+      heading: 180,
+      berthRadiusNM: 0.15, // the berth itself: depth and shoreline-corridor checks start outside it
     },
     destinationPoint: {
       name: "WESTBOUND TSS EXIT",
