@@ -1405,7 +1405,12 @@ window.addEventListener('DOMContentLoaded', () => {
       populateScenarioModal(State.currentScenario || EMPTY_SCENARIO);
     }
 
-    if (savedChart && (savedChart.source !== 'scenario' || savedChart.scenarioId === State.currentScenario?.scenarioId)) {
+    // A remembered chart comes back only where it belongs: a scenario's own embedded chart with that
+    // scenario, an uploaded chart only in Free plotting (an exercise always uses its own chart)
+    const savedChartFits = savedChart && (savedChart.source === 'scenario'
+      ? savedChart.scenarioId === State.currentScenario?.scenarioId
+      : !State.currentScenario?.isLoaded);
+    if (savedChartFits) {
       applyCustomChart(savedChart.chartData, savedChart.name, { restoring: true, persist: true, silent: true });
     }
 

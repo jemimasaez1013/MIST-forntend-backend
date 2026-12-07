@@ -41,6 +41,8 @@ import {
   saveActiveSession,
   recordFinalizedSubmission,
   clearSessionStorage,
+  saveActiveChart,
+  loadActiveChart,
   attemptSlot,
   clearTraineeAttempt,
   PersistenceConstants
@@ -79,6 +81,7 @@ import {
 } from '../js/assessmentManager.js';
 import {
   restoreSessionRecord,
+  applyScenario,
   clearScenario,
   loadEstiMar0065Preset,
   buildLocalScenarioPackage,
@@ -553,6 +556,18 @@ runTest('8. Chart locked during exam & after submit; re-scoring blocked on a swa
 // 9. Real coastline drives grounding checks; paper-chart symbology helpers; no chart-edge cut-off
 runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view never show the chart edge', () => {
   const chart = GIBRALTAR_CHART_GEOJSON;
+
+  // An exercise always uses its own chart: a chart loaded for Free plotting (e.g. an imported ENC)
+  // is dropped when the Gibraltar exercise opens, and Gibraltar's depths are the ones in use
+  const otherChart = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { S57_CLASS: 'DEPARE', DRVAL1: 0, DRVAL2: 5 },
+    geometry: { type: 'Polygon', coordinates: [[[-124.9, 48.4], [-124.8, 48.4], [-124.8, 48.5], [-124.9, 48.4]]] } }] };
+  saveActiveChart({ name: 'ENC US3WA01M', chartData: otherChart, source: 'upload' });
+  State.chartMeta.isCustom = true;
+  loadEstiMar0065Preset();
+  assert.equal(loadActiveChart(), null, 'the loaded chart is no longer active');
+  assert.ok(State.chartData.features.length > 1000 && State.chartData.features.some((f) => f.properties.OBJNAM === 'Isla de Tarifa Light'));
+  applyScenario({ ...ESTI_MAR_0065_TEMPLATE_SCENARIO, isLoaded: true }, true, { skipFlyTo: true });
+  assert.ok(State.chartData.features.some((f) => f.properties.S57_CLASS === 'DEPCNT'), 'Gibraltar contours in use');
   const landCheck = (wps) => computeSpatialValidation({
     waypoints: wps.map(([lat, lon], i) => ({ id: `t${i}`, name: `T${i}`, lat, lon, speed: 10, xtePort: 0.05, xteStbd: 0.05 })),
     scenario: EMPTY_SCENARIO, rubric: null, chartData: chart, noGoAreas: [],

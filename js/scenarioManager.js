@@ -511,7 +511,8 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
       }
       updateChartSourceBanner(true, `${scenario.scenarioId || 'Scenario'} Chart`);
       clearActiveChart(); // chart travels with the scenario record itself
-    } else if (!State.chartMeta.isCustom) {
+    } else if (!State.chartMeta.isCustom || (isLoaded && scenario.chartRegion === 'gibraltar')) {
+      // (a Gibraltar exercise always gets the Gibraltar chart, even if another chart was loaded)
       clearActiveChart();
       const useGibraltar = isLoaded && scenario.chartRegion === 'gibraltar';
       State.chartData = normalizeChartGeoJson(JSON.parse(JSON.stringify(useGibraltar ? GIBRALTAR_CHART_GEOJSON : MARINDUQUE_BASE_CHART_GEOJSON)));
@@ -742,6 +743,8 @@ export function loadEstiMar0065Preset() {
   const map = getMap();
   State.rubric = JSON.parse(JSON.stringify(ESTI_MAR_0065_RUBRIC));
   State.chartData = normalizeChartGeoJson(JSON.parse(JSON.stringify(GIBRALTAR_CHART_GEOJSON)));
+  // the exercise uses its own chart: a chart loaded earlier for Free plotting is no longer active
+  clearActiveChart();
   if (map && map.getSource('chart-source')) {
     map.getSource('chart-source').setData(State.chartData);
   }
