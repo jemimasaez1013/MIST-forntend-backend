@@ -2050,24 +2050,86 @@ export function updateGraticule() {
   const grid = computeGraticule([west - pad, south - pad, east + pad, north + pad], stepMin);
   map.getSource("graticule-source").setData({ type: "FeatureCollection", features: grid.features });
   if (!box) return;
-  // labels: longitudes along the top edge, latitudes along the left edge (clear of the top bar
-  // and the left toolbar)
+  // Graduated scales, like a paper chart's border: longitude along the top, latitude down the
+  // left (clear of the top bar and the left toolbar). Long ticks on the labelled grid lines,
+  // short ticks every minor step, so a position can be read off to the minute.
   const c = map.getContainer();
   const W = c.clientWidth, H = c.clientHeight;
-  const topY = 66, leftX = 96;
+  const { top: T, left: L, size: S } = GRID_SCALE;
   const centre = map.getCenter();
-  const html = [];
+  const minor = GRID_MINOR_MIN[stepMin] / 60;
+  const html = [
+    `<div class="graticule-scale is-top" style="left:${L}px;top:${T}px;width:${W - L - 12}px;height:${S}px"></div>`,
+    `<div class="graticule-scale is-left" style="left:${L}px;top:${T}px;width:${S}px;height:${H - T - 56}px"></div>`,
+  ];
+  const isMajor = (v) => Math.abs(v * 60 / stepMin - Math.round(v * 60 / stepMin)) < 1e-6;
+  for (let lon = Math.ceil(west / minor) * minor; lon <= east; lon += minor) {
+    const x = map.project([lon, centre.lat]).x;
+    if (x < L + S || x > W - 12) continue;
+    html.push(`<span class="graticule-tick is-x${isMajor(lon) ? " is-major" : ""}" style="left:${x.toFixed(1)}px;top:${T}px"></span>`);
+  }
+  for (let lat = Math.ceil(south / minor) * minor; lat <= north; lat += minor) {
+    const y = map.project([centre.lng, lat]).y;
+    if (y < T + S || y > H - 56) continue;
+    html.push(`<span class="graticule-tick is-y${isMajor(lat) ? " is-major" : ""}" style="left:${L}px;top:${y.toFixed(1)}px"></span>`);
+  }
   for (const lon of grid.lons) {
     const x = map.project([lon, centre.lat]).x;
-    if (x < leftX + 46 || x > W - 70) continue;
-    html.push(`<span class="graticule-label is-lon" style="left:${x.toFixed(0)}px;top:${topY}px">${formatGridLabel(lon, false)}</span>`);
+    if (x < L + S + 40 || x > W - 60) continue;
+    html.push(`<span class="graticule-label is-lon" style="left:${x.toFixed(0)}px;top:${T + S + 3}px">${formatGridLabel(lon, false)}</span>`);
   }
   for (const lat of grid.lats) {
     const y = map.project([centre.lng, lat]).y;
-    if (y < topY + 26 || y > H - 60) continue;
-    html.push(`<span class="graticule-label is-lat" style="left:${leftX}px;top:${y.toFixed(0)}px">${formatGridLabel(lat, true)}</span>`);
+    if (y < T + S + 24 || y > H - 60) continue;
+    html.push(`<span class="graticule-label is-lat" style="left:${L + S + 3}px;top:${y.toFixed(0)}px">${formatGridLabel(lat, true)}</span>`);
   }
   box.innerHTML = html.join("");
+}
+
+// Edge scale position (px inside the map) and minor tick step for each grid step (minutes)
+const GRID_SCALE = { top: 62, left: 88, size: 12 };
+const GRID_MINOR_MIN = { 1: 0.2, 2: 0.5, 5: 1, 10: 2, 15: 5, 20: 5, 30: 10, 60: 10, 120: 30, 300: 60, 600: 120 };
+
+/** "35°49.0'N" / "005°37.6'W": a position to a tenth of a minute (cursor read-out on the scales). */
+export function formatPosition(value, isLat) {
+  const hemi = isLat ? (value >= 0 ? "N" : "S") : value >= 0 ? "E" : "W";
+  const a = Math.abs(value);
+  let d = Math.floor(a);
+  let m = Math.round((a - d) * 600) / 10;
+  if (m >= 60) {
+    d += 1;
+    m = 0;
+  }
+  return `${String(d).padStart(isLat ? 2 : 3, "0")}°${m.toFixed(1).padStart(4, "0")}'${hemi}`;
+}
+
+/**
+ * Cursor guides: thin lines from the pointer out to both edge scales, with the pointer's exact
+ * latitude and longitude shown on the scales (like running dividers out to the chart border).
+ */
+function setupGridCursorGuides() {
+  const container = map.getContainer();
+  const layer = document.createElement("div");
+  layer.className = "graticule-cursor";
+  layer.setAttribute("aria-hidden", "true");
+  layer.innerHTML = `<span class="gc-line is-v"></span><span class="gc-line is-h"></span><span class="gc-tag is-lon"></span><span class="gc-tag is-lat"></span>`;
+  container.appendChild(layer);
+  const [vLine, hLine, lonTag, latTag] = layer.children;
+  const hide = () => { layer.hidden = true; };
+  hide();
+  map.on("mousemove", (e) => {
+    const { top: T, left: L, size: S } = GRID_SCALE;
+    const { x, y } = e.point;
+    if (!gridVisible || document.body.classList.contains("welcome-open") || x < L + S || y < T + S) return hide();
+    layer.hidden = false;
+    vLine.style.cssText = `left:${x}px;top:${T + S}px;height:${Math.max(0, y - T - S)}px`;
+    hLine.style.cssText = `left:${L + S}px;top:${y}px;width:${Math.max(0, x - L - S)}px`;
+    lonTag.textContent = formatPosition(e.lngLat.lng, false);
+    latTag.textContent = formatPosition(e.lngLat.lat, true);
+    lonTag.style.cssText = `left:${x}px;top:${T - 1}px`;
+    latTag.style.cssText = `left:${L - 1}px;top:${y}px`;
+  });
+  map.getCanvas().addEventListener("mouseleave", hide);
 }
 
 function setupGraticuleLayer() {
@@ -2085,6 +2147,7 @@ function setupGraticuleLayer() {
   });
   map.on("moveend", updateGraticule);
   map.on("resize", updateGraticule);
+  setupGridCursorGuides();
   updateGraticule();
 }
 

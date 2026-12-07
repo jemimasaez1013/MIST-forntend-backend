@@ -64,7 +64,7 @@ import {
 
 import { runAutomatedSafetyCheck, computeSpatialValidation, laneFlowDirection } from '../js/validationEngine.js';
 import { computeTssArrowFeatures, computeDepthContourLines, maskWorldBathymetry } from '../js/chartSymbols.js';
-import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS, applyScenarioMapConstraints, formatGridLabel, computeGraticule } from '../js/chartEngine.js';
+import { clampBoundsToChartCoverage, isGroupInDisplayCategory, CHART_LAYER_GROUPS, applyScenarioMapConstraints, formatGridLabel, computeGraticule, formatPosition } from '../js/chartEngine.js';
 import { setSafetySetupHandler, applyUkcSetup } from '../js/safetySetup.js';
 import {
   setAssessmentToolResetHandler,
@@ -667,6 +667,10 @@ runTest('9. Real coastline grounding, TSS arrows follow traffic, contours/view n
   assert.deepEqual(g.lats.map((v) => formatGridLabel(v, true)), ["35°50'N", "36°00'N", "36°10'N"]);
   assert.equal(g.lons.length, 5); // 005°50'W … 005°10'W
   assert.equal(formatGridLabel(g.lons[0], false), "005°50'W");
+  // cursor read-out on the scales: to a tenth of a minute
+  assert.equal(formatPosition(35.81623, true), "35°49.0'N");
+  assert.equal(formatPosition(-5.62703, false), "005°37.6'W");
+  assert.equal(formatPosition(36.99999, true), "37°00.0'N");
 
   // ECDIS display categories follow IHO S-52: Display Base always keeps land, depths and the
   // safety contour, dangers and the traffic separation scheme; Standard adds aids to navigation;
