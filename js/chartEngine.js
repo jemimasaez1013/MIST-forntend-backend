@@ -249,6 +249,31 @@ export function getMap() {
   return map;
 }
 
+const OFFLINE_BASE_AFTER_MS = 20000; // on screen and still no online map: start offline
+let baseMapLoaded = false;
+let offlineBaseMap = false;
+
+/** True when the map runs on the local offline base (no internet when MIST started). */
+export function isOfflineBaseMap() {
+  return offlineBaseMap;
+}
+
+/** Replaces the online base style with a local one, before the map has loaded. */
+function useOfflineBaseMap(reason) {
+  if (!map || baseMapLoaded || offlineBaseMap) return;
+  offlineBaseMap = true;
+  console.warn(`MIST: using the offline base map (${reason}).`);
+  map.setStyle({
+    version: 8,
+    // labels need these fonts from the internet: offline, names are simply not drawn
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {},
+    layers: [
+      { id: "background", type: "background", paint: { "background-color": S52_PALETTES.day.oceanBg } },
+    ],
+  });
+}
+
 export function initMap(onReady) {
   const mgl = window.maplibregl || window.maplibre;
   if (!mgl) {
@@ -615,7 +640,43 @@ export function initMap(onReady) {
     if (e.sourceId === "chart-source") refreshTssArrows();
   });
 
+  // Offline start-up: the online base map (OpenFreeMap) needs the internet before the map can
+  // finish loading. If it fails, or hasn't loaded after OFFLINE_BASE_AFTER_MS on screen, switch to a local
+  // base (plain sea colour); MIST's own charts, exercises and overview depths are all local.
+  // "?offline-map" in the address forces it (for testing).
+  // The wait only counts while MIST is on screen: a hidden window (e.g. behind the desktop app's
+  // splash screen) doesn't draw, so the map can't finish loading there even with internet.
+  let offlineTimer = null;
+  const armOfflineTimer = () => {
+    if (baseMapLoaded || offlineTimer || (typeof document !== "undefined" && document.hidden)) return;
+    offlineTimer = setTimeout(() => useOfflineBaseMap("the online map did not load in time"), OFFLINE_BASE_AFTER_MS);
+  };
+  armOfflineTimer();
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearTimeout(offlineTimer);
+        offlineTimer = null;
+      } else armOfflineTimer();
+    });
+  }
+  map.on("error", (e) => {
+    if (baseMapLoaded) return;
+    // the base map's own sources or index (not a single missing tile later on)
+    const what = String(e?.error?.message || e?.error?.url || "");
+    const baseSource = ["openmaptiles", "country-border-source"].includes(e?.sourceId);
+    if (baseSource || /backup_planet|tiles\.openfreemap\.org|Failed to fetch|NetworkError/i.test(what)) {
+      useOfflineBaseMap("the online map is unreachable");
+    }
+  });
+  if (typeof location !== "undefined" && /[?&]offline-map\b/.test(location.search)) useOfflineBaseMap("requested");
+
   map.on("load", () => {
+    baseMapLoaded = true;
+    clearTimeout(offlineTimer);
+    if (offlineBaseMap && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("mist:offline-base-map"));
+    }
     hideBaseMapAdminAndMaritimeBorders();
     setupChartSourcesAndLayers();
     setupRouteSourcesAndLayers();
@@ -2428,7 +2489,9 @@ export function applyDepthRecolor() {
     map.setPaintProperty("soundings-labels", "text-color", pal.sounding || pal.label);
 
   // Unified Light Nautical Chart Vector Base + Global Land Mask
-  map.setPaintProperty("background", "background-color", pal.globalLand);
+  // Online, the background is land (the base map draws the sea over it); on the offline base there
+  // is no world map, so the background is sea and only the chart's own land is drawn.
+  map.setPaintProperty("background", "background-color", offlineBaseMap ? pal.oceanBg : pal.globalLand);
   if (map.getLayer("openfreemap-landcover")) {
     map.setPaintProperty("openfreemap-landcover", "fill-color", pal.globalLand);
     map.setPaintProperty("openfreemap-landcover", "fill-opacity", 1);

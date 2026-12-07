@@ -1268,6 +1268,8 @@ function wireWelcomeScreen() {
     }
   });
 
+  // Home button in the top bar (always visible, also in Free plotting): back to the welcome screen
+  document.getElementById('topHomeBtn')?.addEventListener('click', () => showWelcome());
   const badge = document.getElementById('mistBrandBadge');
   badge?.addEventListener('click', () => showWelcome());
   badge?.addEventListener('keydown', (e) => {
@@ -1346,6 +1348,10 @@ window.addEventListener('DOMContentLoaded', () => {
       showToast(`Restored ${info.restoredFromServer} session(s) from the server backup.`, 'info', 4000);
     }
     return info;
+  });
+
+  window.addEventListener('mist:offline-base-map', () => {
+    showToast('No internet: the background world map is not available. Charts, exercises and scoring work as normal.', 'info', 6000);
   });
 
   initMap(() => persistenceReady.then(() => {

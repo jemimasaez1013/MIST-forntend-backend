@@ -172,9 +172,28 @@ export function populateBriefingFields(scen) {
   renderInstructionBullets(document.getElementById('briefingScenarioInstructions'), s.instructions);
   populateBriefingScreen(s);
 
-  // The top bar's Instructions button exists only while an exercise is loaded
-  const instructionsBtn = document.getElementById('instructionsBtn');
-  if (instructionsBtn) instructionsBtn.hidden = !isLoaded;
+  syncTopBarForScenario(s);
+}
+
+/**
+ * Top bar for the loaded exercise: Home button labelled with its code ("Free plotting" with none),
+ * and the countdown and Instructions button only while an exercise is loaded.
+ */
+export function syncTopBarForScenario(scenario = State.currentScenario) {
+  if (typeof document === 'undefined') return;
+  const isLoaded = Boolean(scenario?.isLoaded);
+  const title = String(scenario?.title || '');
+  const codeEl = document.getElementById('topExerciseCode');
+  if (codeEl) codeEl.textContent = isLoaded ? (title.split(':')[0].trim() || scenario.scenarioId || 'Exercise') : 'Free plotting';
+  const home = document.getElementById('topHomeBtn');
+  if (home) {
+    home.title = `${isLoaded ? title : 'Free plotting'}: Home, back to the welcome screen to switch trainee or exercise`;
+    home.setAttribute('aria-label', `Home (${isLoaded ? title : 'Free plotting'}): back to the welcome screen`);
+  }
+  const timer = document.getElementById('examTimer');
+  if (timer) timer.hidden = !isLoaded; // Free plotting has no exam, so no countdown
+  const instr = document.getElementById('instructionsBtn');
+  if (instr) instr.hidden = !isLoaded; // ...and no briefing to reopen
 }
 
 /**
@@ -477,16 +496,8 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
     if (el) el.textContent = text;
   };
   setText('vesselNameBadge', State.vessel.name);
-  // Top bar: the exercise code ("ESTI-MAR 0065" from "ESTI-MAR 0065: Gibraltar Strait ...")
-  if (typeof document !== 'undefined') {
-    const codeEl = document.getElementById('topExerciseCode');
-    if (codeEl) {
-      const title = String(scenario.title || '');
-      codeEl.textContent = isLoaded ? (title.split(':')[0].trim() || scenario.scenarioId || '') : '';
-      codeEl.title = isLoaded ? title : '';
-      codeEl.hidden = !isLoaded || !codeEl.textContent;
-    }
-  }
+  // Top bar: Home label ("ESTI-MAR 0065" / "Free plotting"), countdown and Instructions
+  syncTopBarForScenario(scenario);
   setText('vesselDraftBadge', isLoaded ? `${State.vessel.draft.toFixed(1)}m` : '--m');
   setText('vesselSpeedBadge', isLoaded ? `${State.vessel.serviceSpeed.toFixed(1)} kts` : '-- kts');
   setText('caliperSpeedRef', (State.vessel.serviceSpeed || 10.0).toFixed(1));
