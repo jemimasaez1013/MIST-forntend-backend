@@ -623,20 +623,17 @@ export function renderPrintableReportModalUI(reportData) {
     const criticals = result.safetyAlerts.filter((a) => a.severity === 'CRITICAL');
     const warnings = result.safetyAlerts.filter((a) => a.severity === 'WARNING');
 
+    // Plain document styling: the coloured PASSED/FAILED column already flags the result.
+    const noteHead = (text) => `<div style="color:#0f172a; font-weight:700; margin-top:6px; text-transform:uppercase;">${text}</div>`;
+    const noteLine = (a) => `<div style="font-size:10px; color:#334155;">• <strong>${escapeHtml(a.title)}</strong> (${escapeHtml(a.leg)}): ${escapeHtml(a.explanation || a.desc)}</div>`;
+
     if (criticals.length > 0) {
-      matrixHtml += `
-        <div style="color:#dc2626; font-weight:700; margin-top:6px;">UNRESOLVED CRITICAL HAZARDS:</div>
-        ${criticals.map((c) => `<div style="font-size:10px; color:#b91c1c;">• ${escapeHtml(c.title)} (${escapeHtml(c.leg)}): ${escapeHtml(c.explanation || c.desc)}</div>`).join('')}
-      `;
+      matrixHtml += noteHead('Outstanding hazards:') + criticals.map(noteLine).join('');
     } else if (warnings.length > 0) {
-      matrixHtml += `
-        <div style="color:#d97706; font-weight:700; margin-top:6px;">NAVIGATIONAL CAUTIONS:</div>
-        ${warnings.map((w) => `<div style="font-size:10px; color:#92400e;">• ${escapeHtml(w.title)} (${escapeHtml(w.leg)}): ${escapeHtml(w.explanation || w.desc)}</div>`).join('')}
-      `;
+      matrixHtml += noteHead('Navigational cautions:') + warnings.map(noteLine).join('');
     } else {
-      matrixHtml += `
-        <div style="color:#16a34a; font-weight:700; margin-top:6px;">ALL CHECKS SATISFACTORY:</div>
-        <div style="font-size:10px; color:#15803d;">Track fully cleared against chartered landmasses, bathymetric depth areas, isolated wrecks, TSS regulations, and scenario boundaries.</div>
+      matrixHtml += noteHead('All checks satisfactory:') + `
+        <div style="font-size:10px; color:#334155;">Track fully cleared against charted landmasses, bathymetric depth areas, isolated wrecks, TSS regulations, and scenario boundaries.</div>
       `;
     }
 
