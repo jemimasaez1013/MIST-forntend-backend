@@ -560,18 +560,13 @@ export function renderPrintableReportModalUI(reportData) {
     });
   }
 
+  // PI lines are optional: the section only appears in the report when the trainee plotted some
+  const piSection = document.getElementById('reportPiSection');
+  if (piSection) piSection.hidden = piList.length === 0;
   const piTbody = document.getElementById('reportPiTableBody');
   if (piTbody) {
     piTbody.innerHTML = '';
-    if (piList.length === 0) {
-      piTbody.innerHTML = `
-        <tr>
-          <td colspan="5" style="padding:6px; border:1px solid #cbd5e1; text-align:center; color:#64748b; font-style:italic;">
-            No Parallel Index (PI) clearing lines plotted for this passage plan.
-          </td>
-        </tr>
-      `;
-    } else {
+    if (piList.length > 0) {
       piList.forEach((pi, idx) => {
         const tr = document.createElement('tr');
         const lmCoordStr = Array.isArray(pi.landmarkCoord)

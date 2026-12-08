@@ -5278,3 +5278,18 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
   border: 1.5px solid var(--text-primary);
   border-top: none;
 }
+
+/* Passage plan report (and its printed PDF): a formal document look. Calibri for the text,
+   Consolas wherever the report already used a monospace font (positions, courses, tables of
+   figures), so numbers line up. Both ship with Windows, so the PDF looks the same offline. */
+#reportContent {
+  --report-font: Calibri, Carlito, "Segoe UI", Arial, sans-serif;
+  --report-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+#reportContent,
+#reportContent * { font-family: var(--report-font) !important; }
+#reportContent .font-mono,
+#reportContent [style*="JetBrains"],
+#reportContent [style*="JetBrains"] *,
+#reportContent [style*="monospace"],
+#reportContent [style*="monospace"] * { font-family: var(--report-mono) !important; }
