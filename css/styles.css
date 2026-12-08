@@ -5244,3 +5244,37 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen:not(.is-creating) .welcome-card { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .welcome-screen:not(.is-creating) .welcome-brand { min-height: 0; overflow: hidden; }
 .welcome-screen:not(.is-creating) #welcomeUserList { max-height: min(330px, max(150px, calc(100vh - 470px))); }
+
+/* Nautical-mile scale bar, styled like the chart scale chip above it. MapLibre sets the bar's
+   width to the distance shown, so the outline is a box-shadow (takes no room) and the measuring
+   line with its end ticks spans the bar's full width exactly. */
+#map-viewport .maplibregl-ctrl.maplibregl-ctrl-scale {
+  position: relative;
+  align-self: flex-end;
+  box-sizing: border-box;
+  height: auto;
+  margin: 0 0 10px 0;
+  padding: 2px 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--bg-panel) 85%, transparent);
+  box-shadow: 0 0 0 1px var(--border-color);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+#map-viewport .maplibregl-ctrl.maplibregl-ctrl-scale::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 5px;
+  border: 1.5px solid var(--text-primary);
+  border-top: none;
+}
