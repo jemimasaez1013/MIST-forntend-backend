@@ -825,10 +825,26 @@ export function wireAssessmentUIEvents({
   if (reportCloseBtn && reportModal) reportCloseBtn.addEventListener('click', closePrintableReportModalUI);
   if (reportCloseBottomBtn && reportModal) reportCloseBottomBtn.addEventListener('click', closePrintableReportModalUI);
   if (reportPrintTriggerBtn) {
-    reportPrintTriggerBtn.addEventListener('click', () => {
-      if (typeof window !== 'undefined' && typeof window.print === 'function') {
-        window.print();
+    reportPrintTriggerBtn.addEventListener('click', async () => {
+      if (typeof window === 'undefined') return;
+      // Desktop app: render the report to a PDF and open it in a preview window (page through,
+      // print, save). In a browser, its own print preview does the same job.
+      const desktop = window.mistDesktop;
+      if (desktop && typeof desktop.printReport === 'function') {
+        const title = document.getElementById('reportDocRef')?.textContent?.replace(/^DOC REF:\s*/i, '') || '';
+        reportPrintTriggerBtn.disabled = true;
+        try {
+          const res = await desktop.printReport({ title });
+          if (!res?.ok) throw new Error(res?.error || 'The PDF preview could not be created');
+        } catch (err) {
+          console.error('[MIST] PDF preview failed, falling back to print', err);
+          window.print();
+        } finally {
+          reportPrintTriggerBtn.disabled = false;
+        }
+        return;
       }
+      if (typeof window.print === 'function') window.print();
     });
   }
 }

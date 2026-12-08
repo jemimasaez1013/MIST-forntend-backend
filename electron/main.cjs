@@ -13,9 +13,14 @@
  * Start-up: a small splash window (electron/splash.html) appears at once and stays for at least
  * SPLASH_MIN_MS (long enough for its full intro animation) while the server starts and the app
  * window loads behind it.
+ *
+ * Printing: the page's "Print to PDF" calls window.mistDesktop.printReport() (electron/preload.cjs).
+ * The report is rendered to a PDF with the page's print styles and opened in a preview window
+ * (Chromium's PDF viewer: page through, print, save), like a browser's print preview.
  */
 
-const { app, BrowserWindow, Menu, dialog, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require("electron");
+const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
@@ -201,6 +206,7 @@ function createWindow() {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -230,6 +236,79 @@ function createWindow() {
     mainWindow = null;
   });
   mainWindow.loadURL(serverHandle.url);
+}
+
+// ---------------------------------------------------------------------------
+// Passage plan print preview
+// ---------------------------------------------------------------------------
+
+let previewWindow = null;
+let previewFile = null;
+
+function removePreviewFile() {
+  if (previewFile) fs.rm(previewFile, { force: true }, () => {});
+  previewFile = null;
+}
+
+/** File name for the PDF: "MIST passage plan - <exercise> - <date>.pdf", safe on Windows. */
+function previewFileName(title) {
+  const clean = String(title || "")
+    .replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  const day = new Date().toISOString().slice(0, 10);
+  return `MIST passage plan${clean ? ` - ${clean}` : ""} - ${day}.pdf`;
+}
+
+/** Renders the open report to a PDF (print styles, A4) and shows it in the preview window. */
+async function printReportPreview(event, options = {}) {
+  if (!mainWindow || event.sender !== mainWindow.webContents) return { ok: false, error: "Not allowed" };
+  const pdf = await mainWindow.webContents.printToPDF({
+    printBackground: true,
+    preferCSSPageSize: true,
+    pageSize: "A4",
+    displayHeaderFooter: false,
+  });
+
+  const dir = path.join(app.getPath("temp"), "MIST");
+  fs.mkdirSync(dir, { recursive: true });
+  removePreviewFile();
+  previewFile = path.join(dir, previewFileName(options.title));
+  fs.writeFileSync(previewFile, pdf);
+
+  if (!previewWindow || previewWindow.isDestroyed()) {
+    previewWindow = new BrowserWindow({
+      width: 980,
+      height: 940,
+      minWidth: 640,
+      minHeight: 480,
+      parent: mainWindow,
+      title: "Passage plan — print preview",
+      backgroundColor: "#525659",
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: {
+        plugins: true, // Chromium's built-in PDF viewer (zoom, page through, print, save)
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        spellcheck: false,
+      },
+    });
+    previewWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    previewWindow.once("ready-to-show", () => previewWindow?.show());
+    previewWindow.on("closed", () => {
+      previewWindow = null;
+      removePreviewFile();
+    });
+  }
+  await previewWindow.loadURL(pathToFileURL(previewFile).href);
+  previewWindow.setTitle(`Passage plan — print preview (${path.basename(previewFile)})`);
+  previewWindow.show();
+  previewWindow.focus();
+  return { ok: true };
 }
 
 if (hasInstanceLock) registerAppLifecycle();
@@ -264,6 +343,9 @@ function registerAppLifecycle() {
       return;
     }
 
+    ipcMain.handle("mist:print-report", (event, options) =>
+      printReportPreview(event, options).catch((err) => ({ ok: false, error: String(err?.message || err) }))
+    );
     buildMenu();
     createWindow();
 

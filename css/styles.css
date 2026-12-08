@@ -1622,30 +1622,57 @@ table.passage-table input.cell-input:focus {
 }
 
 /* Printable styles */
+/* Printing (browser Print and the desktop app's PDF preview): only the open passage plan report
+   is printed. The report window lives inside #app-container, so the rest of the app is hidden
+   piece by piece around it, and its scroll limits are lifted so it flows over as many A4 pages
+   as it needs. */
 @media print {
-  body {
+  @page { size: A4; margin: 12mm; }
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
     background: white !important;
     color: black !important;
-    overflow: visible !important;
   }
-  #app-container, .modal-overlay:not(#reportModal) {
+  body > *:not(#app-container),
+  #app-container > *:not(#reportModal),
+  #reportModal:not(.active) {
     display: none !important;
+  }
+  #app-container {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   #reportModal {
     position: static !important;
     display: block !important;
+    inset: auto !important;
     background: transparent !important;
     padding: 0 !important;
+    backdrop-filter: none !important;
   }
   #reportModal .modal-box {
+    width: 100% !important;
     max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
     border: none !important;
     box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  #reportModal .modal-body {
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
   }
   #reportModal .modal-header,
   #reportModal .modal-footer {
     display: none !important;
   }
+  #reportContent { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #reportContent tr { break-inside: avoid; }
 }
 
 /* Non-blocking Toast Notification Stack */
