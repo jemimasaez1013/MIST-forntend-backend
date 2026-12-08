@@ -23,6 +23,7 @@ import {
 } from './state.js';
 
 import { showToast } from './ui/toastUI.js';
+import { initGamepadControls } from './ui/gamepadUI.js';
 import {
   setActiveToolButton,
   syncSidebarPanelIndicators as syncToolbarPanelIndicators,
@@ -1442,6 +1443,9 @@ window.addEventListener('DOMContentLoaded', () => {
     onClearRoute: clearRoute,
     onResizeMap: getMapResizeCallback()
   });
+
+  // Xbox / standard game controller: on-screen pointer and button shortcuts
+  initGamepadControls();
 
   // Top Bar Clickable Digital Safety Readouts (open UKC / Safety Setup Modal)
   document.getElementById('topChartLayersBtn')?.addEventListener('click', () => openSidebarPanel('layers'));

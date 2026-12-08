@@ -47,8 +47,15 @@ function fmtDate(ms) {
 // ---------------------------------------------------------------------------
 
 /** "ID 848814076 · Last session Nov 29" (either part may be missing). */
-function traineeDetails(u) {
-  return [u.id ? `ID ${u.id}` : "", u.savedAtMs ? `Last session ${fmtDate(u.savedAtMs)}` : ""].filter(Boolean).join(" · ");
+/** A steady avatar colour (0–4) per trainee, from their name and ID. */
+function avatarTone(u) {
+  let h = 0;
+  for (const ch of `${u.name}|${u.id || ""}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 5;
+}
+
+function traineeDetailParts(u) {
+  return [u.id ? `ID ${u.id}` : "", u.savedAtMs ? `Last session ${fmtDate(u.savedAtMs)}` : ""].filter(Boolean);
 }
 
 /** Shows or hides the "Add new trainee" fields; the toggle reads "Cancel" while they are open. */
@@ -60,6 +67,13 @@ function setNewUserOpen(open) {
   // The box searches the list; for a new trainee it takes their full name
   const input = $("welcomeNameInput");
   if (input) input.placeholder = open ? "Your full name" : "Search trainees";
+  // A new trainee has no use for the list of existing ones: hide it while their fields are open
+  for (const id of ["welcomeUserListHeading", "welcomeUserList", "welcomeIdLine"]) {
+    const el = $(id);
+    if (el) el.hidden = open;
+  }
+  const help = $("welcomeNameHelp");
+  if (help) help.textContent = open ? "Add yourself as a new trainee." : "Pick your name from the list, or add yourself as a new trainee.";
 }
 
 /** Next is only enabled once there is something to confirm: a name, plus an ID for a new trainee. */
@@ -89,10 +103,10 @@ function renderUsers(filter = "") {
       const idx = users.indexOf(u);
       const sel = selectedUser && selectedUser.name === u.name && selectedUser.id === u.id;
       return `<li role="option" tabindex="-1" class="welcome-list-item${sel ? " selected" : ""}" aria-selected="${sel}" data-index="${idx}">
-        <span class="welcome-avatar" aria-hidden="true">${escapeHtml(initials(u.name))}</span>
+        <span class="welcome-avatar tone-${avatarTone(u)}" aria-hidden="true">${escapeHtml(initials(u.name))}</span>
         <span class="welcome-item-text">
-          <span class="welcome-item-main">${escapeHtml(u.name)}</span>
-          <span class="welcome-item-sub">${escapeHtml(traineeDetails(u))}</span>
+          <span class="welcome-item-main" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</span>
+          <span class="welcome-item-sub">${traineeDetailParts(u).map((p) => `<span>${escapeHtml(p)}</span>`).join('<span class="welcome-sep" aria-hidden="true"> · </span>')}</span>
         </span>
         <span class="welcome-check" aria-hidden="true">&#10003;</span>
       </li>`;
@@ -843,9 +857,12 @@ export function wireWelcome(callbacks = {}) {
     list.addEventListener("keydown", (e) => {
       const items = [...list.querySelectorAll(".welcome-list-item")];
       const i = items.indexOf(document.activeElement);
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      // Lists laid out as tiles move by a whole row on Up/Down and by one tile on Left/Right
+      const cols = getComputedStyle(list).display === "grid" ? getComputedStyle(list).gridTemplateColumns.split(" ").length : 1;
+      const step = { ArrowDown: cols, ArrowUp: -cols, ArrowRight: cols > 1 ? 1 : 0, ArrowLeft: cols > 1 ? -1 : 0 }[e.key];
+      if (step) {
         e.preventDefault();
-        items[Math.min(items.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+        items[Math.min(items.length - 1, Math.max(0, i + step))]?.focus();
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         if (document.activeElement?.classList.contains("welcome-list-item")) onPick(document.activeElement);

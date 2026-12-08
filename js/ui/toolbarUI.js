@@ -201,6 +201,23 @@ export function syncSidebarPanelIndicators({
 
 const AUTOHIDE_DELAY_MS = 450;
 let autoHideTimer = null;
+let autoHideApi = null;
+let toolbarHeldOpen = false;
+
+/** Keep the dock out while true (the game controller pointer is over it); hide it soon after. */
+export function holdToolbarOpen(hold) {
+  if (!autoHideApi || toolbarHeldOpen === Boolean(hold)) return;
+  toolbarHeldOpen = Boolean(hold);
+  if (toolbarHeldOpen) autoHideApi.show();
+  else autoHideApi.hideSoon();
+}
+
+/** Bring the dock out for a moment (e.g. after a tool was picked from the controller). */
+export function peekToolbar(ms = 1600) {
+  if (!autoHideApi) return;
+  autoHideApi.show();
+  autoHideApi.hideSoon(ms);
+}
 
 export function initToolbarAutoHide() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -229,7 +246,7 @@ export function initToolbarAutoHide() {
     document.body.classList.add('toolbar-peeking');
   };
   const hide = () => {
-    if (toolbar.matches(':hover') || edge.matches(':hover') || toolbar.matches(':focus-within')) return;
+    if (toolbarHeldOpen || toolbar.matches(':hover') || edge.matches(':hover') || toolbar.matches(':focus-within')) return;
     toolbar.classList.remove('is-peeking');
     document.body.classList.remove('toolbar-peeking');
     hideSidebarFloatingTooltip();
@@ -238,6 +255,7 @@ export function initToolbarAutoHide() {
     clearTimeout(autoHideTimer);
     autoHideTimer = setTimeout(hide, delay);
   };
+  autoHideApi = { show, hideSoon };
 
   edge.addEventListener('mouseenter', show);
   edge.addEventListener('mouseleave', () => hideSoon());

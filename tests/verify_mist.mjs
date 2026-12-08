@@ -956,4 +956,44 @@ const encTest = (async () => {
 })();
 await encTest;
 
+// 13. Game controller input helpers (dead zones, triggers, button edges)
+{
+  const { stickVector, triggerValue, buttonStates, buttonEdges, isStandardPad, PAD, pickInDirection, nearestPoint } = await import('../js/tools/gamepadInput.js');
+  assert.deepEqual(stickVector(0.1, -0.1), [0, 0]); // resting stick drift is ignored
+  const [fx, fy] = stickVector(1, 0);
+  assert.ok(Math.abs(fx - 1) < 1e-9 && fy === 0); // full deflection = full speed
+  const [hx] = stickVector(0.59, 0); // half way past the dead zone: slower than linear (curve)
+  assert.ok(hx > 0 && hx < 0.5);
+  const [dx, dy] = stickVector(0.8, 0.8); // diagonal is capped at 1
+  assert.ok(Math.hypot(dx, dy) <= 1 + 1e-9);
+  assert.equal(stickVector(NaN, undefined)[0], 0);
+  assert.equal(triggerValue({ value: 0.05 }), 0);
+  assert.equal(triggerValue({ value: 1 }), 1);
+  assert.equal(triggerValue({ pressed: true, value: 0 }), 1);
+  const prev = buttonStates([{ pressed: false, value: 0 }, { pressed: true, value: 1 }, { value: 0.2 }]);
+  const curr = buttonStates([{ pressed: true, value: 1 }, { pressed: false, value: 0 }, { value: 0.7 }]);
+  assert.deepEqual(curr, [true, false, true]);
+  assert.deepEqual(buttonEdges(prev, curr), { pressed: [0, 2], released: [1] });
+  assert.deepEqual(buttonEdges(curr, curr), { pressed: [], released: [] });
+  assert.ok(isStandardPad({ connected: true, mapping: 'standard', buttons: [], axes: [] }));
+  assert.ok(!isStandardPad({ connected: false, mapping: 'standard' }));
+  assert.ok(!isStandardPad(null));
+  assert.equal(PAD.A, 0);
+  assert.equal(PAD.RT, 7);
+  // D-pad highlight: the nearest box straight ahead wins over a nearer diagonal one
+  const box = (left, top) => ({ left, top, width: 40, height: 40 });
+  const grid = [box(100, 0), box(60, 100), box(0, 50), box(300, 0), box(100, -100)];
+  assert.equal(pickInDirection(box(0, 0), grid, 'right'), 0);
+  assert.equal(pickInDirection(box(0, 0), grid, 'down'), 2);
+  // Aiming at waypoints: the nearest within reach, else -1
+  assert.equal(nearestPoint([100, 100], [[300, 300], [120, 110], [95, 130]], 40), 1);
+  assert.equal(nearestPoint([100, 100], [[300, 300], null], 40), -1);
+  assert.equal(nearestPoint([0, 0], [], 40), -1);
+  assert.equal(pickInDirection(box(100, 0), grid, 'up'), 4);
+  assert.equal(pickInDirection(box(0, 0), grid, 'left'), -1); // nothing to the left
+  assert.equal(pickInDirection(box(0, 0), grid, 'sideways'), -1);
+  passedCount++;
+  console.log('PASS: 13. Game controller input: dead zones, triggers, button presses and D-pad navigation');
+}
+
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);
