@@ -981,9 +981,8 @@ function getWelcomeCurrent() {
   const cur = State.currentScenario;
   const s = State.session || {};
   let attemptText = '';
-  if (cur?.isLoaded && isRouteLocked(State)) {
-    attemptText = `You have already submitted “${cur.title}”. Your instructor will review the results.`;
-  } else if (cur?.isLoaded && s.status === 'in_progress' && s.startedAtMs) {
+  // Only a running exam gets a note (so the trainee can pick it up again); a submitted one needs none
+  if (cur?.isLoaded && !isRouteLocked(State) && s.status === 'in_progress' && s.startedAtMs) {
     const left = s.deadlineAtMs ? Math.max(0, Math.round((s.deadlineAtMs - Date.now()) / 60000)) : null;
     attemptText = `Your exam on “${cur.title}” is in progress${left !== null ? ` · ${left} min left` : ''}. Choose it and press Start exercise to continue.`;
   }
