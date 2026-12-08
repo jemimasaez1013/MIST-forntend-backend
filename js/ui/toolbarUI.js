@@ -72,8 +72,9 @@ export function showFloatingTooltipForBtn(btn) {
   if (!text || typeof btn.getBoundingClientRect !== 'function') return;
   const rect = btn.getBoundingClientRect();
   tip.textContent = text;
-  tip.style.left = `${Math.round(rect.right + 10)}px`;
-  tip.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
+  // The toolbar is a dock along the bottom, so the name shows above the button
+  tip.style.left = `${Math.round(rect.left + rect.width / 2)}px`;
+  tip.style.top = `${Math.round(rect.top - 10)}px`;
   tip.classList.add('visible');
   tip.setAttribute('aria-hidden', 'false');
 }
@@ -192,6 +193,70 @@ export function syncSidebarPanelIndicators({
   });
 }
 
+// ---------------------------------------------------------------------------
+// Auto-hide: with a mouse, the toolbar dock slides down off the bottom edge of the chart and
+// slides back up when the pointer reaches that edge (a thin handle marks it). Touch screens have no hover, so
+// there it stays in place. Keyboard focus also brings it out.
+// ---------------------------------------------------------------------------
+
+const AUTOHIDE_DELAY_MS = 450;
+let autoHideTimer = null;
+
+export function initToolbarAutoHide() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const toolbar = document.getElementById('left-toolbar');
+  if (!toolbar || document.getElementById('left-toolbar-edge')) return;
+  if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+
+  const edge = document.createElement('div');
+  edge.id = 'left-toolbar-edge';
+  edge.setAttribute('aria-hidden', 'true');
+  edge.title = 'Tools';
+  toolbar.parentElement.insertBefore(edge, toolbar);
+  document.body.classList.add('toolbar-autohide');
+
+  // The edge strip spans the dock's width, so the dock appears only below where it sits
+  const syncEdgeWidth = () => {
+    if (toolbar.offsetWidth) edge.style.width = `${toolbar.offsetWidth}px`;
+  };
+  syncEdgeWidth();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(syncEdgeWidth).observe(toolbar);
+
+  const show = () => {
+    clearTimeout(autoHideTimer);
+    autoHideTimer = null;
+    toolbar.classList.add('is-peeking');
+    document.body.classList.add('toolbar-peeking');
+  };
+  const hide = () => {
+    if (toolbar.matches(':hover') || edge.matches(':hover') || toolbar.matches(':focus-within')) return;
+    toolbar.classList.remove('is-peeking');
+    document.body.classList.remove('toolbar-peeking');
+    hideSidebarFloatingTooltip();
+  };
+  const hideSoon = (delay = AUTOHIDE_DELAY_MS) => {
+    clearTimeout(autoHideTimer);
+    autoHideTimer = setTimeout(hide, delay);
+  };
+
+  edge.addEventListener('mouseenter', show);
+  edge.addEventListener('mouseleave', () => hideSoon());
+  toolbar.addEventListener('mouseenter', show);
+  toolbar.addEventListener('mouseleave', () => hideSoon());
+  toolbar.addEventListener('focusin', show);
+  toolbar.addEventListener('focusout', () => hideSoon(150));
+
+  // Show it for a moment when the welcome screen closes, so trainees see where the tools are
+  const peekBriefly = () => { show(); hideSoon(1600); };
+  let welcomeWasOpen = document.body.classList.contains('welcome-open');
+  new MutationObserver(() => {
+    const open = document.body.classList.contains('welcome-open');
+    if (welcomeWasOpen && !open) peekBriefly();
+    welcomeWasOpen = open;
+  }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  if (!welcomeWasOpen) peekBriefly();
+}
+
 export function wireToolbarEvents({
   onModeSelect,
   onPanelSelect,
@@ -205,6 +270,7 @@ export function wireToolbarEvents({
 
   // The toolbar is always the slim icon rail; each tool's name shows as a tooltip on hover.
   setLeftSidebarCollapsed(true, { onResize: onResizeMap });
+  initToolbarAutoHide();
 
   document.querySelectorAll('#left-toolbar .tool-btn').forEach((btn) => {
     btn.addEventListener('mouseenter', () => showFloatingTooltipForBtn(btn));

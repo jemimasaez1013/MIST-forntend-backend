@@ -2123,7 +2123,8 @@ export function updateGraticule() {
 }
 
 // Edge scale position (px inside the map) and minor tick step for each grid step (minutes)
-const GRID_SCALE = { top: 62, left: 88, size: 12 };
+// The toolbar docks along the bottom, so the latitude scale sits against the left edge
+const GRID_SCALE = { top: 62, left: 18, size: 12 };
 const GRID_MINOR_MIN = { 1: 0.2, 2: 0.5, 5: 1, 10: 2, 15: 5, 20: 5, 30: 10, 60: 10, 120: 30, 300: 60, 600: 120 };
 
 /** "35°49.0'N" / "005°37.6'W": a position to a tenth of a minute (cursor read-out on the scales). */
@@ -3479,28 +3480,17 @@ export function getMapFitPadding() {
     typeof document !== "undefined"
       ? document.getElementById("right-drawer")
       : null;
-  const leftSidebar =
-    typeof document !== "undefined"
-      ? document.getElementById("left-toolbar")
-      : null;
   const isRightDrawerOpen = !!(
     drawer && !drawer.classList.contains("collapsed")
-  );
-  const isLeftCollapsed = !!(
-    leftSidebar && leftSidebar.classList.contains("collapsed")
   );
   const maxSafeRight =
     typeof window !== "undefined" && window.innerWidth
       ? Math.max(100, Math.floor(window.innerWidth - 180))
       : 440;
-  const maxSafeLeft =
-    typeof window !== "undefined" && window.innerWidth
-      ? Math.max(80, Math.floor(window.innerWidth * 0.3))
-      : 262;
   return {
     top: 96,
     bottom: 80,
-    left: isLeftCollapsed ? 84 : Math.min(262, maxSafeLeft),
+    left: 40,
     right: isRightDrawerOpen ? Math.min(440, maxSafeRight) : 80,
   };
 }

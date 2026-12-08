@@ -790,9 +790,16 @@ body.theme-day .ukc-mode-tag {
   margin: 2px 4px;
 }
 
-/* Collapsed Left Sidebar State (Icons Only) */
+/* Toolbar dock (icons only): a horizontal bar centred along the bottom of the chart */
 #left-toolbar.collapsed {
-  width: 52px;
+  top: auto;
+  bottom: 14px;
+  left: 50%;
+  width: auto;
+  max-width: calc(100% - 32px);
+  max-height: none;
+  flex-direction: row;
+  transform: translateX(-50%);
 }
 
 #left-toolbar.collapsed .left-toolbar-header {
@@ -807,15 +814,91 @@ body.theme-day .ukc-mode-tag {
 }
 
 #left-toolbar.collapsed .left-toolbar-scroll {
-  padding: 6px 4px 10px;
+  flex-direction: row;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 5px 6px;
+  gap: 3px;
+}
+
+#left-toolbar.collapsed .tool-group,
+#left-toolbar.collapsed .tool-group-list {
+  flex-direction: row;
+}
+
+#left-toolbar.collapsed .tool-divider {
+  width: 1px;
+  height: 28px;
+  margin: 0 4px;
+  flex-shrink: 0;
 }
 
 #left-toolbar.collapsed .tool-btn {
   width: 40px;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0;
   justify-content: center;
-  margin: 0 auto;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* Auto-hide (mouse only): the dock slides down off the bottom edge and slides back up when
+   the pointer reaches the edge strip, which shows a thin handle. */
+#left-toolbar-edge {
+  display: none;
+}
+body.toolbar-autohide #left-toolbar-edge {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 600px;
+  max-width: calc(100% - 32px);
+  height: 18px;
+  transform: translateX(-50%);
+  z-index: 22;
+  cursor: pointer;
+}
+body.toolbar-autohide #left-toolbar-edge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 56px;
+  height: 5px;
+  margin-left: -28px;
+  border-radius: 3px;
+  background-color: var(--accent);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  opacity: 0.7;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+body.toolbar-autohide #left-toolbar-edge:hover::after {
+  opacity: 1;
+  transform: scaleY(1.3);
+}
+body.toolbar-autohide.toolbar-peeking #left-toolbar-edge::after {
+  opacity: 0;
+}
+body.toolbar-autohide #left-toolbar {
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+body.toolbar-autohide #left-toolbar:not(.is-peeking) {
+  transform: translate(-50%, calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.toolbar-autohide #left-toolbar,
+  body.toolbar-autohide #left-toolbar-edge::after {
+    transition: none;
+  }
+}
+body.welcome-open #left-toolbar-edge {
+  visibility: hidden;
 }
 
 /* Floating Tooltip for Collapsed Sidebar Icons */
@@ -833,7 +916,7 @@ body.theme-day .ukc-mode-tag {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-50%);
+  transform: translate(-50%, -100%);
   transition: opacity 0.12s ease;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
