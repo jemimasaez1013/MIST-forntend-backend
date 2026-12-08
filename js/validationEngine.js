@@ -131,12 +131,22 @@ function computeIntersectionCoord(legLine, polygonFeature, fallbackCoord) {
   return fallbackCoord || null;
 }
 
+/** The harbour area (berthRadiusNM) around a berth point, or null when the point is not a berth. */
+function harbourZoneAround(point) {
+  const radius = Number(point?.berthRadiusNM);
+  if (!point || !(radius > 0) || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return null;
+  return turf.circle([point.lon, point.lat], radius, { units: 'nauticalmiles', steps: 32 });
+}
+
 /** The berth area around a berth start (startPoint.berthRadiusNM), or null. */
 export function berthZoneOf(scenario) {
-  const start = scenario?.passageBounds?.startPoint;
-  const radius = Number(start?.berthRadiusNM);
-  if (!start || !(radius > 0) || !Number.isFinite(start.lat) || !Number.isFinite(start.lon)) return null;
-  return turf.circle([start.lon, start.lat], radius, { units: 'nauticalmiles', steps: 32 });
+  return harbourZoneAround(scenario?.passageBounds?.startPoint);
+}
+
+/** The harbour areas around the departure and arrival berths (berth to berth), possibly empty. */
+export function berthZonesOf(scenario) {
+  const bounds = scenario?.passageBounds || {};
+  return [bounds.startPoint, bounds.destinationPoint].map(harbourZoneAround).filter(Boolean);
 }
 
 function safeTurfDifference(polyA, polyB) {
@@ -367,21 +377,22 @@ export function computeSpatialValidation({
   const isEncChart = chartData?.properties?.source === "S-57 ENC";
   const allShallowPolygons = getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps: isEncChart });
 
-  // Berth start: alongside, the berth itself (dredged and tug-assisted) is shallower than the
-  // sea-passage safety depth on a small-scale chart. Inside the berth area (berthRadiusNM around
-  // the start) depth and shoreline-corridor checks are not applied; the track to sea still is.
-  const berthZone = berthZoneOf(scenario);
-  const effectiveShallowPolygons = berthZone
+  // Berth to berth: alongside and in the harbour (dredged, pilot and tugs) the water is shallower
+  // than the sea-passage safety depth on a small-scale chart. Inside the harbour area around the
+  // departure and arrival berths (berthRadiusNM) depth and shoreline-corridor checks are not
+  // applied; the passage between them still is.
+  const berthZones = berthZonesOf(scenario);
+  const clipBerthZones = (feature) => berthZones.reduce((geom, zone) => (
+    geom && boxesOverlap(featureBox(geom), featureBox(zone)) ? safeTurfDifference(geom, zone) : geom
+  ), feature);
+  const effectiveShallowPolygons = berthZones.length
     ? allShallowPolygons
-        .map((item) => (boxesOverlap(featureBox(item.feature), featureBox(berthZone))
-          ? { ...item, feature: safeTurfDifference(item.feature, berthZone) }
-          : item))
+        .map((item) => ({ ...item, feature: clipBerthZones(item.feature) }))
         .filter((item) => item.feature)
     : allShallowPolygons;
-  const inBerthZone = (coord) => {
-    if (!berthZone) return false;
-    try { return turf.booleanPointInPolygon(turf.point(coord), berthZone); } catch { return false; }
-  };
+  const inBerthZone = (coord) => berthZones.some((zone) => {
+    try { return turf.booleanPointInPolygon(turf.point(coord), zone); } catch { return false; }
+  });
 
   // Route legs evaluation for Checks 4 through 9
   if (wpList.length >= 2) {
@@ -573,7 +584,7 @@ export function computeSpatialValidation({
         try {
           centerIntersects = turf.booleanIntersects(legLine, land);
           if (!centerIntersects) {
-            const outsideBerth = berthZone ? safeTurfDifference(corridor, berthZone) : corridor;
+            const outsideBerth = clipBerthZones(corridor);
             corridorIntersects = Boolean(outsideBerth) && turf.booleanIntersects(outsideBerth, land);
           }
         } catch {
@@ -740,7 +751,9 @@ export function computeSpatialValidation({
       });
 
       // CHECK 9: Course Alterations & Maneuvering Limits (>75°)
-      if (i > 0) {
+      // (not inside a berth's harbour area: turning off or onto the berth is done at slow speed
+      //  with pilot and tugs)
+      if (i > 0 && !inBerthZone(p1)) {
         const prevWp = wpList[i - 1];
         if (calculateDistanceNM([prevWp.lon, prevWp.lat], p1) >= 0.001) {
           const prevBearing = calculateBearing([prevWp.lon, prevWp.lat], p1);

@@ -1044,7 +1044,7 @@ export const ESTI_MAR_0065_RUBRIC = {
         "20 pts (Full Safe Compliance) | 15 pts (Minor Cautions) | 10 pts (Critical Deviations)",
       rule: {
         type: "outcome_summary",
-        minWaypoints: 5,
+        minWaypoints: 7,
         requireAllPriorCriteriaFull: true,
         fullPoints: 20,
         partialPoints: 15,
@@ -1070,7 +1070,7 @@ export const ESTI_MAR_0065_RUBRIC = {
       minScore: 75,
       grade: "COMPETENT / PASS WITH DISTINCTION (ESTI-MAR 0065)",
       description:
-        "Route leaves the berth clear of the moles, meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, spatial safety margins, and 20-minute time target.",
+        "Berth-to-berth route leaves Gibraltar clear of the moles, meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, reaches the Tangier berth with safe spatial margins, and meets the 20-minute time target.",
     },
     {
       minScore: 60,
@@ -1098,20 +1098,20 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
   scenarioId: "ESTI-MAR-0065-GIBRALTAR-WB",
   title: "ESTI-MAR 0065: Gibraltar Strait Westbound (M/V SUNSHINE)",
   chartRegion: "gibraltar",
-  // Opening view and Center Chart (F): the strait from Tarifa to the TSS entrance (about 1:594,000)
-  mapView: { center: [-5.59, 35.985], zoom: 9.66 },
+  // Opening view and Center Chart (F): Gibraltar to Tangier, both berths in view
+  mapView: { center: [-5.62, 35.968], zoom: 9.4 },
   mapConstraints: {
     // Locked to the exercise's main view: no zooming out past it, no panning past its edges
-    // (the strait from Punta de Gracia to Gibraltar and Ceuta). The chart's depths reach further.
-    minZoom: 9.66,
+    // (Gibraltar and Tangier, Punta de Gracia to Ceuta). The chart's depths reach further.
+    minZoom: 9.4,
     maxZoom: 15,
     maxBounds: [
-      [-6.26, 35.74],
-      [-4.93, 36.23],
+      [-6.26, 35.68],
+      [-4.93, 36.29],
     ],
   },
   instructions:
-    "Plan a safe westbound passage for M/V SUNSHINE from her berth on the North Mole, Gibraltar (36°08.8'N, 005°22.0'W) out through the Strait of Gibraltar at 10.0 knots, departing 10:00H. Plot WP 1 at the berth, WP 2 in open water clear of the harbour moles (use a narrow cross-track limit on the harbour legs), WP 3 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 4 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 4 inside the Westbound TSS on course 270°T (±1°). Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
+    "Plan a safe berth-to-berth passage for M/V SUNSHINE from her berth on the North Mole, Gibraltar (36°08.8'N, 005°22.0'W), westbound through the Strait of Gibraltar, to a berth in Tangier city port (35°47.4'N, 005°48.0'W) at 10.0 knots, departing 10:00H. Plot WP 1 at the Gibraltar berth, WP 2 in open water clear of the harbour moles (use a narrow cross-track limit on the harbour legs), WP 3 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 4 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 4 inside the Westbound TSS on course 270°T (±1°). Leave the westbound lane at its western end, keep clear of the eastbound lane, and approach Tangier from the north, entering the harbour round the north breakwater head; the last waypoint is the Tangier berth. Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
   examDurationMinutes: 20, // plotting 4 waypoints with a bearing and a TSS check, about the time it takes on a real ECDIS
   departureTime: "10:00",
   vesselParticulars: {
@@ -1140,7 +1140,7 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
     },
   },
   passageBounds: {
-    // Berth to sea: alongside the west face of the North Mole, bow south, ready to leave the berth
+    // Berth to berth. Departure: alongside the west face of the North Mole, bow south, ready to leave
     startPoint: {
       name: "NORTH MOLE BERTH, GIBRALTAR",
       lat: 36.146,
@@ -1148,10 +1148,13 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
       heading: 180,
       berthRadiusNM: 0.15, // the berth itself: depth and shoreline-corridor checks start outside it
     },
+    // Arrival: Tangier city port, inside the north breakwater. The harbour area covers the port
+    // approach (10 m, dredged and piloted), where the 11 m sea-passage safety depth does not apply.
     destinationPoint: {
-      name: "WESTBOUND TSS EXIT",
-      lat: 35.966625,
-      lon: -5.833333,
+      name: "TANGIER CITY PORT BERTH",
+      lat: 35.7895,
+      lon: -5.7995,
+      berthRadiusNM: 0.8,
     },
   },
   requiredWaypoints: [

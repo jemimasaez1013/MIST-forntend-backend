@@ -295,7 +295,7 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   const scen = State.currentScenario;
   const rub = State.rubric;
 
-  // Build exact passing 5-WP Gibraltar passage, berth to sea, from scenario coordinates
+  // Build exact passing 9-WP passage, Gibraltar berth to Tangier berth, from scenario coordinates
   const startPt = scen.passageBounds.startPoint;
   // WP 2: open water in the Bay of Gibraltar, about 1 NM west of the Detached Mole
   const clearPt = { lat: 36.13, lon: -5.385 };
@@ -304,8 +304,9 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   const tarifa = [tarifaPt.lon, tarifaPt.lat];
   // Compute WP3 so bearing from WP3 to Tarifa Light is 343°T and lies in Westbound TSS lane (~2.1 NM south-southeast -> lat ~35.9666)
   const wp3Coord = turf.destination(tarifa, 2.2, 163.0, { units: 'nauticalmiles' }).geometry.coordinates;
-  // WP4 = 11 NM due West (270°T) inside Westbound TSS lane toward destination (lon -5.8333)
-  const wp4Coord = turf.destination(wp3Coord, 11.0, 270.0, { units: 'nauticalmiles' }).geometry.coordinates;
+  // WP5 = 13 NM due West (270°T), near the western end of the Westbound TSS lane (lon -5.88)
+  const wp4Coord = turf.destination(wp3Coord, 13.0, 270.0, { units: 'nauticalmiles' }).geometry.coordinates;
+  const destPt = scen.passageBounds.destinationPoint;
 
   const goodWps = [
     // narrow cross-track limit on the harbour leg, past the mole heads
@@ -314,7 +315,14 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
     // just before (east of) the TSS entrance, so the leg from the bay does not cut into the lane
     { id: 'wp3', name: 'WP 03', lat: gatePt.lat, lon: gatePt.lon + 0.003, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
     { id: 'wp4', name: 'WP 04', lat: wp3Coord[1], lon: wp3Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 },
-    { id: 'wp5', name: 'WP 05', lat: wp4Coord[1], lon: wp4Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 }
+    { id: 'wp5', name: 'WP 05', lat: wp4Coord[1], lon: wp4Coord[0], speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    // west of the TSS, clear of the eastbound lane, then along the Moroccan coast to Tangier
+    { id: 'wp6', name: 'WP 06', lat: 35.94, lon: -5.93, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp7', name: 'WP 07', lat: 35.87, lon: -5.93, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
+    { id: 'wp8', name: 'WP 08', lat: 35.815, lon: -5.80, speed: 10, xtePort: 0.1, xteStbd: 0.1 },
+    // off the north breakwater head, then into the basin to the berth
+    { id: 'wp9', name: 'WP 09', lat: 35.7895, lon: -5.787, speed: 10, xtePort: 0.05, xteStbd: 0.05 },
+    { id: 'wp10', name: 'WP 10', lat: destPt.lat, lon: destPt.lon, speed: 10, xtePort: 0.05, xteStbd: 0.05 }
   ];
   State.waypoints = goodWps;
   const valGood = runAutomatedSafetyCheck();
@@ -343,6 +351,19 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   const valBerth = computeSpatialValidation({ waypoints: goodWps, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
   assert.ok(depthAt(valNoBerth) > 0, 'alongside depth is below safety depth on this chart');
   assert.equal(depthAt(valBerth), 0, 'no depth finding inside the berth area');
+
+  // Arrival berth: the Tangier approach (10 m) is below the 11 m safety depth; inside the
+  // arrival harbour area it is not a finding, and neither is the turn into the basin.
+  const lastLeg = goodWps.length - 2;
+  const arrivalFindings = (v) => v.checks
+    .filter(c => ['unsafe_depth', 'corridor_encroachment', 'sharp_alterations'].includes(c.id))
+    .flatMap(c => c.findings)
+    .filter(f => f.legIndex >= lastLeg - 1 || f.wpIndex >= lastLeg).length;
+  const noArrivalScen = JSON.parse(JSON.stringify(scen));
+  delete noArrivalScen.passageBounds.destinationPoint.berthRadiusNM;
+  const valNoArrival = computeSpatialValidation({ waypoints: goodWps, scenario: noArrivalScen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+  assert.ok(arrivalFindings(valNoArrival) > 0, 'Tangier approach is below safety depth on this chart');
+  assert.equal(arrivalFindings(valBerth), 0, 'no depth, corridor or turn finding inside the arrival harbour area');
 
   // Now verify past-gate WP2 + overtime penalties
   const pastGateWps = JSON.parse(JSON.stringify(goodWps));
@@ -492,6 +513,9 @@ runTest('7. computePassage consistency, local package validation & STCW deductio
   assert.equal(parsed.ok, true);
   assert.equal(parsed.scenario.isLoaded, true);
   assert.equal(parsed.scenario.examDurationMinutes, 20);
+  // Berth to berth: both harbour areas survive the package round trip
+  assert.equal(parsed.scenario.passageBounds.startPoint.berthRadiusNM, 0.15);
+  assert.equal(parsed.scenario.passageBounds.destinationPoint.berthRadiusNM, 0.8);
 
   const wps = [
     { id: 'w1', name: 'WP 01', lat: 36.0, lon: -5.2, speed: 12, xtePort: 0.2, xteStbd: 0.2 },

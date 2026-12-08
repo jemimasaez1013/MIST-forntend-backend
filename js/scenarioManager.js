@@ -698,6 +698,12 @@ export function startFreshAttempt() {
   showToast('Started a fresh voyage planning attempt.', 'info', 2600);
 }
 
+/** A berth's harbour-area radius (NM) from a package point, kept only when it is a sensible number. */
+function berthRadiusOf(point) {
+  const r = Number(point?.berthRadiusNM);
+  return Number.isFinite(r) && r > 0 && r <= 3 ? { berthRadiusNM: r } : {};
+}
+
 export function buildLocalScenarioPackage(scenarioObj, rubricObj, chartGeoJson) {
   const s = JSON.parse(JSON.stringify(scenarioObj));
   const icStart = s.passageBounds?.startPoint || { name: 'START POINT', lat: 0, lon: 0 };
@@ -916,7 +922,8 @@ export function validateAndParseLocalScenario(raw) {
     name: startRaw.name || ic.startName || 'INITIAL POSITION',
     lat: startLat,
     lon: startLon,
-    ...(startHeading !== null ? { heading: startHeading } : {})
+    ...(startHeading !== null ? { heading: startHeading } : {}),
+    ...berthRadiusOf(startRaw)
   };
 
   const destRaw = ic.destinationPoint || ic.destination || raw.passageBounds?.destinationPoint || {};
@@ -925,7 +932,8 @@ export function validateAndParseLocalScenario(raw) {
   const destinationPoint = {
     name: destRaw.name || ic.destinationName || 'DESTINATION TERMINAL',
     lat: isFinite(destLat) ? destLat : startPoint.lat,
-    lon: isFinite(destLon) ? destLon : startPoint.lon
+    lon: isFinite(destLon) ? destLon : startPoint.lon,
+    ...berthRadiusOf(destRaw)
   };
 
   const draftVal = Number(v.draft ?? v.staticDraft ?? ic.draft ?? 7.5);
