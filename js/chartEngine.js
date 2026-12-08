@@ -48,6 +48,16 @@ const ATON_CLASSES = [
 // Opacity for unnamed lights/buoys/beacons: hidden below harbour scale, shown from zoom 11
 // Depth labels (contour values, spot soundings, depth areas) appear from this zoom in
 const DEPTH_LABELS_MIN_ZOOM = 11;
+
+/**
+ * Depth contours zoomed out (below DEPTH_LABELS_MIN_ZOOM): only the main ones (0 m and round
+ * depths, MIST_MAIN) and those on the shallow side of the safety depth, a little lighter, so the
+ * overview is not crowded. Zoomed in: every contour.
+ */
+function contourOpacity(isSafetySide) {
+  const keep = isSafetySide ? ["any", ["==", ["get", "MIST_MAIN"], true], isSafetySide] : ["==", ["get", "MIST_MAIN"], true];
+  return ["step", ["zoom"], ["case", keep, 0.7, 0], DEPTH_LABELS_MIN_ZOOM, 1];
+}
 const UNNAMED_HIDDEN_WIDE = ["step", ["zoom"], ["case", ["any", ["has", "name"], ["has", "OBJNAM"]], 1, 0], 11, 1];
 
 export const DISPLAY_CATEGORY_GROUPS = {
@@ -1157,6 +1167,7 @@ export function setupChartSourcesAndLayers() {
     paint: {
       "line-color": dayPal.contour,
       "line-width": 0.8,
+      "line-opacity": contourOpacity(null),
     },
   });
   // Contour depths printed along the lines ("20 m"), only once zoomed in to harbour/approach
@@ -2690,6 +2701,7 @@ export function applyDepthRecolor() {
       9, ["case", isSafetySide, 1.8, 1.0],
       13, ["case", isSafetySide, 1.5, 0.8],
     ]);
+    map.setPaintProperty("depth-areas-outline", "line-opacity", contourOpacity(isSafetySide));
   }
   if (map.getLayer("depth-contour-labels")) {
     map.setPaintProperty("depth-contour-labels", "text-color", pal.contour);

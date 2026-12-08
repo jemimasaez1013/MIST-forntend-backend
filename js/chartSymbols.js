@@ -167,7 +167,28 @@ export function computeDepthContourLines(chartData, { maxDepth = 50 } = {}) {
       });
     }
   }
+  markMainContours(out);
   return { type: "FeatureCollection", features: out };
+}
+
+// Round contour depths kept when zoomed out (m). A chart's own values are matched to the nearest
+// one (an NOAA ENC in fathoms has 5.4, 18.2, 54.8 ... m), so every chart keeps a similar set.
+const MAIN_CONTOUR_DEPTHS = [2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+
+/** Sets MIST_MAIN on the contours kept at overview scale: the 0 m line and the round depths. */
+function markMainContours(contours) {
+  const values = [...new Set(contours.map((c) => Number(c.properties.VALDCO)).filter(Number.isFinite))];
+  const main = new Set([0]);
+  for (const target of MAIN_CONTOUR_DEPTHS) {
+    let best = null;
+    for (const v of values) {
+      const ratio = v / target;
+      if (ratio < 0.7 || ratio > 1.45) continue;
+      if (best === null || Math.abs(Math.log(ratio)) < Math.abs(Math.log(best / target))) best = v;
+    }
+    if (best !== null) main.add(best);
+  }
+  for (const c of contours) c.properties.MIST_MAIN = main.has(Number(c.properties.VALDCO));
 }
 
 /**
