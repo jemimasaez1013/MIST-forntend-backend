@@ -5236,3 +5236,11 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 #welcomeUserList[hidden],
 .welcome-list-heading[hidden],
 .welcome-id-line[hidden] { display: none !important; }
+
+/* Welcome window always fits the screen: the row is held to the frame's height, so on a short
+   window the right-hand side scrolls inside the frame instead of the whole frame being pushed
+   up (which hid the logo, the close button and the header). The trainee list shrinks first. */
+.welcome-screen:not(.is-creating) .welcome-frame { grid-template-rows: minmax(0, 1fr); }
+.welcome-screen:not(.is-creating) .welcome-card { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.welcome-screen:not(.is-creating) .welcome-brand { min-height: 0; overflow: hidden; }
+.welcome-screen:not(.is-creating) #welcomeUserList { max-height: min(330px, max(150px, calc(100vh - 470px))); }
