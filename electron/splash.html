@@ -23,6 +23,8 @@
         src: url("../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2") format("woff2");
       }
       * { box-sizing: border-box; }
+      /* The page is drawn at 440 x 340 and zoomed 1.5x to fill the 660 x 510 window (main.cjs createSplash). */
+      html { zoom: 1.5; }
       html, body {
         margin: 0;
         height: 100%;

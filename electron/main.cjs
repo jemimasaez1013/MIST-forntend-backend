@@ -119,8 +119,8 @@ function buildMenu() {
 function createSplash() {
   splashShownAt = Date.now();
   splashWindow = new BrowserWindow({
-    width: 440,
-    height: 340,
+    width: 660, // 1.5x the original 440 x 340 design; splash.html zooms its content to match
+    height: 510,
     frame: false,
     transparent: true,
     backgroundColor: "#00000000",
