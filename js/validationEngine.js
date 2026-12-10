@@ -87,6 +87,20 @@ function getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, 
   return out;
 }
 
+// Shallow areas with the berth harbour areas cut out: the same for every check on one chart,
+// safety depth and pair of berths, so worked out once (it was redone on every route edit).
+const berthClipCache = new WeakMap(); // shallow-area list → Map(berth zones → clipped list)
+function rememberBerthClipped(shallow, berthZones, compute) {
+  const key = JSON.stringify(berthZones.map((z) => z?.geometry?.coordinates));
+  let byZones = berthClipCache.get(shallow);
+  if (!byZones) {
+    byZones = new Map();
+    berthClipCache.set(shallow, byZones);
+  }
+  if (!byZones.has(key)) byZones.set(key, compute());
+  return byZones.get(key);
+}
+
 /** A TSS lane's traffic direction (°T): FLOW_DIR on MIST charts, ORIENT on official S-57 ENCs. */
 export function laneFlowDirection(props = {}) {
   for (const v of [props.FLOW_DIR, props.ORIENT]) {
@@ -375,7 +389,12 @@ export function computeSpatialValidation({
   // (On an official S-57 ENC depth areas never overlap, IHO S-57 "skin of the earth", so nothing
   //  needs subtracting: skipping it saves seconds on a large chart.)
   const isEncChart = chartData?.properties?.source === "S-57 ENC";
-  const allShallowPolygons = getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps: isEncChart });
+  // Only the leg checks (2+ waypoints) use the shallow areas: with no route yet (e.g. just after
+  // picking an exercise) this costs nothing instead of up to seconds on a large chart.
+  const hasLegs = wpList.length >= 2;
+  const allShallowPolygons = hasLegs
+    ? getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, { noOverlaps: isEncChart })
+    : [];
 
   // Berth to berth: alongside and in the harbour (dredged, pilot and tugs) the water is shallower
   // than the sea-passage safety depth on a small-scale chart. Inside the harbour area around the
@@ -385,10 +404,10 @@ export function computeSpatialValidation({
   const clipBerthZones = (feature) => berthZones.reduce((geom, zone) => (
     geom && boxesOverlap(featureBox(geom), featureBox(zone)) ? safeTurfDifference(geom, zone) : geom
   ), feature);
-  const effectiveShallowPolygons = berthZones.length
-    ? allShallowPolygons
+  const effectiveShallowPolygons = berthZones.length && allShallowPolygons.length
+    ? rememberBerthClipped(allShallowPolygons, berthZones, () => allShallowPolygons
         .map((item) => ({ ...item, feature: clipBerthZones(item.feature) }))
-        .filter((item) => item.feature)
+        .filter((item) => item.feature))
     : allShallowPolygons;
   const inBerthZone = (coord) => berthZones.some((zone) => {
     try { return turf.booleanPointInPolygon(turf.point(coord), zone); } catch { return false; }

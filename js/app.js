@@ -921,6 +921,22 @@ async function deleteWelcomeExercise(key) {
   showToast('Scenario moved to the JSON Library trash.', 'info', 3000);
 }
 
+// Library scenarios fetched for the welcome screen, so the card thumbnail and picking the exercise
+// share one download (a scenario with an official ENC chart can be several MB). An entry is used
+// only while the file's last-changed time matches the latest library list, so edits are picked up.
+const welcomeLibraryCache = new Map(); // id → { updatedAtMs, item: Promise }
+const welcomeLibraryVersions = new Map(); // id → updatedAtMs from the latest list
+
+function getWelcomeLibraryScenario(id) {
+  const version = welcomeLibraryVersions.get(id) ?? null;
+  const hit = welcomeLibraryCache.get(id);
+  if (hit && hit.updatedAtMs === version) return hit.item;
+  const item = libraryApi.get('scenarios', id);
+  welcomeLibraryCache.set(id, { updatedAtMs: version, item });
+  item.catch(() => welcomeLibraryCache.delete(id)); // a failed download is tried again next time
+  return item;
+}
+
 async function getWelcomeExercises() {
   const t = ESTI_MAR_0065_TEMPLATE_SCENARIO;
   const list = [{
@@ -930,7 +946,10 @@ async function getWelcomeExercises() {
     subtitle: `Built-in practice · ${t.examDurationMinutes} min`
   }];
   try {
-    for (const it of await libraryApi.list('scenarios')) {
+    const items = await libraryApi.list('scenarios');
+    welcomeLibraryVersions.clear();
+    for (const it of items) welcomeLibraryVersions.set(it.id, it.updatedAtMs ?? null);
+    for (const it of items) {
       if (!it.valid) continue;
       const scenarioId = String(it.summary || '').split(' · ')[0];
       if (scenarioId === PRACTICE_ID) continue; // the seeded copy of the practice scenario
@@ -958,7 +977,7 @@ async function getWelcomeExercisePreview(key) {
     scenario = ESTI_MAR_0065_TEMPLATE_SCENARIO;
     chart = GIBRALTAR_CHART_GEOJSON;
   } else if (String(key).startsWith('lib:')) {
-    const item = await libraryApi.get('scenarios', key.slice(4));
+    const item = await getWelcomeLibraryScenario(key.slice(4));
     const parsed = validateAndParseLocalScenario(item.content);
     if (!parsed.ok) return null;
     scenario = parsed.scenario;
@@ -998,7 +1017,7 @@ async function previewWelcomeExercise(key) {
   if (key === 'practice') {
     loadEstiMar0065Preset();
   } else if (key.startsWith('lib:')) {
-    const item = await libraryApi.get('scenarios', key.slice(4));
+    const item = await getWelcomeLibraryScenario(key.slice(4));
     const res = applyLocalScenarioPackage(item.content, item.title);
     if (res && res.ok === false) throw new Error(res.error);
   } else if (key === 'free') {
