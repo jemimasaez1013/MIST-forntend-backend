@@ -12,6 +12,11 @@ import {
   formatElapsedDuration,
 } from "./state.js";
 
+// turf 7.1 (the browser and Electron bundle) otherwise reports a polygon's own self-touching
+// vertices as crossings, e.g. a false "landmass collision" for legs in open water near Gibraltar.
+// (Newer turf, as used by the Node tests, ignores them by default.)
+const NO_SELF = { ignoreSelfIntersections: true };
+
 function signedAngleDiff(actualDeg, targetDeg) {
   return ((actualDeg - targetDeg + 540) % 360) - 180;
 }
@@ -154,7 +159,7 @@ function resolveTargetCoordinate(rule, scenario) {
 function lineIntersectsPolygonFallback(p1, p2, feature) {
   try {
     if (typeof turf.booleanIntersects === "function") {
-      return turf.booleanIntersects(turf.lineString([p1, p2]), feature);
+      return turf.booleanIntersects(turf.lineString([p1, p2]), feature, NO_SELF);
     }
   } catch {
     // fallback to bounding box check if turf isn't loaded

@@ -27,6 +27,11 @@ import {
 
 import { evaluateDeclarativeNavRules } from './evaluationEngine.js';
 
+// turf 7.1 (the browser and Electron bundle) otherwise reports a polygon's own self-touching
+// vertices as crossings, e.g. a false "landmass collision" for legs in open water near Gibraltar.
+// (Newer turf, as used by the Node tests, ignores them by default.)
+const NO_SELF = { ignoreSelfIntersections: true };
+
 // ---------------------------------------------------------------------------
 // Speed-ups for large charts (an official ENC has hundreds of depth and land areas). Neither
 // changes any result: bounding boxes only skip features that cannot touch a leg, and the shallow
@@ -64,7 +69,7 @@ function getEffectiveShallowPolygons(chartFeatures, depthPolygons, safetyDepth, 
       if (!effectiveGeom) break;
       if (!boxesOverlap(featureBox(effectiveGeom), featureBox(safePoly))) continue;
       try {
-        if (turf.booleanIntersects(effectiveGeom, safePoly)) {
+        if (turf.booleanIntersects(effectiveGeom, safePoly, NO_SELF)) {
           effectiveGeom = safeTurfDifference(effectiveGeom, safePoly);
         }
       } catch {
@@ -124,7 +129,7 @@ export function setSafetyTabSwitchHandler(fn) {
 
 function computeIntersectionCoord(legLine, polygonFeature, fallbackCoord) {
   try {
-    const hits = turf.lineIntersect(legLine, polygonFeature);
+    const hits = turf.lineIntersect(legLine, polygonFeature, NO_SELF);
     if (hits && Array.isArray(hits.features) && hits.features.length > 0) {
       const c = hits.features[0]?.geometry?.coordinates;
       if (Array.isArray(c) && c.length >= 2 && isFinite(c[0]) && isFinite(c[1])) {
@@ -435,7 +440,7 @@ export function computeSpatialValidation({
         if (!nearLeg(land)) return;
         let centerIntersects = false;
         try {
-          centerIntersects = turf.booleanIntersects(legLine, land);
+          centerIntersects = turf.booleanIntersects(legLine, land, NO_SELF);
         } catch {
           centerIntersects = false;
         }
@@ -463,7 +468,7 @@ export function computeSpatialValidation({
         const minDepth = shallowItem.minDepth;
         let centerCrosses = false;
         try {
-          centerCrosses = turf.booleanIntersects(legLine, shallowItem.feature);
+          centerCrosses = turf.booleanIntersects(legLine, shallowItem.feature, NO_SELF);
         } catch {
           centerCrosses = false;
         }
@@ -601,10 +606,10 @@ export function computeSpatialValidation({
         let centerIntersects = false;
         let corridorIntersects = false;
         try {
-          centerIntersects = turf.booleanIntersects(legLine, land);
+          centerIntersects = turf.booleanIntersects(legLine, land, NO_SELF);
           if (!centerIntersects) {
             const outsideBerth = clipBerthZones(corridor);
-            corridorIntersects = Boolean(outsideBerth) && turf.booleanIntersects(outsideBerth, land);
+            corridorIntersects = Boolean(outsideBerth) && turf.booleanIntersects(outsideBerth, land, NO_SELF);
           }
         } catch {
           corridorIntersects = false;
@@ -633,9 +638,9 @@ export function computeSpatialValidation({
         let centerCrosses = false;
         let corridorCrosses = false;
         try {
-          centerCrosses = turf.booleanIntersects(legLine, shallowItem.feature);
+          centerCrosses = turf.booleanIntersects(legLine, shallowItem.feature, NO_SELF);
           if (!centerCrosses) {
-            corridorCrosses = turf.booleanIntersects(corridor, shallowItem.feature);
+            corridorCrosses = turf.booleanIntersects(corridor, shallowItem.feature, NO_SELF);
           }
         } catch {
           corridorCrosses = false;
@@ -662,7 +667,7 @@ export function computeSpatialValidation({
       nogoList.forEach((nogo, nogoIdx) => {
         let intersectsNoGo = false;
         try {
-          intersectsNoGo = turf.booleanIntersects(corridor, nogo.polygon || nogo.feature);
+          intersectsNoGo = turf.booleanIntersects(corridor, nogo.polygon || nogo.feature, NO_SELF);
         } catch {
           intersectsNoGo = false;
         }
@@ -688,7 +693,7 @@ export function computeSpatialValidation({
         if (!nearLeg(zone)) return;
         let intersectsZone = false;
         try {
-          intersectsZone = turf.booleanIntersects(legLine, zone) || turf.booleanIntersects(corridor, zone);
+          intersectsZone = turf.booleanIntersects(legLine, zone, NO_SELF) || turf.booleanIntersects(corridor, zone, NO_SELF);
         } catch {
           intersectsZone = false;
         }
@@ -714,7 +719,7 @@ export function computeSpatialValidation({
         if (!nearLeg(prc)) return;
         let crossesPrc = false;
         try {
-          crossesPrc = turf.booleanIntersects(legLine, prc);
+          crossesPrc = turf.booleanIntersects(legLine, prc, NO_SELF);
         } catch {
           crossesPrc = false;
         }
@@ -740,7 +745,7 @@ export function computeSpatialValidation({
         if (!nearLeg(lane)) return;
         let inLane = false;
         try {
-          inLane = turf.booleanIntersects(legLine, lane);
+          inLane = turf.booleanIntersects(legLine, lane, NO_SELF);
         } catch {
           inLane = false;
         }

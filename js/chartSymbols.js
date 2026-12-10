@@ -10,6 +10,11 @@
 
 import { turf } from "./state.js";
 
+// turf 7.1 (the browser and Electron bundle) otherwise reports a polygon's own self-touching
+// vertices as crossings, e.g. a false "landmass collision" for legs in open water near Gibraltar.
+// (Newer turf, as used by the Node tests, ignores them by default.)
+const NO_SELF = { ignoreSelfIntersections: true };
+
 const ARROW_SPACING_KM = 3.2;
 
 function flowDirectionOf(props = {}) {
@@ -36,7 +41,7 @@ function crossSectionMid(boundary, bbox, alongLon, t) {
     const y = minY + (maxY - minY) * t;
     cutter = turf.lineString([[minX - pad, y], [maxX + pad, y]]);
   }
-  const hits = turf.lineIntersect(boundary, cutter).features.map((f) => f.geometry.coordinates);
+  const hits = turf.lineIntersect(boundary, cutter, NO_SELF).features.map((f) => f.geometry.coordinates);
   if (hits.length < 2) return null;
   hits.sort((a, b) => (alongLon ? a[1] - b[1] : a[0] - b[0]));
   const a = hits[0];

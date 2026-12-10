@@ -11,6 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { getSetting, setSetting } from '../js/storage/settingsStore.js';
 import { s57ToMistChart, encFileToMistCharts } from '../js/enc/s57Reader.js';
 import { buildTestCell, buildTestZip } from './s57TestCell.mjs';
@@ -342,15 +343,24 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   assert.equal(resGood.score, 85);
   assert.equal(resGood.passed, true);
 
-  // Berth start: the water alongside is shallower than the 11 m safety depth on this chart.
-  // Inside the berth area that is not a finding; without the berth area it would be.
-  const noBerthScen = JSON.parse(JSON.stringify(scen));
-  delete noBerthScen.passageBounds.startPoint.berthRadiusNM;
-  const valNoBerth = computeSpatialValidation({ waypoints: goodWps, scenario: noBerthScen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
-  const depthAt = (v) => v.checks.find(c => c.id === 'unsafe_depth').findings.filter(f => f.legIndex === 0).length;
-  const valBerth = computeSpatialValidation({ waypoints: goodWps, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
-  assert.ok(depthAt(valNoBerth) > 0, 'alongside depth is below safety depth on this chart');
-  assert.equal(depthAt(valBerth), 0, 'no depth finding inside the berth area');
+  // Departure position: open water in the Bay of Gibraltar. A first leg from it with the
+  // scenario's default XTE (and even the 0.6 NM maximum) has no findings in any direction.
+  assert.equal(scen.safetyParameters.defaultXte, 0.15);
+  assert.equal(scen.passageBounds.startPoint.berthRadiusNM, undefined);
+  for (const xte of [scen.safetyParameters.defaultXte, 0.3, 0.6]) {
+    for (let brg = 0; brg < 360; brg += 45) {
+      const p = turf.destination([startPt.lon, startPt.lat], 0.6, brg, { units: 'nauticalmiles' }).geometry.coordinates;
+      const firstLeg = [
+        { id: 's1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: xte, xteStbd: xte },
+        { id: 's2', name: 'WP 02', lat: p[1], lon: p[0], speed: 10, xtePort: xte, xteStbd: xte }
+      ];
+      const v = computeSpatialValidation({ waypoints: firstLeg, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+      const legFindings = v.checks
+        .filter(c => !['required_waypoints', 'start_dest_proximity'].includes(c.id))
+        .flatMap(c => c.findings);
+      assert.equal(legFindings.length, 0, `first leg ${brg}°T with XTE ${xte} NM is clear: ${legFindings.map(f => f.title).join('; ')}`);
+    }
+  }
 
   // Arrival berth: the Tangier approach (10 m) is below the 11 m safety depth; inside the
   // arrival harbour area it is not a finding, and neither is the turn into the basin.
@@ -363,6 +373,7 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   delete noArrivalScen.passageBounds.destinationPoint.berthRadiusNM;
   const valNoArrival = computeSpatialValidation({ waypoints: goodWps, scenario: noArrivalScen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
   assert.ok(arrivalFindings(valNoArrival) > 0, 'Tangier approach is below safety depth on this chart');
+  const valBerth = computeSpatialValidation({ waypoints: goodWps, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
   assert.equal(arrivalFindings(valBerth), 0, 'no depth, corridor or turn finding inside the arrival harbour area');
 
   // Now verify past-gate WP2 + overtime penalties
@@ -513,8 +524,8 @@ runTest('7. computePassage consistency, local package validation & STCW deductio
   assert.equal(parsed.ok, true);
   assert.equal(parsed.scenario.isLoaded, true);
   assert.equal(parsed.scenario.examDurationMinutes, 20);
-  // Berth to berth: both harbour areas survive the package round trip
-  assert.equal(parsed.scenario.passageBounds.startPoint.berthRadiusNM, 0.15);
+  // The arrival harbour area survives the package round trip (the departure is in open water)
+  assert.equal(parsed.scenario.passageBounds.startPoint.berthRadiusNM, undefined);
   assert.equal(parsed.scenario.passageBounds.destinationPoint.berthRadiusNM, 0.8);
 
   const wps = [
@@ -995,5 +1006,40 @@ await encTest;
   passedCount++;
   console.log('PASS: 13. Game controller input: dead zones, triggers, button presses and D-pad navigation');
 }
+
+// 14. The app (browser and Electron) runs the bundled turf.min.js, an older turf than the Node
+// packages above. With it, a route in open water must not get false land or shoal findings
+// (turf 7.1 counts a polygon's own self-touching vertices as crossings unless told not to).
+runTest('14. Safety check with the browser turf bundle: no false land/shoal findings in open water', () => {
+  const vm = createRequire(import.meta.url)('node:vm');
+  const src = readFileSync(new URL('../node_modules/@turf/turf/turf.min.js', import.meta.url), 'utf8')
+    .replace(/"object"==typeof exports&&"undefined"!=typeof module/, 'false')
+    .replace(/"function"==typeof define&&define\.amd/, 'false');
+  const ctx = { globalThis: {} };
+  ctx.self = ctx.globalThis;
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const bundleTurf = ctx.globalThis.turf;
+  assert.equal(typeof bundleTurf.booleanIntersects, 'function');
+  const scen = { ...JSON.parse(JSON.stringify(ESTI_MAR_0065_TEMPLATE_SCENARIO)), isLoaded: true };
+  const s = scen.passageBounds.startPoint;
+  const xte = scen.safetyParameters.defaultXte;
+  const wps = [[s.lat, s.lon], [36.13, -5.385], [36.033333, -5.380333]]
+    .map(([lat, lon], i) => ({ id: 'b' + i, name: 'WP 0' + (i + 1), lat, lon, speed: 10, xtePort: xte, xteStbd: xte }));
+  setTurfInstance(bundleTurf);
+  try {
+    const v = computeSpatialValidation({ waypoints: wps, scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+    const legFindings = v.checks
+      .filter(c => !['required_waypoints', 'start_dest_proximity'].includes(c.id))
+      .flatMap(c => c.findings);
+    assert.equal(legFindings.length, 0, legFindings.map(f => f.title).join('; '));
+    // A leg that really crosses Gibraltar is still a landmass collision
+    const across = [{ ...wps[0], lat: 36.15, lon: -5.40 }, { ...wps[1], lat: 36.15, lon: -5.33 }];
+    const vLand = computeSpatialValidation({ waypoints: across, scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+    assert.ok(vLand.checks.find(c => c.id === 'land_intersection').findings.length > 0, 'a real crossing of Gibraltar is still found');
+  } finally {
+    setTurfInstance(turf);
+  }
+});
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);
