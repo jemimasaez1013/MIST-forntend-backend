@@ -23,6 +23,7 @@ const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 export const MAP_TILE_HOSTS = [
   "https://tiles.openfreemap.org",
   "https://demotiles.maplibre.org",
+  "https://tiles.openseamap.org", // Free plotting seamark overlay (refreshFreePlotWorldDetail)
 ];
 
 const CONTENT_SECURITY_POLICY = [

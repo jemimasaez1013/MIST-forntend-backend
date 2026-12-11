@@ -14,6 +14,7 @@ import {
   computeTssArrowFeatures,
   computeDepthContourLines,
   maskWorldBathymetry,
+  worldDepthContourLines,
   registerChartIcons,
   CHART_ICON_IDS,
 } from "./chartSymbols.js";
@@ -693,7 +694,7 @@ export function initMap(onReady) {
     });
   }
   map.on("error", (e) => {
-    if (baseMapLoaded) return;
+    if (baseMapLoaded || e?.sourceId === "openseamap-source") return; // the seamark overlay is optional
     // the base map's own sources or index (not a single missing tile later on)
     const what = String(e?.error?.message || e?.error?.url || "");
     const baseSource = ["openmaptiles", "country-border-source"].includes(e?.sourceId);
@@ -1054,6 +1055,52 @@ function refreshWorldBathymetry() {
     return;
   }
   map.getSource("world-bathymetry-source").setData(maskWorldBathymetry(worldBathymetry, State.chartData));
+  refreshWorldDepthContours();
+}
+
+// World contour lines take ~0.5 s to build: only in Free plotting, once per chart.
+let worldContoursFor = undefined;
+function refreshWorldDepthContours() {
+  if (!map || !worldBathymetry || !map.getSource("world-depth-contours-source")) return;
+  if (State.currentScenario?.isLoaded || worldContoursFor === State.chartData) return;
+  worldContoursFor = State.chartData;
+  map.getSource("world-depth-contours-source").setData(worldDepthContourLines(worldBathymetry, State.chartData));
+}
+
+// ---------------------------------------------------------------------------
+// Free plotting world detail. With no exercise loaded the trainee can plot anywhere in the world,
+// so outside the chart MIST shows:
+//  - the world depth bands a little stronger, with their contour lines and labels (offline);
+//  - the OpenSeaMap seamark overlay: buoys, beacons, lights, wrecks worldwide (tiles from
+//    tiles.openseamap.org, © OpenSeaMap contributors, ODbL; needs internet). It is a picture only:
+//    the Route check never reads it.
+// An exercise keeps only its own chart (the overlay could give away or contradict its seamarks).
+// ---------------------------------------------------------------------------
+const WORLD_DEPTH_OPACITY = [
+  "interpolate", ["linear"], ["to-number", ["get", "depth"], 200],
+  200, 0.05, 1000, 0.09, 2000, 0.12, 3000, 0.15, 4000, 0.18, 5000, 0.21,
+];
+const WORLD_DEPTH_OPACITY_FREE = [
+  "interpolate", ["linear"], ["to-number", ["get", "depth"], 200],
+  200, 0.08, 1000, 0.13, 2000, 0.18, 3000, 0.23, 4000, 0.28, 5000, 0.32,
+];
+
+/** Shows or hides the Free plotting world detail for the current scenario state. */
+export function refreshFreePlotWorldDetail() {
+  if (!map) return;
+  const isFree = !State.currentScenario?.isLoaded;
+  if (isFree) refreshWorldDepthContours();
+  if (map.getLayer("world-bathymetry-fill")) {
+    map.setPaintProperty("world-bathymetry-fill", "fill-opacity", isFree ? WORLD_DEPTH_OPACITY_FREE : WORLD_DEPTH_OPACITY);
+  }
+  const contours = isFree && State.layerVisibility?.depthContours !== false ? "visible" : "none";
+  for (const id of ["world-depth-contours", "world-depth-contour-labels"]) {
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", contours);
+  }
+  if (map.getLayer("openseamap-seamarks")) {
+    const show = isFree && !offlineBaseMap && (isGroupShown("atons") || isGroupShown("hazards"));
+    map.setLayoutProperty("openseamap-seamarks", "visibility", show ? "visible" : "none");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1158,6 +1205,33 @@ export function setupChartSourcesAndLayers() {
   });
   // (No outline or labels: the source polygons are cut into tiles, so their edges include straight
   //  seams that are not contours. The shading bands show the depths on their own.)
+  // Free plotting only: the band edges as contour lines, seams removed (worldDepthContourLines).
+  map.addSource("world-depth-contours-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
+  map.addLayer({
+    id: "world-depth-contours",
+    type: "line",
+    source: "world-depth-contours-source",
+    layout: { visibility: "none", "line-join": "round" },
+    paint: { "line-color": "#0b3d73", "line-opacity": 0.35, "line-width": 0.7 },
+  });
+  map.addLayer({
+    id: "world-depth-contour-labels",
+    type: "symbol",
+    source: "world-depth-contours-source",
+    minzoom: 4,
+    layout: {
+      visibility: "none",
+      "symbol-placement": "line",
+      "symbol-spacing": 400,
+      "text-field": ["concat", ["to-string", ["get", "VALDCO"]], " m"],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 10,
+    },
+    paint: { "text-color": "#0b3d73", "text-opacity": 0.7, "text-halo-color": "rgba(255,255,255,0.8)", "text-halo-width": 1.2 },
+  });
   refreshWorldBathymetry();
 
   // 0b. WORLD LAND (offline base map only; online, OpenFreeMap draws the land)
@@ -1624,6 +1698,24 @@ export function setupChartSourcesAndLayers() {
       "text-halo-width": 2.0,
     },
   });
+
+  // OpenSeaMap seamarks worldwide (Free plotting only, needs internet): drawn above the chart,
+  // under the route (route layers are added after this). See refreshFreePlotWorldDetail().
+  map.addSource("openseamap-source", {
+    type: "raster",
+    tiles: ["https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"],
+    tileSize: 256,
+    maxzoom: 18,
+    attribution: "Seamarks © OpenSeaMap contributors (not for navigation)",
+  });
+  map.addLayer({
+    id: "openseamap-seamarks",
+    type: "raster",
+    source: "openseamap-source",
+    minzoom: 7,
+    layout: { visibility: "none" },
+  });
+  refreshFreePlotWorldDetail();
 }
 
 export function registerVesselHullImage() {
@@ -3061,6 +3153,7 @@ export function syncChartLayersVisibility() {
   });
 
   syncChartLabelsFilter();
+  refreshFreePlotWorldDetail();
 }
 
 let isSuppressingBaseLines = false;
@@ -3092,6 +3185,8 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     "depth-contours-source",
     "world-bathymetry-source",
     "world-land-source",
+    "world-depth-contours-source",
+    "openseamap-source",
     "graticule-source",
     "tss-arrows-source",
     "create-route-preview", // scenario creator route preview (js/ui/scenarioCreatorUI.js)

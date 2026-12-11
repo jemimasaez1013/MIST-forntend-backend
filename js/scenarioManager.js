@@ -41,7 +41,8 @@ import {
   renderNavMarkers,
   renderParallelIndexLines,
   clearPiPreview,
-  updateRouteHazardOverlay
+  updateRouteHazardOverlay,
+  refreshFreePlotWorldDetail,
 } from './chartEngine.js';
 
 import {
@@ -476,6 +477,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
   const scenarioChanged = prevScenarioId !== scenario.scenarioId;
 
   State.currentScenario = JSON.parse(JSON.stringify(scenario));
+  refreshFreePlotWorldDetail(); // world depth contours and seamark overlay: Free plotting only
 
   const isLoaded = !!scenario.isLoaded;
   State.vessel.name = scenario.vesselParticulars.name;

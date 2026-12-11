@@ -234,6 +234,74 @@ export function maskWorldBathymetry(bathymetry, chartData) {
   return { type: "FeatureCollection", features: out };
 }
 
+/**
+ * Depth contour lines for the world overview (Free plotting): the edges of the Natural Earth
+ * depth bands, one MultiLineString per band ("VALDCO" = its depth). The source polygons are cut
+ * into tiles, so their edges include straight seams along a few meridians/parallels that are not
+ * contours: an axis-aligned segment on a value that many such segments share (>= 20) is a seam and
+ * is left out, and so is an edge two pieces of the same band share (it borders the band on neither
+ * side). Segments inside the loaded chart's area are left out too (the chart has its own).
+ */
+export function worldDepthContourLines(bathymetry, chartData) {
+  const features = (bathymetry?.features || []).filter((f) => f?.geometry);
+  const ringsOf = (g) => (g.type === "Polygon" ? g.coordinates : g.type === "MultiPolygon" ? g.coordinates.flat() : []);
+  const counts = new Map();
+  const shared = new Map(); // "depth|segment" (either direction) -> how many rings use it
+  const segKey = (d, a, b) =>
+    a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? `${d}|${a[0]},${a[1]},${b[0]},${b[1]}` : `${d}|${b[0]},${b[1]},${a[0]},${a[1]}`;
+  for (const f of features) {
+    const d = f.properties?.depth;
+    for (const r of ringsOf(f.geometry)) {
+      for (let i = 1; i < r.length; i++) {
+        const a = r[i - 1], b = r[i];
+        const k = segKey(d, a, b);
+        shared.set(k, (shared.get(k) || 0) + 1);
+        if (a[0] === b[0]) counts.set(`x${a[0]}`, (counts.get(`x${a[0]}`) || 0) + 1);
+        if (a[1] === b[1]) counts.set(`y${a[1]}`, (counts.get(`y${a[1]}`) || 0) + 1);
+      }
+    }
+  }
+  const isSeam = (d, a, b) =>
+    (shared.get(segKey(d, a, b)) || 0) > 1 ||
+    (a[0] === b[0] && (counts.get(`x${a[0]}`) || 0) >= 20) || (a[1] === b[1] && (counts.get(`y${a[1]}`) || 0) >= 20);
+  let box = null;
+  if (chartData?.features?.length) {
+    try {
+      box = turf.bbox(chartData);
+    } catch {
+      box = null;
+    }
+  }
+  const inBox = (p) => box && p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3];
+  const out = [];
+  for (const f of features) {
+    const d = f.properties?.depth;
+    const lines = [];
+    for (const r of ringsOf(f.geometry)) {
+      let cur = [];
+      for (let i = 1; i < r.length; i++) {
+        const a = r[i - 1], b = r[i];
+        if (isSeam(d, a, b) || (inBox(a) && inBox(b))) {
+          if (cur.length > 1) lines.push(cur);
+          cur = [];
+          continue;
+        }
+        if (!cur.length) cur.push(a);
+        cur.push(b);
+      }
+      if (cur.length > 1) lines.push(cur);
+    }
+    if (lines.length) {
+      out.push({
+        type: "Feature",
+        properties: { VALDCO: Number(f.properties?.depth) || 0 },
+        geometry: { type: "MultiLineString", coordinates: lines },
+      });
+    }
+  }
+  return { type: "FeatureCollection", features: out };
+}
+
 // ---------------------------------------------------------------------------
 // Canvas-drawn icons
 // ---------------------------------------------------------------------------
