@@ -182,14 +182,6 @@ export function populateBriefingFields(scen) {
 export function syncTopBarForScenario(scenario = State.currentScenario) {
   if (typeof document === 'undefined') return;
   const isLoaded = Boolean(scenario?.isLoaded);
-  const title = String(scenario?.title || '');
-  const codeEl = document.getElementById('topExerciseCode');
-  if (codeEl) codeEl.textContent = 'Home'; // what is loaded is in the tooltip
-  const home = document.getElementById('topHomeBtn');
-  if (home) {
-    home.title = `${isLoaded ? title : 'Free plotting'}: Home, back to the welcome screen to switch trainee or exercise`;
-    home.setAttribute('aria-label', `Home (${isLoaded ? title : 'Free plotting'}): back to the welcome screen`);
-  }
   const timer = document.getElementById('examTimer');
   if (timer) timer.hidden = !isLoaded; // Free plotting has no exam, so no countdown
   const instr = document.getElementById('instructionsBtn');

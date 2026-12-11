@@ -1289,7 +1289,6 @@ function wireWelcomeScreen() {
   });
 
   // Home button in the top bar (always visible, also in Free plotting): back to the welcome screen
-  document.getElementById('topHomeBtn')?.addEventListener('click', () => showWelcome());
   document.getElementById('topGridToggle')?.addEventListener('change', (e) => {
     setGridVisible(e.target.checked);
     setSetting('showGrid', e.target.checked);

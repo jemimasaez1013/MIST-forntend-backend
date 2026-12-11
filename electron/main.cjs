@@ -201,7 +201,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 640,
-    title: "MIST — Maritime Interactive System Training",
+    title: "MIST — Maritime Interactive Simulation Training",
     backgroundColor: "#f1ede4",
     show: false,
     autoHideMenuBar: true,

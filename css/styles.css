@@ -4981,34 +4981,6 @@ body.theme-day .top-limit-val { color: #0369a1; }
 .manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.5fr) 84px; }
 .manage-list .manage-row.is-confirming { grid-template-columns: minmax(0, 1fr) auto; }
 
-/* Top bar Home button: a clear way back to the welcome screen, labelled with what is loaded */
-.top-home {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 260px;
-  padding: 5px 11px 5px 9px;
-  border: 1px solid var(--glass-pill-border);
-  border-radius: 8px;
-  background: var(--glass-pill-bg);
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
-}
-.top-home svg { flex: none; color: var(--accent); }
-.top-home:hover { border-color: var(--accent); background: var(--glass-pill-hover-bg); color: var(--text-primary); }
-.top-home:hover .top-exercise { color: var(--text-primary); }
-.top-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* the label no longer hides on smaller screens: only the icon stays when there's no room */
-@media (max-width: 1180px) {
-  .top-exercise { display: inline; }
-}
-@media (max-width: 760px) {
-  .top-home .top-exercise { display: none; }
-  .top-home { padding: 5px 8px; }
-}
 #top-bar .ecdis-clock[hidden] { display: none; }
 
 /* Lat/long grid labels along the top and left map edges (paper-chart border style) */
