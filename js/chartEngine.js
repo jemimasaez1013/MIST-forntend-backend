@@ -1057,6 +1057,29 @@ function refreshWorldBathymetry() {
 }
 
 // ---------------------------------------------------------------------------
+// World land (offline only): Natural Earth 1:50m land polygons (public domain,
+// js/data/world-land.geojson, coordinates rounded to 4 decimals). Online, the OpenFreeMap base
+// map draws land; with no internet this gives Free plotting (and the area around an exercise chart)
+// coastlines. Drawn under everything from the chart, whose own land and depths cover it.
+// Not for navigation, and the Route check never uses it.
+// ---------------------------------------------------------------------------
+const WORLD_LAND_URL = "js/data/world-land.geojson";
+let worldLandLoading = null;
+
+function refreshWorldLand() {
+  if (!map || !map.getSource("world-land-source") || !offlineBaseMap) return;
+  if (worldLandLoading || typeof fetch !== "function") return;
+  worldLandLoading = fetch(WORLD_LAND_URL)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && map?.getSource("world-land-source")) map.getSource("world-land-source").setData(data);
+    })
+    .catch(() => {
+      worldLandLoading = null; // missing file: the offline map simply has no land
+    });
+}
+
+// ---------------------------------------------------------------------------
 // Temporary chart preview (scenario creator): shows another chart and hides the loaded
 // exercise's overlays, without touching State. previewChartData(null) puts everything back.
 // ---------------------------------------------------------------------------
@@ -1136,6 +1159,28 @@ export function setupChartSourcesAndLayers() {
   // (No outline or labels: the source polygons are cut into tiles, so their edges include straight
   //  seams that are not contours. The shading bands show the depths on their own.)
   refreshWorldBathymetry();
+
+  // 0b. WORLD LAND (offline base map only; online, OpenFreeMap draws the land)
+  map.addSource("world-land-source", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+    attribution: "Land: Natural Earth (not for navigation)",
+  });
+  map.addLayer({
+    id: "world-land-fill",
+    type: "fill",
+    source: "world-land-source",
+    layout: { visibility: offlineBaseMap ? "visible" : "none" },
+    paint: { "fill-color": dayPal.globalLand, "fill-opacity": 1 },
+  });
+  map.addLayer({
+    id: "world-land-outline",
+    type: "line",
+    source: "world-land-source",
+    layout: { visibility: offlineBaseMap ? "visible" : "none" },
+    paint: { "line-color": dayPal.globalLandOutline, "line-width": 0.8 },
+  });
+  refreshWorldLand();
 
   // 1. LOCAL DEPTH AREAS (DEPARE) & DEPTH CONTOURS (DEPARE / DEPCNT)
   map.addLayer({
@@ -2734,6 +2779,9 @@ export function applyDepthRecolor() {
     map.setPaintProperty("global-land-fill", "fill-color", pal.globalLand);
     map.setPaintProperty("global-land-fill", "fill-opacity", 1);
   }
+  if (map.getLayer("world-land-fill")) map.setPaintProperty("world-land-fill", "fill-color", pal.globalLand);
+  if (map.getLayer("world-land-outline"))
+    map.setPaintProperty("world-land-outline", "line-color", pal.globalLandOutline);
   if (map.getLayer("global-land-outline")) {
     map.setPaintProperty(
       "global-land-outline",
@@ -3043,6 +3091,7 @@ export function hideBaseMapAdminAndMaritimeBorders() {
     "country-outline-source",
     "depth-contours-source",
     "world-bathymetry-source",
+    "world-land-source",
     "graticule-source",
     "tss-arrows-source",
     "create-route-preview", // scenario creator route preview (js/ui/scenarioCreatorUI.js)
