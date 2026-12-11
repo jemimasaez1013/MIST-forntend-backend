@@ -5,6 +5,7 @@
  */
 
 import { GIBRALTAR_DETAIL_FEATURES } from "./gibraltarChartDetail.js";
+import { MARINDUQUE_DETAIL_FEATURES } from "./marinduqueChartDetail.js";
 
 export const S52_PALETTES = {
   day: {
@@ -506,6 +507,16 @@ export const MARINDUQUE_BASE_CHART_GEOJSON = {
     },
   ],
 };
+
+// Detail from free real data (js/data/marinduqueChartDetail.js): NOAA depth areas, contours and spot
+// soundings replace the simplified depth bands and hand-placed soundings above; OpenSeaMap lights
+// replace the hand-placed ones, and OpenStreetMap reefs and shoals are added. The real coastline, the
+// Tayabas Bay safe-water buoy and the two named shoals stay.
+MARINDUQUE_BASE_CHART_GEOJSON.name = "Marinduque / Tayabas Bay (training chart: NOAA depths, OpenSeaMap seamarks)";
+MARINDUQUE_BASE_CHART_GEOJSON.features = [
+  ...MARINDUQUE_BASE_CHART_GEOJSON.features.filter((f) => !["DEPARE", "SOUNDG", "LIGHT"].includes(f.properties.S57_CLASS)),
+  ...MARINDUQUE_DETAIL_FEATURES,
+];
 
 // SAMPLE STRAIT OF GIBRALTAR VECTOR NAUTICAL CHART GEOJSON
 // Gibraltar chart. Land (LNDARE): real coastline from OpenStreetMap via OpenFreeMap (© OpenStreetMap contributors, ODbL),
