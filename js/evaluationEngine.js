@@ -412,7 +412,10 @@ export function evaluateDeclarativeNavRules({
       } else if (Math.abs(diffCourse) <= tol) {
         pts = Number(rule.fullPoints ?? maxPoints);
         status = "PASS";
-        measured = `${legCourse.toFixed(1).padStart(5, "0")}°T inside TSS lane`;
+        // a rule with no lane on the chart (e.g. a dredged harbour channel) is a course check only
+        measured = matchingLanes.length
+          ? `${legCourse.toFixed(1).padStart(5, "0")}°T inside TSS lane`
+          : `${legCourse.toFixed(1).padStart(5, "0")}°T (${rule.laneLabel || "course"})`;
       } else if (diffCourse > tol) {
         pts = Number(rule.abovePoints ?? 0);
         status = "PARTIAL";
