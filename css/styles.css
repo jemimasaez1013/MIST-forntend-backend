@@ -4116,7 +4116,60 @@ body.create-picking .maplibregl-canvas {
 .welcome-screen:not(.is-creating) .welcome-card { padding: 40px 48px 28px; }
 .welcome-screen:not(.is-creating) #welcomeMainView { gap: 18px; }
 .welcome-screen:not(.is-creating) .welcome-section { gap: 8px; }
-.welcome-screen:not(.is-creating) .welcome-stage-user > .welcome-label { font-size: 24px; letter-spacing: -0.01em; }
+.welcome-screen:not(.is-creating) .welcome-stage-user > .welcome-label { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+
+/* Step 1 tabs: "Returning trainee" | "New trainee", each with its own boxes */
+.welcome-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 4px 0 6px;
+  border-radius: 10px;
+  background: var(--bg-panel-subtle);
+  border: 1px solid var(--border-color);
+}
+.welcome-tab {
+  height: 36px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.welcome-tab:hover { color: var(--text-primary); }
+.welcome-tab[aria-selected="true"] {
+  background: var(--bg-panel);
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+.welcome-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.welcome-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.welcome-tabpanel[hidden] { display: none; }
+.welcome-newuser-form .welcome-sublabel {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.welcome-newuser-form .welcome-help { margin: 0; font-size: 12px; }
+.welcome-newuser-form > .welcome-help:first-child { margin-bottom: 2px; font-size: 13px; }
+.welcome-newuser-note {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0c447c;
+  background: #e6f1fb;
+}
+.welcome-newuser-note[hidden] { display: none; }
 .welcome-help {
   margin: -2px 0 4px;
   font-size: 13px;

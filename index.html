@@ -888,17 +888,28 @@
 
               <!-- Step 1: choose or create the trainee -->
               <section class="welcome-section welcome-stage-user">
-                <label class="welcome-label" for="welcomeNameInput">Choose user</label>
-                <p class="welcome-help" id="welcomeNameHelp">Pick your name from the list, or add yourself as a new trainee.</p>
-                <input type="text" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Search trainees" aria-controls="welcomeUserList" aria-describedby="welcomeNameHelp" />
-                <div class="welcome-list-heading" id="welcomeUserListHeading">Recent trainees</div>
-                <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-labelledby="welcomeUserListHeading"><li class="welcome-list-empty">Loading…</li></ul>
-                <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>
-                <button type="button" class="welcome-newuser" id="welcomeNewUserBtn" aria-expanded="false" aria-controls="welcomeNewUserFields">Add new trainee</button>
-                <div class="welcome-newuser-fields" id="welcomeNewUserFields" hidden>
+                <h2 class="welcome-label" id="welcomeUserTitle">Choose user</h2>
+                <div class="welcome-tabs" role="tablist" aria-labelledby="welcomeUserTitle">
+                  <button type="button" role="tab" class="welcome-tab" id="welcomeTabReturning" aria-selected="true" aria-controls="welcomePanelReturning">Returning trainee</button>
+                  <button type="button" role="tab" class="welcome-tab" id="welcomeTabNew" aria-selected="false" aria-controls="welcomePanelNew" tabindex="-1">New trainee</button>
+                </div>
+                <!-- Returning: find your name and pick it -->
+                <div class="welcome-tabpanel" id="welcomePanelReturning" role="tabpanel" aria-labelledby="welcomeTabReturning">
+                  <p class="welcome-help" id="welcomeNameHelp">Find your name and click it.</p>
+                  <input type="search" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Search by name or student ID" aria-label="Search trainees" aria-controls="welcomeUserList" aria-describedby="welcomeNameHelp" />
+                  <div class="welcome-list-heading" id="welcomeUserListHeading">Recent trainees</div>
+                  <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-labelledby="welcomeUserListHeading"><li class="welcome-list-empty">Loading…</li></ul>
+                  <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>
+                </div>
+                <!-- New: a plain form with its own name and ID boxes -->
+                <div class="welcome-tabpanel welcome-newuser-form" id="welcomePanelNew" role="tabpanel" aria-labelledby="welcomeTabNew" hidden>
+                  <p class="welcome-help">First time using MIST? Enter your details. You only do this once.</p>
+                  <label class="welcome-sublabel" for="welcomeNewNameInput">Full name</label>
+                  <input type="text" id="welcomeNewNameInput" class="form-input welcome-input" autocomplete="off" placeholder="e.g. Juan Dela Cruz" />
                   <label class="welcome-sublabel" for="welcomeIdInput">Student ID</label>
                   <input type="text" id="welcomeIdInput" class="form-input welcome-input font-mono" autocomplete="off" placeholder="e.g. MAR-2026-0142" aria-describedby="welcomeIdHelp" />
-                  <span class="welcome-help" id="welcomeIdHelp">Type your full name in the box above, then your student ID here.</span>
+                  <span class="welcome-help" id="welcomeIdHelp">Use the ID your school gave you.</span>
+                  <div class="welcome-newuser-note" id="welcomeNewUserNote" role="status" hidden></div>
                 </div>
               </section>
 
