@@ -78,7 +78,8 @@ import {
   setInstructorResultsAccess,
   hasInstructorResultsAccess,
   openResultsForInstructor,
-  buildPrintableReportData
+  buildPrintableReportData,
+  buildRtzPayload
 } from '../js/assessmentManager.js';
 import {
   restoreSessionRecord,
@@ -1040,6 +1041,39 @@ runTest('14. Safety check with the browser turf bundle: no false land/shoal find
   } finally {
     setTurfInstance(turf);
   }
+});
+
+// 15. RTZ export (IEC 61174 Annex S): waypoints, the leg data shifted onto the waypoint the leg
+// ends at, planned speeds in the schedule, and XML-safe names
+runTest('15. RTZ route export: waypoints, per-leg XTE on the arriving waypoint, speeds, escaping', () => {
+  assert.equal(buildRtzPayload(), null, 'no route, no file');
+  State.currentScenario = { ...State.currentScenario, isLoaded: true, scenarioId: 'TEST-01', title: 'Test passage' };
+  State.vessel = { ...State.vessel, name: 'M/V TEST <A&B>', draft: 7 };
+  State.waypoints = [
+    { id: 'r0', name: 'WP 01', lat: 37.787, lon: -122.364, speed: 6, xtePort: 0.05, xteStbd: 0.04 },
+    { id: 'r1', name: 'WP "02"', lat: 37.8022, lon: -122.3591, speed: 8, xtePort: 0.03, xteStbd: 0.03 },
+    { id: 'r2', name: 'WP 03', lat: 37.7928, lon: -122.2892, speed: 8, xtePort: 0.1, xteStbd: 0.1 },
+  ];
+  const { rtz, filename } = buildRtzPayload();
+  assert.match(filename, /^passage_plan_m_v_test__a_b_\.rtz$/);
+  assert.match(rtz, /<route version="1\.0" xmlns="http:\/\/www\.cirm\.org\/RTZ\/1\/0">/);
+  assert.match(rtz, /vesselName="M\/V TEST &lt;A&amp;B&gt;"/);
+  const wps = [...rtz.matchAll(/<waypoint id="(\d+)" name="([^"]*)">([\s\S]*?)<\/waypoint>/g)];
+  assert.equal(wps.length, 3);
+  assert.equal(wps[1][2], 'WP &quot;02&quot;');
+  assert.match(wps[0][3], /<position lat="37\.787000" lon="-122\.364000"\/>/);
+  assert.ok(!/<leg/.test(wps[0][3]), 'the first waypoint has no leg');
+  // leg WP 01 -> WP 02 uses WP 01's XTE (stbd 0.04, port 0.05); leg WP 02 -> WP 03 uses WP 02's
+  assert.match(wps[1][3], /<leg starboardXTD="0\.040" portsideXTD="0\.050"[^>]*draughtForward="7\.0"[^>]*geometryType="Loxodrome"\/>/);
+  assert.match(wps[2][3], /<leg starboardXTD="0\.030" portsideXTD="0\.030"/);
+  const speeds = [...rtz.matchAll(/<scheduleElement waypointId="(\d+)" speed="([\d.]+)"\/>/g)].map(m => m[2]);
+  assert.deepEqual(speeds, ['6.0', '6.0', '8.0']);
+  assert.ok(rtz.trim().endsWith('</route>'));
+  // free plotting: plain names instead of the "NO SCENARIO LOADED" placeholders
+  State.currentScenario = { ...State.currentScenario, isLoaded: false };
+  const free = buildRtzPayload();
+  assert.equal(free.filename, 'passage_plan_free_plotting.rtz');
+  assert.match(free.rtz, /routeName="MIST free plotting route"[^>]*vesselName="MIST TRAINING VESSEL"\/>/);
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

@@ -482,7 +482,8 @@
               <h3 class="assess-card-title">Downloads</h3>
               <div class="submit-actions">
                 <button type="button" id="exportReportBtn" class="btn" title="A printable passage plan with your waypoints, times and safety values">Passage plan (PDF)</button>
-                <button type="button" id="exportGpxBtn" class="btn" title="Your waypoints in GPX format, for OpenCPN and most ECDIS software">Route (.GPX)</button>
+                <button type="button" id="exportGpxBtn" class="btn" title="Your waypoints in GPX format, for OpenCPN and GPS software">Route (.GPX)</button>
+                <button type="button" id="exportRtzBtn" class="btn" title="Your route in RTZ format (IEC 61174) with XTE limits and speeds, for ECDIS and bridge simulators">Route (.RTZ)</button>
               </div>
             </section>
           </div>
@@ -1352,6 +1353,7 @@
             </div>
             <div style="display:flex; gap:6px;">
               <button class="btn" id="assessmentExportGpxBtn">Export .GPX</button>
+              <button class="btn" id="assessmentExportRtzBtn" title="Route in RTZ format, for ECDIS and bridge simulators">Export .RTZ</button>
               <button class="btn btn-primary" id="assessmentPrintBtn">View Printable Report (PDF)</button>
             </div>
           </div>

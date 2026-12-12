@@ -694,6 +694,7 @@ export function downloadTextFileUI(content, mimeType, filename) {
 export function wireAssessmentUIEvents({
   onConfirmSubmit,
   onExportGpx,
+  onExportRtz,
   onOpenReport,
   onOpenSubmitConfirm,
   onViewResults,
@@ -727,6 +728,11 @@ export function wireAssessmentUIEvents({
   if (exportGpxBtn) {
     exportGpxBtn.addEventListener('click', () => {
       if (typeof onExportGpx === 'function') onExportGpx();
+    });
+  }
+  for (const id of ['exportRtzBtn', 'assessmentExportRtzBtn']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      if (typeof onExportRtz === 'function') onExportRtz();
     });
   }
   if (exportReportBtn) {

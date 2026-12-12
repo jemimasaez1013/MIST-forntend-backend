@@ -562,6 +562,95 @@ export function exportGPX() {
   showToast('Nautical route exported as standard .GPX file', 'success');
 }
 
+/**
+ * The route as an RTZ file (IEC 61174 Annex S, RTZ 1.0), the route exchange format ECDIS and
+ * bridge simulators read. MIST keeps speed and XTE on the leg LEAVING each waypoint; RTZ puts a
+ * leg's data on the waypoint the leg ENDS at, so waypoint k carries the values of MIST waypoint k-1
+ * and the first waypoint has no leg. Planned speeds go in the schedule. No dates or times: a MIST
+ * exercise has a departure time but no date.
+ */
+export function buildRtzPayload() {
+  const waypoints = (isRouteLocked(State) && State.session?.submittedRouteSnapshot?.waypoints)
+    ? State.session.submittedRouteSnapshot.waypoints
+    : State.waypoints;
+  if (!waypoints || waypoints.length === 0) return null;
+
+  const x = (v) => escapeHtml(v);
+  const num = (v, digits) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n.toFixed(digits) : null;
+  };
+  const inScenario = Boolean(State.currentScenario?.isLoaded);
+  // free plotting has placeholder names ("NO SCENARIO LOADED"): use plain ones instead
+  const vesselName = inScenario && State.vessel?.name ? State.vessel.name : 'MIST TRAINING VESSEL';
+  const routeName = inScenario
+    ? `${State.currentScenario.scenarioId || 'MIST'} ${vesselName}`
+    : 'MIST free plotting route';
+  const safetyDepth = num(getAuthoritativeSafetyConfig(State)?.safetyDepth, 1);
+  const draft = num(State.vessel?.draft, 1);
+  const legAttrs = (from) => {
+    const a = [];
+    const stbd = num(from.xteStbd, 3);
+    const port = num(from.xtePort, 3);
+    if (stbd !== null) a.push(`starboardXTD="${stbd}"`);
+    if (port !== null) a.push(`portsideXTD="${port}"`);
+    if (safetyDepth !== null) a.push(`safetyDepth="${safetyDepth}"`);
+    if (draft !== null) a.push(`draughtForward="${draft}" draughtAft="${draft}"`);
+    a.push('geometryType="Loxodrome"');
+    return a.join(' ');
+  };
+
+  const wpXml = waypoints
+    .map((wp, k) => {
+      const lat = num(wp.lat, 6);
+      const lon = num(wp.lon, 6);
+      const leg = k > 0 ? `\n      <leg ${legAttrs(waypoints[k - 1])}/>` : '';
+      return `    <waypoint id="${k + 1}" name="${x(wp.name || `WP ${String(k + 1).padStart(2, '0')}`)}">
+      <position lat="${lat}" lon="${lon}"/>${leg}
+    </waypoint>`;
+    })
+    .join('\n');
+
+  // planned speed of the leg arriving at each waypoint (the first: the speed it leaves at)
+  const speedOf = (k) => num(waypoints[Math.max(0, k - 1)]?.speed ?? State.vessel?.serviceSpeed, 1);
+  const schedXml = waypoints
+    .map((wp, k) => {
+      const sp = speedOf(k);
+      return `        <scheduleElement waypointId="${k + 1}"${sp !== null ? ` speed="${sp}"` : ''}/>`;
+    })
+    .join('\n');
+
+  const rtz = `<?xml version="1.0" encoding="UTF-8"?>
+<route version="1.0" xmlns="http://www.cirm.org/RTZ/1/0">
+  <routeInfo routeName="${x(routeName)}" routeAuthor="MIST Maritime Interactive Simulation Training" routeStatus="Training plan - not for navigation" vesselName="${x(vesselName)}"${inScenario && State.currentScenario?.title ? ` vesselVoyage="${x(State.currentScenario.title)}"` : ''}/>
+  <waypoints>
+${wpXml}
+  </waypoints>
+  <schedules>
+    <schedule id="1" name="Planned speeds">
+      <calculated>
+${schedXml}
+      </calculated>
+    </schedule>
+  </schedules>
+</route>
+`;
+  const filename = inScenario
+    ? `passage_plan_${vesselName.toLowerCase().replace(/[^a-z0-9]/g, '_')}.rtz`
+    : 'passage_plan_free_plotting.rtz';
+  return { rtz, filename };
+}
+
+export function exportRTZ() {
+  const payload = buildRtzPayload();
+  if (!payload) {
+    showToast('Cannot export empty route. Add waypoints first.', 'warning');
+    return;
+  }
+  downloadTextFileUI(payload.rtz, 'application/xml', payload.filename);
+  showToast('Route exported as .RTZ for ECDIS and bridge simulators', 'success');
+}
+
 export function buildPrintableReportData(resultOverride = null) {
   const result = resultOverride || buildCurrentAssessmentResult();
   const snapshot = isRouteLocked(State) ? State.session?.submittedRouteSnapshot : null;
@@ -640,6 +729,7 @@ export function wireExportAndAssessmentEvents() {
   wireAssessmentUIEvents({
     onConfirmSubmit: () => submitAssessment({ autoExpired: false }),
     onExportGpx: exportGPX,
+    onExportRtz: exportRTZ,
     onOpenReport: () => openPrintableReport(),
     onOpenSubmitConfirm: openSubmitConfirmModal,
     onViewResults: openResultsForInstructor,
