@@ -50,6 +50,7 @@ import {
 } from '../js/persistenceManager.js';
 
 import { evaluateAssessment } from '../js/evaluationEngine.js';
+import { createEmptyAppraisal, normalizeAppraisal, appraisalFilledCount, APPRAISAL_SECTIONS } from '../js/appraisal.js';
 
 import {
   setSafetyCheckHandler,
@@ -143,6 +144,7 @@ function resetInMemoryState() {
   State.routeAdvisories = [];
   State.assessmentResult = null;
   State.debriefAcknowledgment = null;
+  State.appraisal = createEmptyAppraisal();
   State.rubric = null;
   State.isSubmitted = false;
   State.timerRunning = false;
@@ -1074,6 +1076,60 @@ runTest('15. RTZ route export: waypoints, per-leg XTE on the arriving waypoint, 
   const free = buildRtzPayload();
   assert.equal(free.filename, 'passage_plan_free_plotting.rtz');
   assert.match(free.rtz, /routeName="MIST free plotting route"[^>]*vesselName="MIST TRAINING VESSEL"\/>/);
+});
+
+// 16. Passage appraisal (Appraisal tab): only known sections are kept, it is saved and restored
+// with the attempt, frozen in the submission, cleared for a new attempt, and scored only by an
+// optional "appraisal_completed" rubric item
+runTest('16. Passage appraisal: saved with the attempt, locked on submit, optional rubric points', () => {
+  const total = APPRAISAL_SECTIONS.length;
+  assert.equal(total, 7);
+  const n = normalizeAppraisal({ sections: { charts: 'BA 45', hazards: '-', tides: 42, bogus: 'x' }, updatedAtMs: 'soon' });
+  assert.equal(n.sections.bogus, undefined, 'unknown sections are dropped');
+  assert.equal(n.sections.tides, '', 'non-text is dropped');
+  assert.equal(n.updatedAtMs, null);
+  assert.equal(appraisalFilledCount(n), 1, '"-" is not a filled section');
+
+  loadEstiMar0065Preset();
+  const scenId = State.currentScenario.scenarioId;
+  State.candidate.traineeName = 'Dee Santos';
+  State.candidate.studentId = 'S-16';
+  loadAttemptForCurrentTrainee();
+  assert.equal(appraisalFilledCount(State.appraisal), 0, 'a new attempt starts with an empty appraisal');
+  startAssessmentTimer({ forceStart: true });
+  State.appraisal = normalizeAppraisal({ sections: { charts: 'BA 45, BA 142', hazards: 'Pearl Rock, Europa Point', tides: 'HW 10:00 1.0 m' } });
+  saveActiveSession(State);
+  const rec = loadSessionRecord(scenId, State.candidate);
+  assert.equal(rec.appraisal.sections.hazards, 'Pearl Rock, Europa Point');
+  State.appraisal = createEmptyAppraisal();
+  assert.equal(restoreSessionRecord(rec), true);
+  assert.equal(State.appraisal.sections.hazards, 'Pearl Rock, Europa Point', 'restored after a reload');
+
+  // Submitting freezes the appraisal in the snapshot, and the report prints it
+  const s0 = State.currentScenario.passageBounds.startPoint;
+  assert.equal(addWaypoint(s0.lat, s0.lon), true);
+  assert.equal(addWaypoint(36.03, -5.38), true);
+  assert.equal(submitAssessment({ autoExpired: false }).ok, true);
+  assert.equal(State.session.submittedRouteSnapshot.appraisal.sections.charts, 'BA 45, BA 142');
+  assert.equal(buildPrintableReportData().appraisal.sections.tides, 'HW 10:00 1.0 m');
+  // The built-in rubric has no appraisal item: no score changes
+  assert.ok(!State.assessmentResult.criteriaResults.some((c) => /appraisal/i.test(c.checkId)));
+
+  // Optional rubric item: default tiers (all = full, at least half = half, else 0) and custom tiers
+  const rubric = { evaluationMode: 'points_awarded', maxScore: 10, criteria: [{ checkId: 'appraisal', name: 'Appraisal', maxPoints: 10, rule: { type: 'appraisal_completed' } }] };
+  const filled = (k) => normalizeAppraisal({ sections: Object.fromEntries(APPRAISAL_SECTIONS.slice(0, k).map((x) => [x.key, 'noted'])) });
+  const score = (ap, r = rubric) => evaluateAssessment({ scenario: State.currentScenario, rubric: r, waypoints: [], appraisal: ap }).criteriaResults[0];
+  assert.equal(score(createEmptyAppraisal()).awarded, 0);
+  assert.equal(score(createEmptyAppraisal()).status, 'INCOMPLETE');
+  assert.equal(score(filled(3)).awarded, 0);
+  assert.equal(score(filled(4)).awarded, 5);
+  assert.equal(score(filled(7)).awarded, 10);
+  assert.equal(score(filled(7)).measured, '7 of 7 appraisal sections filled in');
+  const custom = JSON.parse(JSON.stringify(rubric));
+  custom.criteria[0].rule.tiers = [{ minSections: 5, points: 10, status: 'PASS' }, { minSections: 2, points: 4, status: 'PARTIAL' }];
+  assert.equal(score(filled(5), custom).awarded, 10);
+  assert.equal(score(filled(2), custom).awarded, 4);
+  assert.equal(score(filled(1), custom).awarded, 0);
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

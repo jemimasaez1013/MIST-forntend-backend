@@ -213,6 +213,7 @@ import {
 } from './scenarioManager.js';
 import { showWelcome, hideWelcome, wireWelcome, refreshExercises, showInstructorResults } from './ui/welcomeUI.js';
 import { wireScenarioCreator } from './ui/scenarioCreatorUI.js';
+import { wireAppraisal, syncAppraisalUI } from './ui/appraisalUI.js';
 
 import {
   setAssessmentToolResetHandler,
@@ -296,6 +297,7 @@ export function switchDrawerTab(tabName = 'schedule') {
     onResize: getMapResizeCallback(),
     onTabChanged: (nextTab) => {
       State.activeTab = nextTab;
+      if (nextTab === 'appraisal') syncAppraisalUI();
       if (nextTab === 'safety' && State.waypoints?.length) runAutomatedSafetyCheck();
       syncSidebarPanelIndicators();
     }
@@ -821,6 +823,7 @@ export function startPlanningTimerAndPlot() {
 
   startAssessmentTimer({ forceStart: true });
   startCountdownTimer();
+  syncAppraisalUI(); // the appraisal opens with the exam
   populateScenarioModal(State.currentScenario);
   switchDrawerTab('schedule');
   minimizeWorkspace();
@@ -1553,6 +1556,9 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onResizeMap: getMapResizeCallback()
   });
+
+  // Appraisal tab (exercises only): leaving free plotting hides it, so fall back to Route plan
+  wireAppraisal({ onTabHidden: () => switchDrawerTab('schedule') });
 
   // Workspace panel floats over the map: drag, resize, dock, minimise (position remembered)
   initFloatingPanel();

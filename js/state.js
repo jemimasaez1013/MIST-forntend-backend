@@ -4,6 +4,7 @@
  * safety parameter synchronization, and maritime geodetic formatting/calculation utilities.
  */
 
+import { createEmptyAppraisal } from "./appraisal.js";
 import {
   EMPTY_SCENARIO,
   MARINDUQUE_BASE_CHART_GEOJSON,
@@ -110,6 +111,7 @@ export const State = {
   noGoAreas: [],
   navMarkers: [],
   parallelIndexLines: [],
+  appraisal: createEmptyAppraisal(), // passage appraisal (Appraisal tab), saved with the attempt
   selectedWaypointIndex: null,
   selectedLegIndex: null,
   layerVisibility: {

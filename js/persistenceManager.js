@@ -138,6 +138,7 @@ function serializeStateToRecord(stateObj, overrideStatus = null) {
     noGoAreas: serializeNoGoAreas(stateObj?.noGoAreas || []),
     navMarkers: deepClone(stateObj?.navMarkers || []),
     parallelIndexLines: deepClone(stateObj?.parallelIndexLines || []),
+    appraisal: deepClone(stateObj?.appraisal || null),
     submittedRouteSnapshot: deepClone(
       stateObj?.session?.submittedRouteSnapshot || null
     ),

@@ -5,6 +5,7 @@
  * IMO A.893(21) printable report modal, and client file downloads.
  */
 
+import { APPRAISAL_SECTIONS } from '../appraisal.js';
 import {
   escapeHtml,
   formatMaritimeCoord,
@@ -498,7 +499,8 @@ export function renderPrintableReportModalUI(reportData) {
     vessel,
     scenarioId,
     candidate,
-    debriefAcknowledgment
+    debriefAcknowledgment,
+    appraisal = null
   } = reportData;
 
   const setText = (id, text) => {
@@ -558,6 +560,22 @@ export function renderPrintableReportModalUI(reportData) {
       `;
       tbody.appendChild(tr);
     });
+  }
+
+  // Passage appraisal: every section, "Not recorded" where the trainee left it empty
+  const apSection = document.getElementById('reportAppraisalSection');
+  const apBody = document.getElementById('reportAppraisalBody');
+  if (apSection && apBody) {
+    apSection.hidden = !appraisal;
+    apBody.innerHTML = appraisal
+      ? APPRAISAL_SECTIONS.map((s) => {
+          const text = String(appraisal.sections?.[s.key] || '').trim();
+          return `<tr>
+            <td style="padding:5px; border:1px solid #cbd5e1; font-weight:700; width:28%; vertical-align:top; background:#f8fafc;">${escapeHtml(s.label)}</td>
+            <td style="padding:5px; border:1px solid #cbd5e1; white-space:pre-wrap;${text ? '' : ' color:#94a3b8; font-style:italic;'}">${text ? escapeHtml(text) : 'Not recorded'}</td>
+          </tr>`;
+        }).join('')
+      : '';
   }
 
   // PI lines are optional: the section only appears in the report when the trainee plotted some

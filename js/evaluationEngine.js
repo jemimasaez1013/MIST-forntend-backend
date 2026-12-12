@@ -5,6 +5,7 @@
  * outcome summary, time window) as well as deduction-based rubrics and raw findings mode.
  */
 
+import { APPRAISAL_SECTIONS, appraisalFilledCount } from "./appraisal.js";
 import {
   turf,
   calculateBearing,
@@ -477,6 +478,7 @@ export function evaluateAssessment({
   timeLimitSecs = null,
   chartFeatures = [],
   submittedAtMs = null,
+  appraisal = null,
 } = {}) {
   const summaryMatrix = Array.isArray(validationSummary) ? validationSummary : [];
   const alerts = Array.isArray(safetyAlerts) ? safetyAlerts : [];
@@ -627,6 +629,33 @@ export function evaluateAssessment({
           maxPoints,
           deduction: maxPoints - awarded,
           status,
+        };
+      }
+
+      // Optional instructor item: points for the passage appraisal (Appraisal tab) sections filled in.
+      // rule.tiers: [{ minSections, points, status }] best first; default all = full, half = half points.
+      if (rule?.type === "appraisal_completed") {
+        const total = APPRAISAL_SECTIONS.length;
+        const filled = appraisalFilledCount(appraisal);
+        const tiers = Array.isArray(rule.tiers) && rule.tiers.length
+          ? rule.tiers
+          : [
+              { minSections: total, points: maxPoints, status: "PASS" },
+              { minSections: Math.ceil(total / 2), points: Math.round(maxPoints / 2), status: "PARTIAL" },
+            ];
+        const tier = [...tiers]
+          .sort((a, b) => Number(b.minSections) - Number(a.minSections))
+          .find((t) => filled >= Number(t.minSections));
+        const awarded = tier ? Number(tier.points) : Number(rule.fallbackPoints ?? 0);
+        return {
+          checkId: crit.checkId,
+          name: crit.name,
+          measured: `${filled} of ${total} appraisal sections filled in`,
+          ruleSummary: crit.ruleSummary || "",
+          awarded,
+          maxPoints,
+          deduction: maxPoints - awarded,
+          status: tier ? tier.status || (awarded >= maxPoints ? "PASS" : "PARTIAL") : rule.fallbackStatus || "INCOMPLETE",
         };
       }
 

@@ -5394,3 +5394,47 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+
+/* ===== Workspace: Appraisal tab (stage 1, exercises only) ===== */
+.drawer-tab[hidden] { display: none !important; }
+.drawer-tab .badge.done { background: #2f9e5b; color: #ffffff; }
+.appraisal-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 18px; }
+.appraisal-head .assess-card-title { margin: 0 0 4px; }
+.appraisal-intro { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
+.appraisal-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-panel-subtle);
+}
+.appraisal-fact { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.appraisal-fact span { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.appraisal-fact strong { font-size: 12px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.appraisal-progress { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-secondary); }
+.appraisal-progress-track { flex: 1; height: 6px; border-radius: 3px; background: var(--border-color); overflow: hidden; }
+.appraisal-progress-bar { height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width 0.25s ease; }
+.appraisal-status { font-size: 12px; padding: 7px 10px; border-radius: 6px; color: var(--text-secondary); background: var(--bg-panel-subtle); }
+.appraisal-status[data-state="waiting"] { color: #8a5a00; background: #fdf3dc; }
+.appraisal-status[data-state="locked"] { color: #0c447c; background: #e6f1fb; }
+.appraisal-sections { display: flex; flex-direction: column; gap: 12px; }
+.appraisal-item { display: flex; flex-direction: column; gap: 3px; }
+.appraisal-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.appraisal-num {
+  flex: none; width: 20px; height: 20px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--text-secondary);
+  border: 1.5px solid var(--border-color);
+}
+.appraisal-tick { margin-left: auto; font-size: 12px; font-weight: 700; color: #2f9e5b; visibility: hidden; }
+.appraisal-item.is-filled .appraisal-num { border-color: var(--accent); color: var(--accent); }
+.appraisal-item.is-filled .appraisal-tick { visibility: visible; }
+.appraisal-hint { margin: 0 0 2px 28px; font-size: 11px; line-height: 1.4; color: var(--text-secondary); }
+.appraisal-input { margin-left: 28px; width: calc(100% - 28px); min-height: 52px; resize: vertical; font-size: 13px; line-height: 1.4; }
+.appraisal-input:disabled { opacity: 0.7; cursor: not-allowed; }
+/* four tabs (Appraisal showing): words only, so every label fits the panel */
+.drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) { padding: 0 4px; gap: 0; }
+.drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) .drawer-tab { gap: 5px; padding-left: 2px; padding-right: 2px; }
+.drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) .drawer-tab-icon { display: none; }

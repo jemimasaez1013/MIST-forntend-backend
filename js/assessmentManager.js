@@ -29,6 +29,8 @@ import {
 } from './scheduleManager.js';
 import { runAutomatedSafetyCheck } from './validationEngine.js';
 import { evaluateAssessment } from './evaluationEngine.js';
+import { normalizeAppraisal } from './appraisal.js';
+import { syncAppraisalUI } from './ui/appraisalUI.js';
 import { syncSafetySetupInputsFromState } from './safetySetup.js';
 import { updateHistoryButtons } from './tools/historyManager.js';
 import {
@@ -84,6 +86,7 @@ function buildSubmittedSnapshot() {
     })),
     navMarkers: JSON.parse(JSON.stringify(State.navMarkers || [])),
     parallelIndexLines: JSON.parse(JSON.stringify(State.parallelIndexLines || [])),
+    appraisal: normalizeAppraisal(State.appraisal),
     safetyConfig,
     passageSummary: {
       totalDistNM: passage.totalDistNM,
@@ -230,6 +233,7 @@ export function applySubmissionLockUI(locked = isRouteLocked(State)) {
   renderPassageTable();
   renderSelectedWaypointPanel();
   syncSafetySetupInputsFromState();
+  syncAppraisalUI();
 }
 
 export function buildSubmitConfirmSummary() {
@@ -326,7 +330,8 @@ export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {
     elapsedSecs,
     timeLimitSecs: State.session?.timeLimitSecs,
     chartFeatures: State.chartData?.features || [],
-    submittedAtMs: nowMs
+    submittedAtMs: nowMs,
+    appraisal: snapshot.appraisal
   });
 
   const scenarioId = getActiveScenarioKey();
@@ -372,6 +377,12 @@ export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {
   return { ok: true, result: assessmentResult };
 }
 
+/** The appraisal to score: the submitted one once the route is locked, otherwise the live one. */
+function appraisalForScoring() {
+  const snap = isRouteLocked(State) ? State.session?.submittedRouteSnapshot : null;
+  return normalizeAppraisal(snap?.appraisal || State.appraisal);
+}
+
 function buildCurrentAssessmentResult() {
   if (isRouteLocked(State) && State.assessmentResult) {
     return State.assessmentResult;
@@ -387,7 +398,8 @@ function buildCurrentAssessmentResult() {
     elapsedSecs: getEffectiveElapsedSecs(),
     timeLimitSecs: State.session?.timeLimitSecs,
     chartFeatures: State.chartData?.features || [],
-    submittedAtMs: State.session?.submittedAtMs || Date.now()
+    submittedAtMs: State.session?.submittedAtMs || Date.now(),
+    appraisal: appraisalForScoring()
   });
 }
 
@@ -448,7 +460,8 @@ export function applyRubric(rubricObj) {
     elapsedSecs: getEffectiveElapsedSecs(),
     timeLimitSecs: State.session?.timeLimitSecs,
     chartFeatures: State.chartData?.features || [],
-    submittedAtMs: State.session?.submittedAtMs || Date.now()
+    submittedAtMs: State.session?.submittedAtMs || Date.now(),
+    appraisal: appraisalForScoring()
   });
 
   if (isRouteLocked(State)) {
@@ -485,7 +498,8 @@ export function unloadRubric() {
     elapsedSecs: getEffectiveElapsedSecs(),
     timeLimitSecs: State.session?.timeLimitSecs,
     chartFeatures: State.chartData?.features || [],
-    submittedAtMs: State.session?.submittedAtMs || Date.now()
+    submittedAtMs: State.session?.submittedAtMs || Date.now(),
+    appraisal: appraisalForScoring()
   });
 
   if (isRouteLocked(State)) {
@@ -669,6 +683,8 @@ export function buildPrintableReportData(resultOverride = null) {
     scenarioId: State.currentScenario?.scenarioId || 'BASE-PLAN',
     candidate: { ...State.candidate },
     debriefAcknowledgment: State.debriefAcknowledgment ? { ...State.debriefAcknowledgment } : null,
+    // The appraisal is part of an exercise's plan (free plotting has none)
+    appraisal: State.currentScenario?.isLoaded ? normalizeAppraisal(snapshot?.appraisal || State.appraisal) : null,
     // A trainee's printout has the route and checks but no score or debrief
     includeScore: instructorResultsAccess
   };

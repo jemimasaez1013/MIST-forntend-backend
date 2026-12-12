@@ -68,6 +68,8 @@ import {
 } from './safetySetup.js';
 
 import { runAutomatedSafetyCheck } from './validationEngine.js';
+import { createEmptyAppraisal, normalizeAppraisal } from './appraisal.js';
+import { syncAppraisalUI } from './ui/appraisalUI.js';
 import { syncTimerPlayPauseIconUI, downloadTextFileUI } from './ui/assessmentUI.js';
 
 let scenarioUiHooks = {
@@ -345,6 +347,7 @@ function hydrateStateFromRecord(record) {
   if (Array.isArray(record.parallelIndexLines)) {
     State.parallelIndexLines = JSON.parse(JSON.stringify(record.parallelIndexLines));
   }
+  State.appraisal = normalizeAppraisal(record.appraisal);
 
   if (record.safetyConfig) {
     applySafetyConfigToState(record.safetyConfig, State);
@@ -394,6 +397,7 @@ function hydrateStateFromRecord(record) {
     }
     if (Array.isArray(snap.navMarkers)) State.navMarkers = JSON.parse(JSON.stringify(snap.navMarkers));
     if (Array.isArray(snap.parallelIndexLines)) State.parallelIndexLines = JSON.parse(JSON.stringify(snap.parallelIndexLines));
+    if (snap.appraisal) State.appraisal = normalizeAppraisal(snap.appraisal);
     if (snap.safetyConfig) applySafetyConfigToState(snap.safetyConfig, State);
     State.elapsedSecs = State.session.elapsedAtSubmitSecs || 0;
     State.timerRunning = false;
@@ -586,6 +590,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
     State.noGoAreas = [];
     State.navMarkers = [];
     State.parallelIndexLines = [];
+    State.appraisal = createEmptyAppraisal();
     State.pendingPiLeg = null;
     State.selectedWaypointIndex = null;
     State.selectedLegIndex = null;
@@ -608,6 +613,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
   clearPiPreview();
   renderPassageTable();
   renderSelectedWaypointPanel();
+  syncAppraisalUI();
 
   if (State.waypoints.length > 0 || resetRoute) {
     runAutomatedSafetyCheck();

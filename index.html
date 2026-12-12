@@ -381,6 +381,11 @@
             </button>
           </div>
           <div class="drawer-tabs" role="tablist" aria-label="Workspace">
+            <button type="button" class="drawer-tab" data-tab="appraisal" role="tab" title="Stage 1: appraise the passage before you plot it" hidden>
+              <svg class="drawer-tab-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+              <span>Appraisal</span>
+              <span class="badge" id="appraisalBadge">0/7</span>
+            </button>
             <button type="button" class="drawer-tab active" data-tab="schedule" role="tab" title="Your waypoints, courses and ETAs">
               <svg class="drawer-tab-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M12 19h4.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H12"/></svg>
               <span>Route plan</span>
@@ -395,6 +400,23 @@
               <svg class="drawer-tab-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14 21 3"/><path d="m21 3-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.5a.55.55 0 0 1 0-1L21 3"/></svg>
               <span>Submit</span>
             </button>
+          </div>
+
+          <!-- TAB 1: PASSAGE APPRAISAL (IMO A.893 stage 1), exercises only -->
+          <div class="drawer-content" id="tabAppraisal">
+            <div class="appraisal-panel">
+              <div class="appraisal-head">
+                <h3 class="assess-card-title">Passage appraisal</h3>
+                <p class="appraisal-intro">Before you plot, note what you found on the charts and in the publications. Your instructor reads this with your route.</p>
+              </div>
+              <div class="appraisal-summary" id="appraisalSummary" aria-label="Vessel and safety values for this exercise"></div>
+              <div class="appraisal-progress">
+                <div class="appraisal-progress-track"><div class="appraisal-progress-bar" id="appraisalProgressBar"></div></div>
+                <span id="appraisalProgressText">0 of 7 sections filled in</span>
+              </div>
+              <div class="appraisal-status" id="appraisalStatus" role="status"></div>
+              <div class="appraisal-sections" id="appraisalSections"></div>
+            </div>
           </div>
 
           <!-- TAB 2: PASSAGE PLAN SCHEDULE -->
@@ -1395,6 +1417,14 @@
               <div><strong>CATZOC Margin:</strong> <span id="reportCatzoc" class="font-mono">0.50 m</span></div>
               <div><strong>Safety Depth:</strong> <span id="reportSafetyDepth" class="font-mono">9.8 m</span></div>
               <div><strong>Chart Datum:</strong> LAT (WGS84)</div>
+            </div>
+
+            <!-- Passage appraisal (stage 1): exercises only, filled in by renderPrintableReportModalUI -->
+            <div id="reportAppraisalSection" style="margin-bottom:20px;" hidden>
+              <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px;">Passage Appraisal</h3>
+              <table style="width:100%; border-collapse:collapse; font-size:10px; border:1px solid #94a3b8;">
+                <tbody id="reportAppraisalBody"></tbody>
+              </table>
             </div>
 
             <!-- Waypoint Schedule Table -->
