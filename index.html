@@ -896,7 +896,11 @@
                 <!-- Returning: find your name and pick it -->
                 <div class="welcome-tabpanel" id="welcomePanelReturning" role="tabpanel" aria-labelledby="welcomeTabReturning">
                   <p class="welcome-help" id="welcomeNameHelp">Find your name and click it.</p>
-                  <input type="search" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Search by name or student ID" aria-label="Search trainees" aria-controls="welcomeUserList" aria-describedby="welcomeNameHelp" />
+                  <div class="welcome-search">
+                    <svg class="welcome-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    <input type="search" id="welcomeNameInput" class="form-input welcome-input" autocomplete="off" placeholder="Search by name or student ID" aria-label="Search trainees" aria-controls="welcomeUserList" aria-describedby="welcomeNameHelp" />
+                    <button type="button" class="welcome-search-clear" id="welcomeSearchClear" aria-label="Clear search" title="Clear search" hidden>&times;</button>
+                  </div>
                   <div class="welcome-list-heading" id="welcomeUserListHeading">Recent trainees</div>
                   <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-labelledby="welcomeUserListHeading"><li class="welcome-list-empty">Loading…</li></ul>
                   <div class="welcome-id-line font-mono" id="welcomeIdLine"></div>

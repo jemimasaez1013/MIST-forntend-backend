@@ -13,6 +13,7 @@ let exercises = [];
 let selectedUser = null; // { name, id }
 let selectedExercise = null; // key
 let isNewUser = false;
+let usersLoaded = false; // the trainee list has arrived (until then the list reads "Loading…")
 let previewToken = 0;
 let trainee = null; // { name, id } confirmed in step 1
 let canClose = false; // only when a trainee is already signed in (the screen was reopened)
@@ -99,10 +100,16 @@ function updateNext() {
 function renderUsers(filter = "") {
   const list = $("welcomeUserList");
   if (!list) return;
+  const clear = $("welcomeSearchClear");
+  if (clear) clear.hidden = !$("welcomeNameInput")?.value;
   const q = filter.trim().toLowerCase();
   const heading = $("welcomeUserListHeading");
   if (heading) heading.textContent = q ? "Matching trainees" : "Recent trainees";
   const shown = users.filter((u) => !q || u.name.toLowerCase().includes(q) || (u.id || "").toLowerCase().includes(q));
+  if (!usersLoaded) {
+    list.innerHTML = '<li class="welcome-list-empty">Loading…</li>';
+    return;
+  }
   if (shown.length === 0) {
     list.innerHTML = `<li class="welcome-list-empty">${
       users.length === 0 ? "No trainees yet. Open the New trainee tab to add yourself." : "No trainee with that name or ID. New here? Open the New trainee tab."
@@ -805,12 +812,14 @@ export async function showWelcome() {
   // Closing goes back to the chart, which only makes sense once someone is signed in.
   canClose = Boolean(current.trainee?.name);
   $("welcomeCloseBtn").hidden = !canClose;
+  usersLoaded = false;
   [users, exercises] = await Promise.all([
     Promise.resolve(cb.getKnownTrainees?.()).catch(() => []),
     Promise.resolve(cb.getExercises?.()).catch(() => []),
   ]);
   users = users || [];
   exercises = exercises || [];
+  usersLoaded = true;
 
   // The exam-in-progress note belongs to a trainee: it is shown in step 2, once they are chosen
   showAttemptNote(false);
@@ -881,8 +890,18 @@ export function wireWelcome(callbacks = {}) {
     renderUsers(nameInput.value);
     updateNext();
   });
+  $("welcomeSearchClear").addEventListener("click", () => {
+    nameInput.value = "";
+    nameInput.dispatchEvent(new Event("input"));
+    nameInput.focus();
+  });
   nameInput.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") {
+    if (e.key === "Escape" && nameInput.value) {
+      // Esc first clears the search; a second Esc closes the screen as before
+      e.preventDefault();
+      e.stopPropagation();
+      $("welcomeSearchClear").click();
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       $("welcomeUserList").querySelector(".welcome-list-item")?.focus();
     } else if (e.key === "Enter") {

@@ -4118,6 +4118,43 @@ body.create-picking .maplibregl-canvas {
 .welcome-screen:not(.is-creating) .welcome-section { gap: 8px; }
 .welcome-screen:not(.is-creating) .welcome-stage-user > .welcome-label { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
 
+/* Trainee search: magnifier inside the box, a clear (×) button once something is typed */
+.welcome-search { position: relative; }
+.welcome-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 17px;
+  height: 17px;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.welcome-search .welcome-input { width: 100%; padding-left: 38px; padding-right: 38px; }
+.welcome-search .welcome-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.welcome-search:focus-within .welcome-search-icon { color: var(--accent); }
+.welcome-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-panel-subtle);
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.welcome-search-clear:hover { background: var(--border-color); color: var(--text-primary); }
+.welcome-search-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.welcome-search-clear[hidden] { display: none; }
+
 /* Step 1 tabs: "Returning trainee" | "New trainee", each with its own boxes */
 .welcome-tabs {
   display: grid;
