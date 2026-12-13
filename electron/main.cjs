@@ -8,7 +8,10 @@
  *
  * Data folder (override with MIST_DATA_DIR):
  *   development (npm run desktop):  <project>/data   (shared with `npm start`)
+ *   portable .exe / "MIST Data":    <folder of MIST.exe>/MIST Data
  *   installed app:                  %APPDATA%/MIST/data
+ * In portable mode the app's browser storage (sessions, settings, PIN) is kept in
+ * <data folder>/profile too, so the work travels with MIST to any PC (see "Portable data").
  *
  * Start-up: a small splash window (electron/splash.html) appears at once and stays for at least
  * SPLASH_MIN_MS (long enough for its full intro animation) while the server starts and the app
@@ -48,14 +51,74 @@ if (process.platform === "linux") {
 // so without the early exit below it would still run startup, try to start a second server on
 // the same port, and show a misleading "MIST could not start" error. Instead the running
 // instance receives "second-instance" and brings its window to the front.
+// ---- Portable data: everything MIST saves travels with the MIST folder ----------------------
+// MIST is carried from PC to PC (USB drive, shared folder). Its saved work lives in two places:
+// the data folder (JSON library, SQLite backup) and the app's browser storage (sessions, results,
+// settings, instructor PIN). Chromium keeps the browser storage in %APPDATA%\<app> on each PC,
+// so on a new PC MIST used to start like a fresh install. In portable mode both are kept in the
+// MIST folder instead, so every PC sees the same trainees, results and PIN.
+//
+// Portable mode is on when MIST runs from its project folder (npm run desktop), from an
+// electron-builder "portable" .exe, or from an unpacked build that has a "MIST Data" folder
+// beside MIST.exe. An installed copy keeps using %APPDATA%\MIST, as before.
+const PC_PROFILE_DIR = app.getPath("userData"); // this PC's own browser storage (before the switch)
+
+function portableDataDirectory() {
+  if (process.env.MIST_DATA_DIR) return path.resolve(process.env.MIST_DATA_DIR);
+  if (!app.isPackaged) return path.join(ROOT_DIR, "data");
+  if (process.env.PORTABLE_EXECUTABLE_DIR) return path.join(process.env.PORTABLE_EXECUTABLE_DIR, "MIST Data");
+  const beside = path.join(path.dirname(process.execPath), "MIST Data");
+  return fs.existsSync(beside) ? beside : null;
+}
+
+const PORTABLE_DATA_DIR = portableDataDirectory();
+let DATA_DIR = PORTABLE_DATA_DIR || path.join(PC_PROFILE_DIR, "data");
+// The browser storage folder inside the data folder ("profile")
+const PORTABLE_PROFILE_DIR = PORTABLE_DATA_DIR ? path.join(PORTABLE_DATA_DIR, "profile") : null;
+
+// The browser-storage folders that hold MIST's saved work (the rest is cache and is rebuilt)
+const PROFILE_PARTS = ["IndexedDB", "Local Storage"];
+
+/**
+ * First portable start on a PC that already has MIST work saved the old way: copy that PC's
+ * browser storage into the MIST folder once, so nothing saved before this version is lost.
+ * Only when the MIST folder has none yet; afterwards the MIST folder's copy is the one used.
+ */
+function adoptThisPcProfile() {
+  if (!PORTABLE_PROFILE_DIR || PORTABLE_PROFILE_DIR === PC_PROFILE_DIR) return;
+  if (PROFILE_PARTS.some((p) => fs.existsSync(path.join(PORTABLE_PROFILE_DIR, p)))) return;
+  for (const part of PROFILE_PARTS) {
+    const from = path.join(PC_PROFILE_DIR, part);
+    if (!fs.existsSync(from)) continue;
+    try {
+      fs.cpSync(from, path.join(PORTABLE_PROFILE_DIR, part), { recursive: true, errorOnExist: false });
+      console.log(`[MIST] Copied this PC's saved ${part} into ${PORTABLE_PROFILE_DIR}`);
+    } catch (err) {
+      console.warn(`[MIST] Could not copy this PC's ${part}:`, err?.message || err);
+    }
+  }
+}
+
+if (PORTABLE_PROFILE_DIR) {
+  try {
+    fs.mkdirSync(PORTABLE_PROFILE_DIR, { recursive: true });
+    adoptThisPcProfile();
+    // must run before the app is ready (and before the single-instance lock, which lives there)
+    app.setPath("userData", PORTABLE_PROFILE_DIR);
+  } catch (err) {
+    // read-only drive or similar: fall back to this PC's storage rather than not starting
+    console.warn("[MIST] Portable data folder not writable, using this PC's storage:", err?.message || err);
+    DATA_DIR = path.join(PC_PROFILE_DIR, "data");
+  }
+}
+
 const hasInstanceLock = app.requestSingleInstanceLock();
 if (!hasInstanceLock) {
   app.exit(0);
 }
 
 function dataDirectory() {
-  if (process.env.MIST_DATA_DIR) return path.resolve(process.env.MIST_DATA_DIR);
-  return app.isPackaged ? path.join(app.getPath("userData"), "data") : path.join(ROOT_DIR, "data");
+  return DATA_DIR;
 }
 
 async function startServer() {
