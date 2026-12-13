@@ -10,9 +10,8 @@ import { escapeHtml } from "../state.js";
 let cb = {};
 let users = [];
 let exercises = [];
-let selectedUser = null; // { name, id }
 let selectedExercise = null; // key
-let isNewUser = false;
+let isNewUser = false; // the Student ID is new on this PC: the full-name box is open
 let usersLoaded = false; // the trainee list has arrived (until then the list reads "Loading…")
 let previewToken = 0;
 let trainee = null; // { name, id } confirmed in step 1
@@ -59,115 +58,45 @@ function traineeDetailParts(u) {
   return [u.id ? `ID ${u.id}` : "", u.savedAtMs ? `Last session ${fmtDate(u.savedAtMs)}` : ""].filter(Boolean);
 }
 
-/** Switches step 1 between the "Returning trainee" and "New trainee" tabs. */
-function setNewUserOpen(open) {
-  for (const [tab, panel, on] of [["welcomeTabReturning", "welcomePanelReturning", !open], ["welcomeTabNew", "welcomePanelNew", open]]) {
-    const t = $(tab);
-    t.setAttribute("aria-selected", String(on));
-    t.tabIndex = on ? 0 : -1;
-    $(panel).hidden = !on;
+/** Student IDs compare without case or spaces: "mar-2026 0142" finds "MAR-2026-0142". */
+const normId = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+
+/** The trainee saved on this PC with that Student ID (the most recent one if there are several). */
+function findById(id) {
+  const k = normId(id);
+  if (!k) return null;
+  return users.filter((u) => normId(u.id) === k).sort((a, b) => (b.savedAtMs || 0) - (a.savedAtMs || 0))[0] || null;
+}
+
+/** Shows "Welcome back" for a known ID, or the full-name box for an ID new to this PC. */
+function renderSignIn() {
+  const known = usersLoaded ? findById($("welcomeIdInput").value) : null;
+  if (known) isNewUser = false;
+  const found = $("welcomeFound");
+  found.hidden = !known;
+  if (known) {
+    const avatar = $("welcomeFoundAvatar");
+    avatar.className = `welcome-avatar tone-${avatarTone(known)}`;
+    avatar.textContent = initials(known.name);
+    $("welcomeFoundName").textContent = known.name;
+    $("welcomeFoundSub").textContent = traineeDetailParts(known).join(" · ");
   }
+  $("welcomeNewNameBlock").hidden = !isNewUser;
   const next = $("welcomeNextBtn");
-  if (next) next.innerHTML = open ? "Create and continue &rarr;" : "Next &rarr;";
-  setNewUserNote("");
+  if (next) next.innerHTML = isNewUser ? "Save and continue &rarr;" : "Continue &rarr;";
+  updateNext();
 }
 
-function setNewUserNote(msg) {
-  const el = $("welcomeNewUserNote");
-  if (!el) return;
-  el.hidden = !msg;
-  el.textContent = msg || "";
-}
-
-/** The active tab's first box. */
+/** The box to type in: the full name once it is asked for, otherwise the Student ID. */
 function focusUserStep() {
-  if (!isNewUser) return $("welcomeNameInput").focus();
-  const name = $("welcomeNewNameInput");
-  (name.value.trim() ? $("welcomeIdInput") : name).focus();
+  (isNewUser ? $("welcomeNewNameInput") : $("welcomeIdInput")).focus();
 }
 
-/** Next is only enabled once there is something to confirm: a name, plus an ID for a new trainee. */
+/** Continue needs an ID, plus a full name when the ID is new on this PC. */
 function updateNext() {
   const btn = $("welcomeNextBtn");
   if (!btn) return;
-  if (isNewUser) {
-    btn.disabled = !$("welcomeNewNameInput")?.value.trim() || !$("welcomeIdInput")?.value.trim();
-  } else {
-    btn.disabled = !$("welcomeNameInput")?.value.trim() && !selectedUser;
-  }
-}
-
-function renderUsers(filter = "") {
-  const list = $("welcomeUserList");
-  if (!list) return;
-  const clear = $("welcomeSearchClear");
-  if (clear) clear.hidden = !$("welcomeNameInput")?.value;
-  const q = filter.trim().toLowerCase();
-  const heading = $("welcomeUserListHeading");
-  if (heading) heading.textContent = q ? "Matching trainees" : "Recent trainees";
-  const shown = users.filter((u) => !q || u.name.toLowerCase().includes(q) || (u.id || "").toLowerCase().includes(q));
-  if (!usersLoaded) {
-    list.innerHTML = '<li class="welcome-list-empty">Loading…</li>';
-    return;
-  }
-  if (shown.length === 0) {
-    list.innerHTML = `<li class="welcome-list-empty">${
-      users.length === 0 ? "No trainees yet. Open the New trainee tab to add yourself." : "No trainee with that name or ID. New here? Open the New trainee tab."
-    }</li>`;
-    return;
-  }
-  list.innerHTML = shown
-    .map((u) => {
-      const idx = users.indexOf(u);
-      const sel = selectedUser && selectedUser.name === u.name && selectedUser.id === u.id;
-      return `<li role="option" tabindex="-1" class="welcome-list-item${sel ? " selected" : ""}" aria-selected="${sel}" data-index="${idx}">
-        <span class="welcome-avatar tone-${avatarTone(u)}" aria-hidden="true">${escapeHtml(initials(u.name))}</span>
-        <span class="welcome-item-text">
-          <span class="welcome-item-main" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</span>
-          <span class="welcome-item-sub">${traineeDetailParts(u).map((p) => `<span>${escapeHtml(p)}</span>`).join('<span class="welcome-sep" aria-hidden="true"> · </span>')}</span>
-        </span>
-        <span class="welcome-check" aria-hidden="true">&#10003;</span>
-      </li>`;
-    })
-    .join("");
-}
-
-function selectUser(u) {
-  selectedUser = u ? { name: u.name, id: u.id || "" } : null;
-  isNewUser = false;
-  setNewUserOpen(false);
-  // The box is a search box: picking a trainee clears it; the ✓ on their row shows who is chosen
-  if (u) $("welcomeNameInput").value = "";
-  // The picked row already shows the ID; the line below the list is only for a trainee not in it.
-  const line = $("welcomeIdLine");
-  if (line) line.textContent = "";
-  setError("");
-  renderUsers("");
-  updateNext();
-}
-
-/** Opens the "New trainee" tab; a name typed in the search that matched nobody carries over. */
-function startNewUser({ focus = true } = {}) {
-  const typed = $("welcomeNameInput").value.trim();
-  isNewUser = true;
-  selectedUser = null;
-  setNewUserOpen(true);
-  $("welcomeIdLine").textContent = "";
-  const nameBox = $("welcomeNewNameInput");
-  if (!nameBox.value.trim() && typed && !/\d/.test(typed) && !users.some((u) => u.name.toLowerCase().includes(typed.toLowerCase()))) nameBox.value = typed;
-  setError("");
-  updateNext();
-  if (focus) focusUserStep();
-}
-
-/** Back to the "Returning trainee" tab (picking from the list). */
-function cancelNewUser({ focus = true } = {}) {
-  isNewUser = false;
-  setNewUserOpen(false);
-  setError("");
-  renderUsers($("welcomeNameInput").value);
-  updateNext();
-  if (focus) $("welcomeNameInput").focus();
+  btn.disabled = !$("welcomeIdInput").value.trim() || (isNewUser && !$("welcomeNewNameInput").value.trim());
 }
 
 // ---------------------------------------------------------------------------
@@ -495,11 +424,6 @@ async function doDelete(key) {
     if (manageTab === "trainees") {
       await cb.onDeleteTrainee(row.user);
       users = users.filter((u) => u !== row.user);
-      if (selectedUser && userKey(selectedUser) === userKey(row.user)) {
-        selectedUser = null;
-        $("welcomeNameInput").value = "";
-        $("welcomeIdLine").textContent = "";
-      }
     } else {
       await cb.onDeleteExercise(key);
       exercises = (await Promise.resolve(cb.getExercises?.()).catch(() => [])) || [];
@@ -647,7 +571,7 @@ async function closeManage() {
   syncModeSwitch(false);
   $("welcomeManageView").hidden = true;
   $("welcomeMainView").hidden = false;
-  renderUsers($("welcomeNameInput").value && selectedUser ? "" : $("welcomeNameInput").value);
+  renderSignIn();
   // the selected exercise may have been deleted: fall back to the first one and preview it
   if (!exercises.some((e) => e.key === selectedExercise)) {
     const next = exercises.find((e) => e.key !== "current") || exercises[0];
@@ -690,64 +614,40 @@ function setStage(stage) {
   }
 }
 
-/** Step 1 -> 2: the picked trainee, or a new trainee's name and ID, then on to the exercise. */
+/**
+ * Step 1 -> 2. An ID saved on this PC signs that trainee in. An ID new to this PC first opens
+ * the full-name box (one extra step, once per PC), then creates the trainee.
+ */
 function confirmTrainee() {
+  let id = $("welcomeIdInput").value.trim();
+  if (!id) {
+    setError("Enter your Student ID.");
+    return $("welcomeIdInput").focus();
+  }
+  if (!usersLoaded) return; // the saved trainees are still loading
+  const known = findById(id);
   let name = "";
-  let id = "";
-  if (isNewUser) {
+  if (known) {
+    name = known.name;
+    id = known.id;
+  } else {
+    if (!isNewUser) {
+      isNewUser = true;
+      renderSignIn();
+      return $("welcomeNewNameInput").focus();
+    }
     name = $("welcomeNewNameInput").value.trim().replace(/\s+/g, " ");
-    id = $("welcomeIdInput").value.trim();
     if (!name) {
       setError("Enter your full name.");
       return $("welcomeNewNameInput").focus();
     }
-    if (!id) {
-      setError("Enter your student ID.");
-      return $("welcomeIdInput").focus();
-    }
-    // Already in the list with this name and ID: just sign them in
-    const same = users.find((u) => u.name.toLowerCase() === name.toLowerCase() && (u.id || "").toLowerCase() === id.toLowerCase());
-    if (same) ({ name, id } = { name: same.name, id: same.id || "" });
-  } else {
-    const typed = $("welcomeNameInput").value.trim().toLowerCase();
-    let u = selectedUser && (!typed || selectedUser.name.toLowerCase() === typed) ? selectedUser : null;
-    if (!u && typed) {
-      const exact = users.filter((x) => x.name.toLowerCase() === typed || (x.id || "").toLowerCase() === typed);
-      const matches = exact.length ? exact : users.filter((x) => x.name.toLowerCase().includes(typed) || (x.id || "").toLowerCase().includes(typed));
-      if (matches.length === 1) u = matches[0];
-      else if (matches.length > 1) {
-        setError("More than one trainee matches. Click your name in the list.");
-        return $("welcomeUserList").querySelector(".welcome-list-item")?.focus();
-      } else {
-        setError("No trainee with that name or ID. If this is your first time, use the New trainee tab.");
-        return $("welcomeNameInput").focus();
-      }
-    }
-    if (!u) {
-      setError("Click your name in the list.");
-      return $("welcomeNameInput").focus();
-    }
-    name = u.name;
-    id = u.id || "";
-    if (!id) {
-      // an old trainee saved without an ID: add it on the New trainee tab
-      startNewUser({ focus: false });
-      $("welcomeNewNameInput").value = name;
-      setNewUserNote("Your name is saved without a student ID. Add it to continue.");
-      updateNext();
-      return $("welcomeIdInput").focus();
-    }
+    // A new trainee joins the list straight away, so Back / Change says "Welcome back"
+    users = [{ name, id, savedAtMs: Date.now() }, ...users];
   }
   trainee = { name, id };
-  // A new trainee joins the list straight away, so Back / Change shows them there, already chosen
-  let known = users.find((u) => userKey(u) === userKey(trainee));
-  if (!known) {
-    known = { name, id, savedAtMs: Date.now() };
-    users = [known, ...users];
-  }
+  isNewUser = false;
   $("welcomeNewNameInput").value = "";
-  $("welcomeIdInput").value = "";
-  selectUser(known);
+  renderSignIn();
   cb.onTraineeChosen?.(trainee); // the app loads this trainee's own attempt before any preview
   setStage("exercise");
 }
@@ -824,34 +724,20 @@ export async function showWelcome() {
   // The exam-in-progress note belongs to a trainee: it is shown in step 2, once they are chosen
   showAttemptNote(false);
 
-  // Each opening starts on "Returning trainee" with an empty new-trainee form
-  $("welcomeNewNameInput").value = "";
-  $("welcomeIdInput").value = "";
+  // Each opening starts with the Student ID box; the signed-in trainee's ID is already filled in
   isNewUser = false;
-  setNewUserOpen(false);
-
+  $("welcomeNewNameInput").value = "";
   const t = current.trainee;
-  const known = t?.name && users.find((u) => u.name === t.name && (u.id || "") === (t.id || ""));
-  if (known) selectUser(known);
-  else if (t?.name) {
-    selectedUser = { name: t.name, id: t.id || "" };
-    $("welcomeNameInput").value = "";
-    $("welcomeIdLine").textContent = `Chosen: ${t.name}${t.id ? ` · ${t.id}` : ""}`;
-    renderUsers("");
-  } else {
-    selectedUser = null;
-    $("welcomeNameInput").value = "";
-    $("welcomeIdLine").textContent = "";
-    renderUsers("");
-  }
+  // The signed-in trainee may not be saved in the list yet: keep them known, so "Change" says Welcome back
+  if (t?.name && t?.id && !findById(t.id)) users = [{ name: t.name, id: t.id, savedAtMs: Date.now() }, ...users];
+  $("welcomeIdInput").value = t?.id || "";
+  renderSignIn();
 
   // The exercise already loaded in the app is pre-selected (no reload); otherwise the first one
   const currentKey = current.scenarioId
     ? exercises.find((e) => e.scenarioId === current.scenarioId)?.key
     : exercises.find((e) => e.key === "free")?.key;
   const startKey = currentKey || exercises[0]?.key;
-  // Nobody registered yet: there is nothing to pick, so go straight to the new-trainee form
-  if (users.length === 0 && !t?.name) startNewUser({ focus: false });
   updateNext();
   if (startKey) await selectExercise(startKey, { preview: startKey !== currentKey });
   setTimeout(focusUserStep, 50);
@@ -879,55 +765,23 @@ export function wireWelcome(callbacks = {}) {
   cb = callbacks;
   if (typeof document === "undefined" || !$("welcomeScreen")) return;
 
-  const nameInput = $("welcomeNameInput");
-  nameInput.addEventListener("input", () => {
+  const idInput = $("welcomeIdInput");
+  idInput.addEventListener("input", () => {
     setError("");
-    // typing a search keeps the chosen trainee only while the box is empty again
-    if (selectedUser && nameInput.value.trim() && selectedUser.name !== nameInput.value) {
-      selectedUser = null;
-      $("welcomeIdLine").textContent = "";
+    renderSignIn();
+  });
+  const enterConfirms = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      confirmTrainee();
     }
-    renderUsers(nameInput.value);
+  };
+  idInput.addEventListener("keydown", enterConfirms);
+  $("welcomeNewNameInput").addEventListener("input", () => {
+    setError("");
     updateNext();
   });
-  $("welcomeSearchClear").addEventListener("click", () => {
-    nameInput.value = "";
-    nameInput.dispatchEvent(new Event("input"));
-    nameInput.focus();
-  });
-  nameInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && nameInput.value) {
-      // Esc first clears the search; a second Esc closes the screen as before
-      e.preventDefault();
-      e.stopPropagation();
-      $("welcomeSearchClear").click();
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      $("welcomeUserList").querySelector(".welcome-list-item")?.focus();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      confirmTrainee();
-    }
-  });
-  for (const id of ["welcomeNewNameInput", "welcomeIdInput"]) {
-    $(id).addEventListener("input", () => {
-      setError("");
-      setNewUserNote("");
-      updateNext();
-    });
-  }
-  $("welcomeNewNameInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      if ($("welcomeNewNameInput").value.trim()) $("welcomeIdInput").focus();
-    }
-  });
-  $("welcomeIdInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      confirmTrainee();
-    }
-  });
+  $("welcomeNewNameInput").addEventListener("keydown", enterConfirms);
 
   const listKeys = (list, onPick) => {
     list.addEventListener("click", (e) => {
@@ -949,12 +803,6 @@ export function wireWelcome(callbacks = {}) {
       }
     });
   };
-  listKeys($("welcomeUserList"), (li) => {
-    const u = users[Number(li.dataset.index)];
-    if (!u) return;
-    selectUser(u);
-    confirmTrainee(); // picking a known trainee goes straight to the exercise step
-  });
   listKeys($("welcomeExerciseList"), (li) => selectExercise(li.dataset.key));
   $("welcomeNextBtn").addEventListener("click", confirmTrainee);
   $("welcomeBackBtn").addEventListener("click", () => setStage("user"));
@@ -1021,16 +869,6 @@ export function wireWelcome(callbacks = {}) {
     }
   });
 
-  $("welcomeTabReturning").addEventListener("click", () => isNewUser && cancelNewUser());
-  $("welcomeTabNew").addEventListener("click", () => !isNewUser && startNewUser());
-  // Left/Right moves between the two tabs
-  $("welcomeTabReturning").parentElement.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    if (isNewUser) cancelNewUser({ focus: false });
-    else startNewUser({ focus: false });
-    $(isNewUser ? "welcomeTabNew" : "welcomeTabReturning").focus();
-  });
   $("welcomeEnterBtn").addEventListener("click", enter);
   $("welcomeCloseBtn").addEventListener("click", () => canClose && hideWelcome());
   $("welcomeScreen").addEventListener("keydown", (e) => {

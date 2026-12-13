@@ -4119,95 +4119,50 @@ body.create-picking .maplibregl-canvas {
 .welcome-screen:not(.is-creating) .welcome-section { gap: 8px; }
 .welcome-screen:not(.is-creating) .welcome-stage-user > .welcome-label { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
 
-/* Trainee search: magnifier inside the box, a clear (×) button once something is typed */
-.welcome-search { position: relative; }
-.welcome-search-icon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  width: 17px;
-  height: 17px;
-  transform: translateY(-50%);
-  color: var(--text-secondary);
-  pointer-events: none;
+/* Step 1 sign-in: one Student ID box; "Welcome back" for a saved ID, a name box for a new one */
+.welcome-signin { display: flex; flex-direction: column; gap: 8px; max-width: 460px; }
+.welcome-signin .welcome-sublabel { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.welcome-signin .welcome-help { margin: 0; font-size: 12px; }
+.welcome-signin #welcomeIdInput { font-size: 17px; letter-spacing: 0.02em; height: 48px; }
+.welcome-found {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-panel));
 }
-.welcome-search .welcome-input { width: 100%; padding-left: 38px; padding-right: 38px; }
-.welcome-search .welcome-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-.welcome-search:focus-within .welcome-search-icon { color: var(--accent); }
-.welcome-search-clear {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  width: 24px;
-  height: 24px;
-  transform: translateY(-50%);
+.welcome-found[hidden] { display: none; }
+.welcome-found .welcome-avatar { width: 38px; height: 38px; font-size: 13px; flex: none; }
+.welcome-found-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.welcome-found-title { font-size: 15px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-found-sub { font-size: 12px; color: var(--text-secondary); }
+.welcome-found .welcome-check {
+  width: 22px;
+  height: 22px;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
   border-radius: 50%;
-  background: var(--bg-panel-subtle);
-  color: var(--text-secondary);
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
+  font-size: 12px;
+  color: #ffffff;
+  background: var(--accent);
+  visibility: visible;
 }
-.welcome-search-clear:hover { background: var(--border-color); color: var(--text-primary); }
-.welcome-search-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.welcome-search-clear[hidden] { display: none; }
-
-/* Step 1 tabs: "Returning trainee" | "New trainee", each with its own boxes */
-.welcome-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  margin: 4px 0 6px;
-  border-radius: 10px;
-  background: var(--bg-panel-subtle);
-  border: 1px solid var(--border-color);
-}
-.welcome-tab {
-  height: 36px;
-  border: none;
-  border-radius: 7px;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
-}
-.welcome-tab:hover { color: var(--text-primary); }
-.welcome-tab[aria-selected="true"] {
-  background: var(--bg-panel);
-  color: var(--accent);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-}
-.welcome-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.welcome-tabpanel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.welcome-tabpanel[hidden] { display: none; }
-.welcome-newuser-form .welcome-sublabel {
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.welcome-newuser-form .welcome-help { margin: 0; font-size: 12px; }
-.welcome-newuser-form > .welcome-help:first-child { margin-bottom: 2px; font-size: 13px; }
-.welcome-newuser-note {
-  padding: 8px 12px;
+.welcome-newname { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.welcome-newname[hidden] { display: none; }
+.welcome-newname-note {
+  margin: 0;
+  padding: 10px 12px;
   border-radius: 8px;
   font-size: 13px;
+  line-height: 1.45;
   color: #0c447c;
   background: #e6f1fb;
 }
-.welcome-newuser-note[hidden] { display: none; }
 .welcome-help {
   margin: -2px 0 4px;
   font-size: 13px;
