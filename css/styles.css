@@ -4107,10 +4107,11 @@ body.create-picking .maplibregl-canvas {
   background: #b5d4f4;
 }
 
-/* content side: a card sized to its content instead of a tall empty box */
+/* content side: one fixed size for every step and tab, so the card never jumps;
+   taller content scrolls inside the card */
 .welcome-screen:not(.is-creating) .welcome-frame {
-  height: auto;
-  min-height: min(560px, calc(100vh - 48px));
+  height: min(640px, calc(100vh - 48px));
+  min-height: 0;
   max-height: calc(100vh - 48px);
 }
 .welcome-screen:not(.is-creating) .welcome-card { padding: 40px 48px 28px; }
