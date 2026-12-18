@@ -346,7 +346,7 @@ const cell = (main, sub = "", title = "") =>
 function rowHtml(r) {
   if (manageTab === "results") {
     const x = r.r;
-    if (confirming === r.key) return confirmRowHtml(r, x.submitted ? "Let them retry" : "Restart", "manage-retry-yes");
+    if (confirming === r.key) return confirmRowHtml(r, x.submitted ? "Yes, allow retry" : "Yes, restart", "manage-retry-yes");
     const st = RESULT_STATUS[x.status] || RESULT_STATUS.running;
     const when = x.submittedAtMs ? `submitted ${fmtDateTime(x.submittedAtMs)}` : x.startedAtMs ? `started ${fmtDateTime(x.startedAtMs)}` : "";
     return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(x.slot)}">
@@ -354,8 +354,8 @@ function rowHtml(r) {
       ${cell(x.exerciseCode, when, x.exerciseTitle)}
       <span class="manage-cell"><span class="manage-pill ${st.cls}">${escapeHtml(st.text(x))}</span></span>
       <span class="manage-actions">
-        ${x.submitted ? `<button type="button" class="manage-act is-primary manage-open" aria-label="${escapeHtml(`Open results for ${r.title}`)}">Open</button>` : ""}
-        <button type="button" class="manage-act manage-retry" aria-label="${escapeHtml(`Let ${r.title} retry`)}">Retry</button>
+        ${x.submitted ? `<button type="button" class="manage-act is-primary manage-open" aria-label="${escapeHtml(`View results for ${r.title}`)}">View results</button>` : ""}
+        <button type="button" class="manage-act manage-retry" aria-label="${escapeHtml(`Allow ${r.title} to retry`)}">Allow retry</button>
       </span>
     </li>`;
   }
@@ -401,10 +401,10 @@ function renderManage() {
   if (createBtn) createBtn.hidden = manageTab !== "scenarios" || typeof cb.onCreateScenario !== "function";
   $("manageNote").textContent =
     manageTab === "results"
-      ? "Trainees can't see their scores. Open shows the route, score breakdown and debrief. Retry lets a trainee take the exercise again (the old attempt stays in Library → Backups)."
+      ? "Press View results to see a trainee's route, score and debrief. Press Allow retry to let a trainee take the exercise again (the old attempt is kept in Library → Backups). Trainees can't see their scores."
       : manageTab === "trainees"
-        ? "Removing a trainee only hides them from the sign-in list. Their attempts and results are kept, and they come back if they sign in again."
-        : "Create scenario builds a new exercise. Deleted scenarios go to the Library trash and can be restored from there. Built-in exercises can't be deleted.";
+        ? "Press Remove to hide a trainee from the sign-in list. Their results are kept, and they come back if they sign in again."
+        : "Press + Create scenario to make a new exercise. A deleted scenario goes to the Library trash, where you can restore it. Built-in exercises can't be deleted.";
   const q = $("manageSearch").value.trim().toLowerCase();
   const rows = manageRows().filter((r) => !q || r.search.toLowerCase().includes(q));
   const list = $("manageList");

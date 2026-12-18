@@ -5422,9 +5422,9 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen.is-managing .manage-list .manage-head { font-size: 12px; padding-top: 9px; padding-bottom: 9px; }
 .welcome-screen.is-managing .manage-main { font-size: 14px; }
 .welcome-screen.is-managing .manage-sub { font-size: 12.5px; }
-.welcome-screen.is-managing .manage-list[data-tab="results"] .manage-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 132px; }
-.welcome-screen.is-managing .manage-list[data-tab="trainees"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 100px; }
-.welcome-screen.is-managing .manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.6fr) 100px; }
+.welcome-screen.is-managing .manage-list[data-tab="results"] .manage-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 250px; }
+.welcome-screen.is-managing .manage-list[data-tab="trainees"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 120px; }
+.welcome-screen.is-managing .manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.6fr) 130px; }
 .welcome-screen.is-managing .manage-list .manage-row.is-confirming { grid-template-columns: minmax(0, 1fr) auto; }
 .welcome-screen.is-managing .manage-view .manage-note { font-size: 12.5px; }
 .welcome-screen.is-managing .manage-view .create-for { display: none; }
@@ -5585,3 +5585,66 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen:not(.is-managing):not(.is-creating) .welcome-mode-hint { font-size: 12.5px; }
 .exercise-row .exercise-body { flex: 1; align-items: flex-start; text-align: left; }
 .exercise-row .exercise-title { font-size: 16.5px; }
+
+/* ===== Instructor screens: bigger, plainer, real buttons (for staff new to computer apps) ===== */
+/* password screen */
+.welcome-screen:not(.is-creating) .manage-pin { gap: 12px; padding-top: 30px; }
+.welcome-screen:not(.is-creating) .manage-pin-icon { width: 30px; height: 30px; }
+.welcome-screen:not(.is-creating) .manage-pin-title { font-size: 22px; }
+.welcome-screen:not(.is-creating) .manage-pin-hint { font-size: 15px; max-width: 420px; }
+.welcome-screen:not(.is-creating) .manage-pin-input { width: 320px; height: 54px; font-size: 19px; }
+.welcome-screen:not(.is-creating) .manage-pin .btn { min-width: 320px; min-height: 50px; font-size: 16.5px; }
+.welcome-screen:not(.is-creating) .manage-pin .welcome-error { max-width: 320px; font-size: 14.5px; }
+.welcome-screen:not(.is-creating) .manage-view .create-head .welcome-title { font-size: 24px; }
+.welcome-screen:not(.is-creating) .manage-view #manageBackBtn { font-size: 15px; }
+
+/* Manage: bigger tabs, text and buttons; the help line sits on top as an instruction */
+.welcome-screen.is-managing .manage-tab { font-size: 16px; padding: 10px 6px; }
+.welcome-screen.is-managing .manage-count { font-size: 12.5px; }
+.welcome-screen.is-managing .manage-tools #manageSearch,
+.welcome-screen.is-managing .manage-tools select { font-size: 15px; min-height: 44px; }
+.welcome-screen.is-managing .manage-tools .btn { font-size: 15px; min-height: 44px; padding: 0 18px; }
+.welcome-screen.is-managing .manage-main { font-size: 15.5px; }
+.welcome-screen.is-managing .manage-sub { font-size: 13.5px; }
+.welcome-screen.is-managing .manage-list .manage-head { font-size: 13px; }
+.welcome-screen.is-managing .manage-pill, .welcome-screen.is-managing .manage-status { font-size: 13px; }
+.welcome-screen.is-managing .manage-view .manage-note {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border-color));
+}
+.welcome-screen.is-managing .manage-act {
+  padding: 7px 14px;
+  font-size: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+.welcome-screen.is-managing .manage-act.is-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.welcome-screen.is-managing .manage-act.is-primary:hover { background: color-mix(in srgb, var(--accent) 85%, #000); color: #ffffff; }
+.welcome-screen.is-managing .manage-act.is-danger { border-color: #f1b8b3; color: #b42318; }
+.welcome-screen.is-managing .manage-actions { gap: 8px; }
+.welcome-screen.is-managing .manage-list .manage-locked { font-size: 13.5px; }
+.welcome-screen.is-managing .welcome-mode-opt { font-size: 14px; padding: 8px 14px; }
+
+/* Results window and Library: a little bigger */
+.results-box .results-tab { font-size: 15px; padding: 10px 14px; }
+.results-box .modal-title { font-size: 17px; }
+.results-box .modal-footer .btn { font-size: 14px; min-height: 38px; padding: 0 16px; }
+.welcome-screen.is-managing .manage-list .manage-pill { font-size: 13.5px; padding: 4px 10px; }
+.welcome-screen.is-managing .manage-list .welcome-confirm-text { font-size: 15px; line-height: 1.45; }
+.welcome-screen.is-managing .manage-list .manage-row:not(.manage-head) > .manage-cell { font-size: 14px; }
+.results-box #assessmentScoreSection > :not(.score-circle) { font-size: 14px !important; }
+.results-box #assessmentScoreSection #assessmentGradeTitle { font-size: 19px !important; }
+.results-box #assessmentMatrixTable th, .results-box #assessmentMatrixTable td,
+.results-box #assessmentRubricDetailsContainer th, .results-box #assessmentRubricDetailsContainer td { font-size: 13.5px !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+.results-box #assessmentMatrixTable td span, .results-box #assessmentRubricDetailsContainer td span { font-size: 12.5px !important; }
+.results-box [data-results-pane] > div:first-child span,
+.results-box #assessmentRubricDetailsContainer h4, .results-box #assessmentRubricDetailsContainer > div:first-child { font-size: 13.5px !important; }
+.results-box #assessmentFindingsList, .results-box #debriefAcknowledgmentSection { font-size: 14px; }
+.results-box #debriefAcknowledgmentSection label, .results-box #debriefAcknowledgmentSection input,
+.results-box #debriefAcknowledgmentSection textarea, .results-box #debriefAcknowledgmentSection .btn { font-size: 14px !important; }
