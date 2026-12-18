@@ -260,7 +260,7 @@ function fmtDateTime(ms) {
 // Status pill text and colour for an attempt in the Results table
 const RESULT_STATUS = {
   passed: { cls: "is-pass", text: (r) => `${r.scoreText} · Passed` },
-  failed: { cls: "is-fail", text: (r) => `${r.scoreText} · Not yet` },
+  failed: { cls: "is-fail", text: (r) => `${r.scoreText} · Not yet competent` },
   running: { cls: "is-running", text: (r) => (r.minutesLeft ? `In progress · ${r.minutesLeft} min` : "In progress") },
   timeup: { cls: "is-timeup", text: () => "Time up · not submitted" },
 };
