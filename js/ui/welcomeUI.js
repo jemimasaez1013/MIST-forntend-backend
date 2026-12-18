@@ -15,7 +15,6 @@ let isNewUser = false; // step 1 shows "New trainee" (register: name + ID) inste
 let usersLoaded = false; // the trainee list has arrived (until then the list reads "Loading…")
 let previewToken = 0;
 let trainee = null; // { name, id } confirmed in step 1
-let canClose = false; // only when a trainee is already signed in (the screen was reopened)
 
 // Manage view state
 let manageTab = "results"; // 'results' | 'trainees' | 'scenarios'
@@ -801,9 +800,8 @@ export async function showWelcome() {
   requestAnimationFrame(placeModeThumb);
 
   const current = cb.getCurrent?.() || {};
-  // Closing goes back to the chart, which only makes sense once someone is signed in.
-  canClose = Boolean(current.trainee?.name);
-  $("welcomeCloseBtn").hidden = !canClose;
+  // No close button: the welcome screen is left only by signing in and starting an exercise
+  // (or by an instructor through Manage), so nobody reaches the chart without an exercise.
   syncPinHint();
   usersLoaded = false;
   [users, exercises] = await Promise.all([
@@ -980,7 +978,6 @@ export function wireWelcome(callbacks = {}) {
   });
 
   $("welcomeEnterBtn").addEventListener("click", enter);
-  $("welcomeCloseBtn").addEventListener("click", () => canClose && hideWelcome());
   $("welcomeScreen").addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -989,9 +986,7 @@ export function wireWelcome(callbacks = {}) {
           confirming = null;
           renderManage();
         } else closeManage();
-        return;
       }
-      if (canClose) hideWelcome();
     }
   });
 }
