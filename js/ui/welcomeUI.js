@@ -11,7 +11,7 @@ let cb = {};
 let users = [];
 let exercises = [];
 let selectedExercise = null; // key
-let isNewUser = false; // the Student ID is new on this PC: the full-name box is open
+let isNewUser = false; // step 1 shows "New trainee" (register: name + ID) instead of "Choose user"
 let usersLoaded = false; // the trainee list has arrived (until then the list reads "Loading…")
 let previewToken = 0;
 let trainee = null; // { name, id } confirmed in step 1
@@ -46,18 +46,6 @@ function fmtDate(ms) {
 // Users
 // ---------------------------------------------------------------------------
 
-/** "ID 848814076 · Last session Nov 29" (either part may be missing). */
-/** A steady avatar colour (0–4) per trainee, from their name and ID. */
-function avatarTone(u) {
-  let h = 0;
-  for (const ch of `${u.name}|${u.id || ""}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h % 5;
-}
-
-function traineeDetailParts(u) {
-  return [u.id ? `ID ${u.id}` : "", u.savedAtMs ? `Last session ${fmtDate(u.savedAtMs)}` : ""].filter(Boolean);
-}
-
 /** Student IDs compare without case or spaces: "mar-2026 0142" finds "MAR-2026-0142". */
 const normId = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
 
@@ -68,47 +56,49 @@ function findById(id) {
   return users.filter((u) => normId(u.id) === k).sort((a, b) => (b.savedAtMs || 0) - (a.savedAtMs || 0))[0] || null;
 }
 
-/** Shows "Welcome back" for a known ID, or the full-name box for an ID new to this PC. */
+/** Step 1 shows either "Choose user" (Student ID only) or "New trainee" (name + Student ID). */
 function renderSignIn() {
-  const known = usersLoaded ? findById($("welcomeIdInput").value) : null;
-  if (known) isNewUser = false;
-  const found = $("welcomeFound");
-  found.hidden = !known;
-  if (known) {
-    const avatar = $("welcomeFoundAvatar");
-    avatar.className = `welcome-avatar tone-${avatarTone(known)}`;
-    avatar.textContent = initials(known.name);
-    $("welcomeFoundName").textContent = known.name;
-    $("welcomeFoundSub").textContent = traineeDetailParts(known).join(" · ");
-  }
-  $("welcomeNewNameBlock").hidden = !isNewUser;
+  $("welcomeSigninPanel").hidden = isNewUser;
+  $("welcomeCreatePanel").hidden = !isNewUser;
+  $("welcomeUserTitle").textContent = isNewUser ? "New trainee" : "Choose user";
   const next = $("welcomeNextBtn");
-  if (next) next.innerHTML = isNewUser ? "Save and continue &rarr;" : "Continue &rarr;";
+  if (next) next.innerHTML = isNewUser ? "Register &rarr;" : "Next &rarr;";
   updateNext();
 }
 
-/** The box to type in: the full name once it is asked for, otherwise the Student ID. */
-function focusUserStep() {
-  (isNewUser ? $("welcomeNewNameInput") : $("welcomeIdInput")).focus();
+/**
+ * Switches step 1 between "Choose user" and "New trainee". A Student ID typed on Choose user that
+ * has no user carries over to New trainee (never someone else's ID, such as the last trainee's).
+ */
+function setCreateMode(on, { focus = true } = {}) {
+  const from = on ? $("welcomeIdInput") : $("welcomeNewIdInput");
+  const to = on ? $("welcomeNewIdInput") : $("welcomeIdInput");
+  const typed = from.value.trim();
+  if (typed && !to.value.trim() && !(on && findById(typed))) to.value = typed;
+  isNewUser = on;
+  setError("");
+  renderSignIn();
+  if (focus) focusUserStep();
 }
 
-/** Continue needs an ID, plus a full name when the ID is new on this PC. */
+/** The first box to fill in on the open form. */
+function focusUserStep() {
+  if (!isNewUser) return $("welcomeIdInput").focus();
+  ($("welcomeNewNameInput").value.trim() ? $("welcomeNewIdInput") : $("welcomeNewNameInput")).focus();
+}
+
+/** Choose user needs a Student ID; New trainee needs a name and a Student ID. */
 function updateNext() {
   const btn = $("welcomeNextBtn");
   if (!btn) return;
-  btn.disabled = !$("welcomeIdInput").value.trim() || (isNewUser && !$("welcomeNewNameInput").value.trim());
+  btn.disabled = isNewUser
+    ? !$("welcomeNewNameInput").value.trim() || !$("welcomeNewIdInput").value.trim()
+    : !$("welcomeIdInput").value.trim();
 }
 
 // ---------------------------------------------------------------------------
 // Exercises (+ live chart preview on the map behind the card)
 // ---------------------------------------------------------------------------
-
-function initials(name) {
-  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 // ---- Exercise card thumbnails: a small drawing of the chart (land, shallow water) and route ----
 const thumbCache = new Map(); // key -> { svg, facts } | null
@@ -615,39 +605,49 @@ function setStage(stage) {
 }
 
 /**
- * Step 1 -> 2. An ID saved on this PC signs that trainee in. An ID new to this PC first opens
- * the full-name box (one extra step, once per PC), then creates the trainee.
+ * Step 1 -> 2. "Choose user" accepts only a Student ID that has a user; "New trainee" makes a
+ * new one (name + ID) and refuses an ID that already has a user. The PC never guesses.
  */
 function confirmTrainee() {
-  let id = $("welcomeIdInput").value.trim();
-  if (!id) {
-    setError("Enter your Student ID.");
-    return $("welcomeIdInput").focus();
-  }
-  if (!usersLoaded) return; // the saved trainees are still loading
-  const known = findById(id);
+  if (!usersLoaded) return; // the users are still loading
   let name = "";
-  if (known) {
-    name = known.name;
-    id = known.id;
-  } else {
-    if (!isNewUser) {
-      isNewUser = true;
-      renderSignIn();
-      return $("welcomeNewNameInput").focus();
+  let id = "";
+  if (!isNewUser) {
+    id = $("welcomeIdInput").value.trim();
+    if (!id) {
+      setError("Enter your Student ID.");
+      return $("welcomeIdInput").focus();
     }
+    const known = findById(id);
+    if (!known) {
+      setError("No trainee with that Student ID. Check the ID, or choose Register if you are new.");
+      return $("welcomeIdInput").focus();
+    }
+    ({ name, id } = known);
+  } else {
     name = $("welcomeNewNameInput").value.trim().replace(/\s+/g, " ");
+    id = $("welcomeNewIdInput").value.trim();
     if (!name) {
       setError("Enter your full name.");
       return $("welcomeNewNameInput").focus();
     }
-    // A new trainee joins the list straight away, so Back / Change says "Welcome back"
+    if (!id) {
+      setError("Enter your Student ID.");
+      return $("welcomeNewIdInput").focus();
+    }
+    const taken = findById(id);
+    if (taken) {
+      setError(`Student ID ${taken.id} is already registered. Use Choose user instead.`);
+      return $("welcomeNewIdInput").focus();
+    }
     users = [{ name, id, savedAtMs: Date.now() }, ...users];
+    $("welcomeIdInput").value = id; // Back / Change opens Choose user with the new ID filled in
+    $("welcomeNewNameInput").value = "";
+    $("welcomeNewIdInput").value = "";
+    isNewUser = false;
+    renderSignIn();
   }
   trainee = { name, id };
-  isNewUser = false;
-  $("welcomeNewNameInput").value = "";
-  renderSignIn();
   cb.onTraineeChosen?.(trainee); // the app loads this trainee's own attempt before any preview
   setStage("exercise");
 }
@@ -724,13 +724,15 @@ export async function showWelcome() {
   // The exam-in-progress note belongs to a trainee: it is shown in step 2, once they are chosen
   showAttemptNote(false);
 
-  // Each opening starts with the Student ID box; the signed-in trainee's ID is already filled in
-  isNewUser = false;
+  // Each opening starts on "Choose user" (the signed-in trainee's ID filled in); with no users yet
+  // there is nothing to choose, so it starts on "New trainee"
   $("welcomeNewNameInput").value = "";
+  $("welcomeNewIdInput").value = "";
   const t = current.trainee;
-  // The signed-in trainee may not be saved in the list yet: keep them known, so "Change" says Welcome back
+  // The signed-in trainee may not be saved in the list yet: keep their user, so Change works
   if (t?.name && t?.id && !findById(t.id)) users = [{ name: t.name, id: t.id, savedAtMs: Date.now() }, ...users];
   $("welcomeIdInput").value = t?.id || "";
+  isNewUser = users.length === 0;
   renderSignIn();
 
   // The exercise already loaded in the app is pre-selected (no reload); otherwise the first one
@@ -766,10 +768,12 @@ export function wireWelcome(callbacks = {}) {
   if (typeof document === "undefined" || !$("welcomeScreen")) return;
 
   const idInput = $("welcomeIdInput");
-  idInput.addEventListener("input", () => {
-    setError("");
-    renderSignIn();
-  });
+  for (const box of ["welcomeIdInput", "welcomeNewNameInput", "welcomeNewIdInput"]) {
+    $(box).addEventListener("input", () => {
+      setError("");
+      updateNext();
+    });
+  }
   const enterConfirms = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -777,11 +781,15 @@ export function wireWelcome(callbacks = {}) {
     }
   };
   idInput.addEventListener("keydown", enterConfirms);
-  $("welcomeNewNameInput").addEventListener("input", () => {
-    setError("");
-    updateNext();
+  $("welcomeNewIdInput").addEventListener("keydown", enterConfirms);
+  $("welcomeNewNameInput").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if ($("welcomeNewIdInput").value.trim()) confirmTrainee();
+    else $("welcomeNewIdInput").focus();
   });
-  $("welcomeNewNameInput").addEventListener("keydown", enterConfirms);
+  $("welcomeToCreateBtn").addEventListener("click", () => setCreateMode(true));
+  $("welcomeToSigninBtn").addEventListener("click", () => setCreateMode(false));
 
   const listKeys = (list, onPick) => {
     list.addEventListener("click", (e) => {

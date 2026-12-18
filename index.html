@@ -912,25 +912,30 @@
 
               <!-- Step 1: choose or create the trainee -->
               <section class="welcome-section welcome-stage-user">
-                <h2 class="welcome-label" id="welcomeUserTitle">Sign in</h2>
-                <!-- One box for everyone: the Student ID. A known ID says "Welcome back";
-                     an ID new to this PC asks for the full name once. Works the same on any PC. -->
-                <div class="welcome-signin">
+                <h2 class="welcome-label" id="welcomeUserTitle">Choose user</h2>
+                <!-- Two clear choices, the PC never guesses: "Choose user" (a user that exists)
+                     or "New trainee" (register: name + Student ID). -->
+                <div class="welcome-signin" id="welcomeSigninPanel">
+                  <p class="welcome-help welcome-lead">Used MIST before? Enter your Student ID.</p>
                   <label class="welcome-sublabel" for="welcomeIdInput">Student ID</label>
                   <input type="text" id="welcomeIdInput" class="form-input welcome-input font-mono" autocomplete="off" spellcheck="false" placeholder="e.g. MAR-2026-0142" aria-describedby="welcomeIdHelp" />
-                  <span class="welcome-help" id="welcomeIdHelp">Type the Student ID your school gave you.</span>
-                  <div class="welcome-found" id="welcomeFound" role="status" hidden>
-                    <span class="welcome-avatar" id="welcomeFoundAvatar" aria-hidden="true"></span>
-                    <span class="welcome-found-text">
-                      <span class="welcome-found-title">Welcome back, <strong id="welcomeFoundName"></strong></span>
-                      <span class="welcome-found-sub" id="welcomeFoundSub"></span>
-                    </span>
-                    <span class="welcome-check" aria-hidden="true">&#10003;</span>
+                  <span class="welcome-help" id="welcomeIdHelp">The Student ID your school gave you.</span>
+                  <div class="welcome-or" aria-hidden="true"><span>or</span></div>
+                  <div class="welcome-switch-row">
+                    <span>New to MIST?</span>
+                    <button type="button" class="btn welcome-switch-btn" id="welcomeToCreateBtn">Register</button>
                   </div>
-                  <div class="welcome-newname" id="welcomeNewNameBlock" hidden>
-                    <p class="welcome-newname-note" id="welcomeNewNameNote">First time on this PC. Enter your full name. You only do this once on each PC.</p>
-                    <label class="welcome-sublabel" for="welcomeNewNameInput">Full name</label>
-                    <input type="text" id="welcomeNewNameInput" class="form-input welcome-input" autocomplete="off" placeholder="e.g. Juan Dela Cruz" />
+                </div>
+                <div class="welcome-signin" id="welcomeCreatePanel" hidden>
+                  <p class="welcome-help welcome-lead">First time using MIST? Enter your details. You only do this once.</p>
+                  <label class="welcome-sublabel" for="welcomeNewNameInput">Full name</label>
+                  <input type="text" id="welcomeNewNameInput" class="form-input welcome-input" autocomplete="off" placeholder="e.g. Juan Dela Cruz" />
+                  <label class="welcome-sublabel" for="welcomeNewIdInput">Student ID</label>
+                  <input type="text" id="welcomeNewIdInput" class="form-input welcome-input font-mono" autocomplete="off" spellcheck="false" placeholder="e.g. MAR-2026-0142" aria-describedby="welcomeNewIdHelp" />
+                  <span class="welcome-help" id="welcomeNewIdHelp">The Student ID your school gave you.</span>
+                  <div class="welcome-switch-row welcome-switch-row-plain">
+                    <span>Already registered?</span>
+                    <button type="button" class="link-btn" id="welcomeToSigninBtn">Choose user</button>
                   </div>
                 </div>
               </section>
