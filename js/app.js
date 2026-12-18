@@ -72,7 +72,7 @@ import {
   attemptSlot,
   clearTraineeAttempt
 } from './persistenceManager.js';
-import { initPersistence, getStorageInfo, flushLocalStore } from './storage/persistenceBootstrap.js';
+import { initPersistence, getStorageInfo } from './storage/persistenceBootstrap.js';
 import { getBackupStatus, fetchServerBackupList } from './storage/serverBackupBridge.js';
 import { loadSettings, getSetting, setSetting } from './storage/settingsStore.js';
 import { hasInstructorPassword, checkInstructorPassword, passwordWaitSeconds } from './instructorPassword.js';
@@ -1080,43 +1080,6 @@ function startedAttemptRecords() {
   );
 }
 
-/**
- * Instructor: adds the attempts saved on another PC. `file` is the mist.db from that PC's MIST data
- * folder. The server reads it (read-only, checksums checked) and keeps a copy in this PC's backup;
- * here the records join this PC's own store, one attempt per trainee and exercise, as usual:
- *   - an attempt that is already here (same or newer) is left alone;
- *   - a submission made here is never replaced;
- *   - a submitted attempt from the other PC replaces an unfinished one here, never the reverse.
- */
-async function importResultsFromOtherPc(file) {
-  let res;
-  try {
-    res = await fetch('/api/backup/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: file
-    });
-  } catch {
-    throw new Error('MIST could not read that file. Try again.');
-  }
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.ok) throw new Error(data?.error || 'That file could not be imported.');
-  const records = Array.isArray(data.records) ? data.records : [];
-  const done = [
-    importSessionRecords(records.filter((r) => r.isSubmitted), { overwriteInProgress: true }),
-    importSessionRecords(records.filter((r) => !r.isSubmitted), { overwriteInProgress: false })
-  ];
-  const skipped = done.flatMap((d) => d.skipped);
-  await flushLocalStore().catch(() => {});
-  return {
-    found: data.found || 0,
-    imported: done.reduce((n, d) => n + d.imported, 0),
-    alreadyHere: skipped.filter((x) => x.reason === 'LOCAL_IS_NEWER_OR_SAME').length,
-    keptHere: skipped.filter((x) => /KEPT|IMMUTABLE/.test(x.reason)).length,
-    invalid: (data.invalid || 0) + skipped.filter((x) => x.reason === 'INVALID_OR_TAMPERED').length
-  };
-}
-
 function getInstructorResults() {
   const now = Date.now();
   return startedAttemptRecords()
@@ -1251,7 +1214,6 @@ function wireWelcomeScreen() {
     onOpenLibrary: () => openLibraryModal(null, { aboveWelcome: true }),
     onCreateScenario: () => openCreator(),
     getResults: getInstructorResults,
-    onImportResults: importResultsFromOtherPc,
     onOpenResult: openInstructorResult,
     onRetryResult: retryInstructorAttempt,
     onOpen: () => setWelcomeMapPadding(true),

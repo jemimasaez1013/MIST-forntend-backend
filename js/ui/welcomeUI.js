@@ -378,40 +378,6 @@ function rowHtml(r) {
 }
 
 /** "12 attempts added from mist.db. 3 were already here." (only the parts that apply) */
-function importSummary(fileName, r) {
-  const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-  if (!r.found) return `${fileName} has no attempts in it.`;
-  const parts = [
-    r.imported ? `${plural(r.imported, "attempt")} added from ${fileName}.` : `Nothing new in ${fileName}.`,
-  ];
-  if (r.alreadyHere) parts.push(`${plural(r.alreadyHere, "attempt was", "attempts were")} already here.`);
-  if (r.keptHere) parts.push(`${plural(r.keptHere, "attempt")} kept as saved on this PC.`);
-  if (r.invalid) parts.push(`${plural(r.invalid, "damaged or changed record")} skipped.`);
-  return parts.join(" ");
-}
-
-async function importResults(file) {
-  if (!file) return;
-  setManageError("");
-  const btn = $("manageImportBtn");
-  btn.disabled = true;
-  btn.textContent = "Importing…";
-  try {
-    const r = await cb.onImportResults(file);
-    results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
-    users = (await Promise.resolve(cb.getKnownTrainees?.()).catch(() => users)) || users;
-    confirming = null;
-    renderManage();
-    $("manageNote").textContent = importSummary(file.name, r);
-  } catch (err) {
-    setManageError(err?.message || "That file could not be imported.");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Import from another PC…";
-    $("manageImportFile").value = "";
-  }
-}
-
 function renderManage() {
   document.querySelectorAll(".manage-tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === manageTab)));
   $("manageResultCount").textContent = String(results.length);
@@ -420,13 +386,11 @@ function renderManage() {
   $("manageSearch").placeholder = MANAGE_PLACEHOLDER[manageTab];
   const filter = $("manageStatusFilter");
   if (filter) filter.hidden = manageTab !== "results";
-  const importBtn = $("manageImportBtn");
-  if (importBtn) importBtn.hidden = manageTab === "scenarios" || typeof cb.onImportResults !== "function";
   const createBtn = $("manageCreateBtn");
   if (createBtn) createBtn.hidden = manageTab !== "scenarios" || typeof cb.onCreateScenario !== "function";
   $("manageNote").textContent =
     manageTab === "results"
-      ? "Trainees can't see their scores. Students used other PCs? Import from another PC adds the results saved there (the mist.db file in that PC's MIST data folder). Open shows the route, score breakdown and debrief. Retry lets a trainee take the exercise again (the old attempt stays in Library → Backups)."
+      ? "Trainees can't see their scores. Open shows the route, score breakdown and debrief. Retry lets a trainee take the exercise again (the old attempt stays in Library → Backups)."
       : manageTab === "trainees"
         ? "Removing a trainee only hides them from the sign-in list. Their attempts and results are kept, and they come back if they sign in again."
         : "Create scenario builds a new exercise. Deleted scenarios go to the Library trash and can be restored from there. Built-in exercises can't be deleted.";
@@ -854,7 +818,6 @@ export async function showWelcome() {
  *   getResults() -> [{ slot, traineeName, traineeId, exerciseTitle, submittedAtMs, scoreText, passed }]
  *   onOpenResult(slot) -> Promise                show that attempt's results (instructor only)
  *   onRetryResult(slot) -> { traineeName, exerciseTitle }   clear that attempt so the trainee can start again
- *   onImportResults(file) -> { found, imported, alreadyHere, keptHere, invalid }   add another PC's mist.db
  *   onOpen(), onClose()
  */
 export function wireWelcome(callbacks = {}) {
@@ -948,8 +911,6 @@ export function wireWelcome(callbacks = {}) {
   $("manageLibraryBtn")?.addEventListener("click", () => {
     if (manageUnlocked && cb.onOpenLibrary?.() === false) setManageError("Enter the instructor password first.");
   });
-  $("manageImportBtn")?.addEventListener("click", () => $("manageImportFile").click());
-  $("manageImportFile")?.addEventListener("change", (e) => importResults(e.target.files?.[0]));
   $("manageStatusFilter")?.addEventListener("change", () => {
     confirming = null;
     renderManage();
