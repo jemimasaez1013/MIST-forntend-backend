@@ -9,25 +9,48 @@
 
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import readline from 'node:readline';
 import { createPasswordRecord, passwordProblem } from '../js/instructorPassword.js';
 
 const OUT_FILE = fileURLToPath(new URL('../js/data/instructorPassword.json', import.meta.url));
 
-/** Reads one line without showing what is typed. */
+/** Reads one line, showing a * for each character typed (never the characters themselves). */
 function askHidden(question) {
   return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    let muted = false;
-    rl._writeToOutput = (s) => {
-      if (!muted) process.stdout.write(s);
+    const input = process.stdin;
+    process.stdout.write(question);
+    let value = '';
+    input.setRawMode(true);
+    input.resume();
+    input.setEncoding('utf8');
+    const onData = (chunk) => {
+      for (const ch of chunk) {
+        if (ch === '\r' || ch === '\n') {
+          input.setRawMode(false);
+          input.pause();
+          input.removeListener('data', onData);
+          process.stdout.write('\n');
+          resolve(value);
+          return;
+        }
+        if (ch === '\u0003') {
+          // Ctrl+C: stop without saving
+          input.setRawMode(false);
+          process.stdout.write('\nStopped. Nothing was saved.\n');
+          process.exit(130);
+        }
+        if (ch === '\u007f' || ch === '\b') {
+          if (value.length > 0) {
+            value = value.slice(0, -1);
+            process.stdout.write('\b \b');
+          }
+          continue;
+        }
+        if (ch < ' ') continue; // other control keys (arrows etc.) are ignored
+        value += ch;
+        process.stdout.write('*');
+      }
     };
-    rl.question(question, (answer) => {
-      rl.close();
-      process.stdout.write('\n');
-      resolve(answer);
-    });
-    muted = true;
+    input.on('data', onData);
   });
 }
 
@@ -37,7 +60,7 @@ async function main() {
     process.exit(1);
   }
   console.log('MIST: set the instructor password (the same on every PC).');
-  console.log('Use at least 6 characters. Typing is hidden.\n');
+  console.log('Use at least 6 characters. Each character shows as *. Press Enter when done.\n');
   for (;;) {
     const first = await askHidden('New instructor password: ');
     const problem = passwordProblem(first);
