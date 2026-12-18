@@ -1,7 +1,7 @@
 /**
  * js/assessmentManager.js
  * Assessment lifecycle manager: authoritative wall-clock exam timer, submission locking,
- * immutable route snapshot recording, GPX/rubric/report payload generation, and
+ * immutable route snapshot recording, rubric/report/CSV payload generation, and
  * debrief acknowledgment persistence. Presentation lives in js/ui/assessmentUI.js.
  */
 
@@ -18,7 +18,6 @@ import {
   computeChartFingerprint,
   getAuthoritativeSafetyConfig,
   showToast,
-  escapeHtml,
   formatMaritimeLat,
   formatMaritimeLon
 } from './state.js';
@@ -527,146 +526,6 @@ export function exportRubricJSON() {
   showToast('Instructor rubric exported as .JSON', 'success');
 }
 
-export function buildGpxPayload() {
-  const waypoints = (isRouteLocked(State) && State.session?.submittedRouteSnapshot?.waypoints)
-    ? State.session.submittedRouteSnapshot.waypoints
-    : State.waypoints;
-
-  if (!waypoints || waypoints.length === 0) {
-    return null;
-  }
-
-  let gpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MIST Voyage Planning System" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata>
-    <name>Voyage Plan - ${escapeHtml(State.vessel.name)}</name>
-    <desc>Scenario: ${escapeHtml(State.currentScenario.title)}</desc>
-    <time>${new Date().toISOString()}</time>
-  </metadata>
-  <rte>
-    <name>${escapeHtml(State.currentScenario.scenarioId || 'BASE-CHART-PLAN')}</name>
-`;
-
-  waypoints.forEach((wp) => {
-    gpx += `    <rtept lat="${Number(wp.lat).toFixed(6)}" lon="${Number(wp.lon).toFixed(6)}">
-      <name>${escapeHtml(wp.name)}</name>
-      <desc>Leg Speed: ${escapeHtml(wp.speed)} kts, XTE Port: ${escapeHtml(wp.xtePort)} NM, XTE Stbd: ${escapeHtml(wp.xteStbd)} NM</desc>
-      <extensions>
-        <speed>${escapeHtml(wp.speed)}</speed>
-        <xte_port>${escapeHtml(wp.xtePort)}</xte_port>
-        <xte_stbd>${escapeHtml(wp.xteStbd)}</xte_stbd>
-      </extensions>
-    </rtept>
-`;
-  });
-
-  gpx += `  </rte>
-</gpx>`;
-
-  const filename = `passage_plan_${State.vessel.name.toLowerCase().replace(/[^a-z0-9]/g, '_')}.gpx`;
-  return { gpx, filename };
-}
-
-export function exportGPX() {
-  const payload = buildGpxPayload();
-  if (!payload) {
-    showToast('Cannot export empty route. Add waypoints first.', 'warning');
-    return;
-  }
-
-  downloadTextFileUI(payload.gpx, 'application/gpx+xml', payload.filename);
-  showToast('Nautical route exported as standard .GPX file', 'success');
-}
-
-/**
- * The route as an RTZ file (IEC 61174 Annex S, RTZ 1.0), the route exchange format ECDIS and
- * bridge simulators read. MIST keeps speed and XTE on the leg LEAVING each waypoint; RTZ puts a
- * leg's data on the waypoint the leg ENDS at, so waypoint k carries the values of MIST waypoint k-1
- * and the first waypoint has no leg. Planned speeds go in the schedule. No dates or times: a MIST
- * exercise has a departure time but no date.
- */
-export function buildRtzPayload() {
-  const waypoints = (isRouteLocked(State) && State.session?.submittedRouteSnapshot?.waypoints)
-    ? State.session.submittedRouteSnapshot.waypoints
-    : State.waypoints;
-  if (!waypoints || waypoints.length === 0) return null;
-
-  const x = (v) => escapeHtml(v);
-  const num = (v, digits) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n.toFixed(digits) : null;
-  };
-  const inScenario = Boolean(State.currentScenario?.isLoaded);
-  // free plotting has placeholder names ("NO SCENARIO LOADED"): use plain ones instead
-  const vesselName = inScenario && State.vessel?.name ? State.vessel.name : 'MIST TRAINING VESSEL';
-  const routeName = inScenario
-    ? `${State.currentScenario.scenarioId || 'MIST'} ${vesselName}`
-    : 'MIST free plotting route';
-  const safetyDepth = num(getAuthoritativeSafetyConfig(State)?.safetyDepth, 1);
-  const draft = num(State.vessel?.draft, 1);
-  const legAttrs = (from) => {
-    const a = [];
-    const stbd = num(from.xteStbd, 3);
-    const port = num(from.xtePort, 3);
-    if (stbd !== null) a.push(`starboardXTD="${stbd}"`);
-    if (port !== null) a.push(`portsideXTD="${port}"`);
-    if (safetyDepth !== null) a.push(`safetyDepth="${safetyDepth}"`);
-    if (draft !== null) a.push(`draughtForward="${draft}" draughtAft="${draft}"`);
-    a.push('geometryType="Loxodrome"');
-    return a.join(' ');
-  };
-
-  const wpXml = waypoints
-    .map((wp, k) => {
-      const lat = num(wp.lat, 6);
-      const lon = num(wp.lon, 6);
-      const leg = k > 0 ? `\n      <leg ${legAttrs(waypoints[k - 1])}/>` : '';
-      return `    <waypoint id="${k + 1}" name="${x(wp.name || `WP ${String(k + 1).padStart(2, '0')}`)}">
-      <position lat="${lat}" lon="${lon}"/>${leg}
-    </waypoint>`;
-    })
-    .join('\n');
-
-  // planned speed of the leg arriving at each waypoint (the first: the speed it leaves at)
-  const speedOf = (k) => num(waypoints[Math.max(0, k - 1)]?.speed ?? State.vessel?.serviceSpeed, 1);
-  const schedXml = waypoints
-    .map((wp, k) => {
-      const sp = speedOf(k);
-      return `        <scheduleElement waypointId="${k + 1}"${sp !== null ? ` speed="${sp}"` : ''}/>`;
-    })
-    .join('\n');
-
-  const rtz = `<?xml version="1.0" encoding="UTF-8"?>
-<route version="1.0" xmlns="http://www.cirm.org/RTZ/1/0">
-  <routeInfo routeName="${x(routeName)}" routeAuthor="MIST Maritime Interactive Simulation Training" routeStatus="Training plan - not for navigation" vesselName="${x(vesselName)}"${inScenario && State.currentScenario?.title ? ` vesselVoyage="${x(State.currentScenario.title)}"` : ''}/>
-  <waypoints>
-${wpXml}
-  </waypoints>
-  <schedules>
-    <schedule id="1" name="Planned speeds">
-      <calculated>
-${schedXml}
-      </calculated>
-    </schedule>
-  </schedules>
-</route>
-`;
-  const filename = inScenario
-    ? `passage_plan_${vesselName.toLowerCase().replace(/[^a-z0-9]/g, '_')}.rtz`
-    : 'passage_plan_free_plotting.rtz';
-  return { rtz, filename };
-}
-
-export function exportRTZ() {
-  const payload = buildRtzPayload();
-  if (!payload) {
-    showToast('Cannot export empty route. Add waypoints first.', 'warning');
-    return;
-  }
-  downloadTextFileUI(payload.rtz, 'application/xml', payload.filename);
-  showToast('Route exported as .RTZ for ECDIS and bridge simulators', 'success');
-}
-
 /** One CSV cell: quoted when needed; text that Excel would run as a formula is made plain text. */
 function csvCell(value) {
   if (value === null || value === undefined) return '';
@@ -831,8 +690,6 @@ export function saveDebriefAcknowledgment() {
 export function wireExportAndAssessmentEvents() {
   wireAssessmentUIEvents({
     onConfirmSubmit: () => submitAssessment({ autoExpired: false }),
-    onExportGpx: exportGPX,
-    onExportRtz: exportRTZ,
     onExportCsv: exportCSV,
     onOpenReport: () => openPrintableReport(),
     onOpenSubmitConfirm: openSubmitConfirmModal,

@@ -483,6 +483,7 @@ function resetForm() {
 }
 
 export async function openCreator() {
+  if (typeof cb.canOpen === "function" && !cb.canOpen()) return false; // instructors only
   resetForm();
   $("welcomeScreen")?.classList.add("is-creating"); // side layout: the live map is needed for picking
   $("welcomeMainView").hidden = true;
@@ -536,13 +537,12 @@ export function closeCreator({ savedId = null, savedTitle = "" } = {}) {
  *   getMap(), listCharts() -> [{value,label}], listRubrics() -> [{value,label}],
  *   getChart(value) -> FeatureCollection, getRubric(value) -> rubric,
  *   previewChart(chart), save(pkg, fileName) -> library item,
- *   onOpen(), onClose({ savedId, savedTitle })
+ *   onOpen(), onClose({ savedId, savedTitle }), canOpen() -> boolean (instructor PIN entered)
  */
 export function wireScenarioCreator(callbacks = {}) {
   cb = callbacks;
   if (typeof document === "undefined" || !$("welcomeCreateView")) return;
 
-  $("welcomeCreateBtn")?.addEventListener("click", openCreator);
   $("createBackBtn").addEventListener("click", () => {
     const started = val("createTitle") || points.start || points.dest || val("createVesselName");
     if (started && !window.confirm("Discard this new scenario?")) return;

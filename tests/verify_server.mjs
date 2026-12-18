@@ -337,6 +337,58 @@ try {
     assert.equal(isSessionStoreKey(`${PersistenceConstants.SESSION_PREFIX}X::bak`), true);
     assert.equal(isSessionStoreKey('mist_settings_v1'), false); // settings stay in localStorage
   });
+
+  await test('S10. Import from another PC: its mist.db is read, checked, backed up and merged', async () => {
+    // "PC 2": its own MIST with its own data folder, where a trainee submits an attempt
+    const pc2Dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mist-pc2-'));
+    const pc2 = await startMistServer({ port: 0, dataDir: pc2Dir, logger: silentLogger });
+    setStorageAdapter(createCachedStorage(createMemoryBackend()));
+    loadEstiMar0065Preset();
+    State.candidate = { traineeName: 'Ana Santos', studentId: 'PC2-0001' };
+    const t0 = Date.now() - 60_000;
+    startAssessmentTimer({ forceStart: true, nowMs: t0 });
+    addWaypoint(36.05, -5.18);
+    addWaypoint(36.02, -5.45);
+    assert.equal(submitAssessment({ nowMs: t0 + 30_000 }).ok, true);
+    const pc2Rec = loadSessionRecord(State.currentScenario.scenarioId, State.candidate);
+    const sent = await fetch(pc2.url + '/api/backup/sessions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ record: pc2Rec })
+    });
+    assert.equal(sent.status, 200);
+    await pc2.close(); // MIST closed on PC 2, then its mist.db is copied
+    const bytes = fs.readFileSync(path.join(pc2Dir, 'mist.db'));
+    fs.rmSync(pc2Dir, { recursive: true, force: true });
+
+    const post = (body) => fetch(srv.url + '/api/backup/import', {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body
+    });
+    // not a database at all
+    const bad = await post(Buffer.from('hello, this is not a database'));
+    assert.equal(bad.status, 422);
+    assert.equal((await bad.json()).code, 'NOT_SQLITE');
+
+    // the real file: one valid record, now also in this PC's backup
+    const res = await post(bytes);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.found, 1);
+    assert.equal(json.invalid, 0);
+    assert.equal(json.savedToBackup, 1);
+    assert.equal(json.records[0].candidate.studentId, 'PC2-0001');
+    assert.equal(json.records[0].isSubmitted, true);
+    const list = (await call('GET', '/api/backup/sessions')).json.items;
+    assert.ok(list.some((i) => i.studentId === 'PC2-0001' && i.isSubmitted));
+
+    // the instructor's PC: the attempt joins its store once; importing again adds nothing
+    setStorageAdapter(createCachedStorage(createMemoryBackend()));
+    assert.equal(importSessionRecords(json.records, { overwriteInProgress: true }).imported, 1);
+    assert.equal(loadSessionRecord(pc2Rec.scenarioId, pc2Rec.candidate).isSubmitted, true);
+    const again = importSessionRecords(json.records, { overwriteInProgress: true });
+    assert.equal(again.imported, 0);
+    assert.equal(again.skipped[0].reason, 'LOCAL_IS_NEWER_OR_SAME');
+    const twice = await (await post(bytes)).json();
+    assert.equal(twice.savedToBackup, 0, 'the backup already has it');
+  });
 } finally {
   setStorageAdapter(null);
   await srv.close();

@@ -425,16 +425,27 @@ async function handleAction(btn) {
 // Public
 // ---------------------------------------------------------------------------
 
-export function openLibraryModal(tab = null) {
+/**
+ * Instructors only: refused unless callbacks.canOpen() says the instructor PIN was entered (rubrics are
+ * answer keys and Backups holds every trainee's attempts). `aboveWelcome` stacks it over the welcome
+ * screen, where Manage opens it.
+ */
+export function openLibraryModal(tab = null, { aboveWelcome = false } = {}) {
   const modal = document.getElementById("libraryModal");
-  if (!modal) return;
+  if (!modal) return false;
+  if (typeof callbacks.canOpen === "function" && !callbacks.canOpen()) return false;
   if (tab && TABS.includes(tab)) activeTab = tab;
+  modal.classList.toggle("above-welcome", Boolean(aboveWelcome));
   modal.classList.add("active");
   render();
+  return true;
 }
 
 export function closeLibraryModal() {
-  document.getElementById("libraryModal")?.classList.remove("active");
+  const modal = document.getElementById("libraryModal");
+  if (!modal?.classList.contains("active")) return;
+  modal.classList.remove("active", "above-welcome");
+  callbacks.onClose?.();
 }
 
 export function isLibraryOpen() {
@@ -443,6 +454,8 @@ export function isLibraryOpen() {
 
 /**
  * @param {object} cbs
+ *   canOpen() -> boolean                      instructor PIN entered (the library is instructor-only)
+ *   onClose()                                 the modal was closed
  *   onLoad(kind, content, title) -> boolean   apply an item to the app
  *   getCurrent(kind) -> { content, fileName } | { reason }
  *   buildSessionBackup() -> backup document

@@ -13,6 +13,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getSetting, setSetting } from '../js/storage/settingsStore.js';
+import {
+  hasInstructorPin,
+  hasRecoveryCode,
+  setInstructorPin,
+  checkInstructorPin,
+  resetInstructorPin,
+  addRecoveryCodeIfMissing,
+  normalizeRecoveryCode
+} from '../js/instructorPin.js';
 import { s57ToMistChart, encFileToMistCharts } from '../js/enc/s57Reader.js';
 import { buildTestCell, buildTestZip } from './s57TestCell.mjs';
 import * as turf from '@turf/turf';
@@ -80,7 +89,6 @@ import {
   hasInstructorResultsAccess,
   openResultsForInstructor,
   buildPrintableReportData,
-  buildRtzPayload,
   buildCsvPayload
 } from '../js/assessmentManager.js';
 import {
@@ -1046,43 +1054,10 @@ runTest('14. Safety check with the browser turf bundle: no false land/shoal find
   }
 });
 
-// 15. RTZ export (IEC 61174 Annex S): waypoints, the leg data shifted onto the waypoint the leg
-// ends at, planned speeds in the schedule, and XML-safe names
-runTest('15. RTZ route export: waypoints, per-leg XTE on the arriving waypoint, speeds, escaping', () => {
-  assert.equal(buildRtzPayload(), null, 'no route, no file');
-  State.currentScenario = { ...State.currentScenario, isLoaded: true, scenarioId: 'TEST-01', title: 'Test passage' };
-  State.vessel = { ...State.vessel, name: 'M/V TEST <A&B>', draft: 7 };
-  State.waypoints = [
-    { id: 'r0', name: 'WP 01', lat: 37.787, lon: -122.364, speed: 6, xtePort: 0.05, xteStbd: 0.04 },
-    { id: 'r1', name: 'WP "02"', lat: 37.8022, lon: -122.3591, speed: 8, xtePort: 0.03, xteStbd: 0.03 },
-    { id: 'r2', name: 'WP 03', lat: 37.7928, lon: -122.2892, speed: 8, xtePort: 0.1, xteStbd: 0.1 },
-  ];
-  const { rtz, filename } = buildRtzPayload();
-  assert.match(filename, /^passage_plan_m_v_test__a_b_\.rtz$/);
-  assert.match(rtz, /<route version="1\.0" xmlns="http:\/\/www\.cirm\.org\/RTZ\/1\/0">/);
-  assert.match(rtz, /vesselName="M\/V TEST &lt;A&amp;B&gt;"/);
-  const wps = [...rtz.matchAll(/<waypoint id="(\d+)" name="([^"]*)">([\s\S]*?)<\/waypoint>/g)];
-  assert.equal(wps.length, 3);
-  assert.equal(wps[1][2], 'WP &quot;02&quot;');
-  assert.match(wps[0][3], /<position lat="37\.787000" lon="-122\.364000"\/>/);
-  assert.ok(!/<leg/.test(wps[0][3]), 'the first waypoint has no leg');
-  // leg WP 01 -> WP 02 uses WP 01's XTE (stbd 0.04, port 0.05); leg WP 02 -> WP 03 uses WP 02's
-  assert.match(wps[1][3], /<leg starboardXTD="0\.040" portsideXTD="0\.050"[^>]*draughtForward="7\.0"[^>]*geometryType="Loxodrome"\/>/);
-  assert.match(wps[2][3], /<leg starboardXTD="0\.030" portsideXTD="0\.030"/);
-  const speeds = [...rtz.matchAll(/<scheduleElement waypointId="(\d+)" speed="([\d.]+)"\/>/g)].map(m => m[2]);
-  assert.deepEqual(speeds, ['6.0', '6.0', '8.0']);
-  assert.ok(rtz.trim().endsWith('</route>'));
-  // free plotting: plain names instead of the "NO SCENARIO LOADED" placeholders
-  State.currentScenario = { ...State.currentScenario, isLoaded: false };
-  const free = buildRtzPayload();
-  assert.equal(free.filename, 'passage_plan_free_plotting.rtz');
-  assert.match(free.rtz, /routeName="MIST free plotting route"[^>]*vesselName="MIST TRAINING VESSEL"\/>/);
-});
-
-// 16. Passage appraisal (Appraisal tab): only known sections are kept, it is saved and restored
+// 15. Passage appraisal (Appraisal tab): only known sections are kept, it is saved and restored
 // with the attempt, frozen in the submission, cleared for a new attempt, and scored only by an
 // optional "appraisal_completed" rubric item
-runTest('16. Passage appraisal: saved with the attempt, locked on submit, optional rubric points', () => {
+runTest('15. Passage appraisal: saved with the attempt, locked on submit, optional rubric points', () => {
   const total = APPRAISAL_SECTIONS.length;
   assert.equal(total, 7);
   const n = normalizeAppraisal({ sections: { charts: 'BA 45', hazards: '-', tides: 42, bogus: 'x' }, updatedAtMs: 'soon' });
@@ -1133,9 +1108,9 @@ runTest('16. Passage appraisal: saved with the attempt, locked on submit, option
   assert.equal(score(filled(1), custom).awarded, 0);
 });
 
-// 17. CSV / Excel export: heading lines, one row per waypoint with the leg leaving it,
+// 16. CSV / Excel export: heading lines, one row per waypoint with the leg leaving it,
 // quoting, formula-safe text, and the byte-order mark Excel needs for the degree sign
-runTest('17. CSV export: waypoint table for Excel, legs, quoting, formula-safe names', () => {
+runTest('16. CSV export: waypoint table for Excel, legs, quoting, formula-safe names', () => {
   assert.equal(buildCsvPayload(), null, 'no route, no file');
   State.currentScenario = { ...State.currentScenario, isLoaded: true, scenarioId: 'TEST-01', title: 'Test, "quoted" passage', departureTime: '08:30' };
   State.vessel = { ...State.vessel, name: 'M/V TEST', draft: 7, serviceSpeed: 8 };
@@ -1175,6 +1150,65 @@ runTest('17. CSV export: waypoint table for Excel, legs, quoting, formula-safe n
   const free = buildCsvPayload();
   assert.equal(free.filename, 'passage_plan_free_plotting.csv');
   assert.ok(free.csv.includes('Passage plan,Free plotting\r\n'));
+});
+
+// 17. Instructor area: PIN with a one-time recovery code; library and Create scenario only in Manage
+async function runAsyncTest(name, fn) {
+  memStorage._clear();
+  resetInMemoryState();
+  await fn();
+  passedCount++;
+  console.log(`PASS: ${name}`);
+}
+
+await runAsyncTest('17. Instructor PIN: recovery code resets a forgotten PIN; instructor tools only in Manage', async () => {
+  // (suite 11 left a PIN without a recovery code in the settings: setting a new PIN replaces it)
+  const code = await setInstructorPin('2468');
+  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/, 'code is easy to write down');
+  assert.ok(!/[01OIL]/.test(code), 'no look-alike characters');
+  assert.equal(hasInstructorPin(), true);
+  assert.equal(hasRecoveryCode(), true);
+  const saved = JSON.stringify(getSetting('instructorPin'));
+  assert.ok(!saved.includes('2468') && !saved.includes(normalizeRecoveryCode(code)), 'only hashes are stored');
+  assert.equal(await checkInstructorPin('2468'), true);
+  assert.equal(await checkInstructorPin('1357'), false);
+
+  await assert.rejects(resetInstructorPin('AAAA-BBBB-CCCC', '9999'), /not correct/);
+  await assert.rejects(resetInstructorPin(code, '12'), /4 to 12 digits/);
+  assert.equal(await checkInstructorPin('2468'), true, 'a failed reset keeps the old PIN');
+
+  // typed back in lower case with spaces still works
+  const next = await resetInstructorPin(code.toLowerCase().replace(/-/g, ' '), '9753');
+  assert.notEqual(next, code);
+  assert.equal(await checkInstructorPin('9753'), true);
+  assert.equal(await checkInstructorPin('2468'), false);
+  await assert.rejects(resetInstructorPin(code, '1111'), /not correct/, 'each recovery code works once');
+  assert.equal(await checkInstructorPin('9753'), true);
+
+  // a PIN saved before recovery codes existed: no reset yet, a code after the next correct PIN
+  const legacySalt = 'ab'.repeat(16);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`mist-instructor-pin|${legacySalt}|4321`));
+  const legacyHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  assert.equal(setSetting('instructorPin', { salt: legacySalt, hash: legacyHash }), true);
+  assert.equal(hasRecoveryCode(), false);
+  assert.equal(await checkInstructorPin('4321'), true, 'existing PINs keep working');
+  await assert.rejects(resetInstructorPin('AAAA-BBBB-CCCC', '5555'), /no recovery code/);
+  assert.equal(await addRecoveryCodeIfMissing('0000'), null, 'a wrong PIN adds nothing');
+  const added = await addRecoveryCodeIfMissing('4321');
+  assert.match(added, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  assert.equal(await checkInstructorPin('4321'), true);
+  assert.equal(await addRecoveryCodeIfMissing('4321'), null, 'only once');
+
+  // Trainees no longer see the library or Create scenario: both live in Manage (behind the PIN)
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('id="toolLibrary"'), 'no JSON Library button in the toolbar');
+  assert.ok(!html.includes('id="welcomeCreateBtn"'), 'no Create scenario on the trainee exercise step');
+  const manage = html.slice(html.indexOf('id="welcomeManageView"'), html.indexOf('id="welcomeCreateView"'));
+  assert.ok(manage.includes('id="manageLibraryBtn"') && manage.includes('id="manageCreateBtn"'), 'both are in Manage');
+  const lib = readFileSync(new URL('../js/ui/libraryUI.js', import.meta.url), 'utf8');
+  assert.ok(lib.includes('if (typeof callbacks.canOpen === "function" && !callbacks.canOpen()) return false;'), 'the library refuses without the PIN');
+  const creator = readFileSync(new URL('../js/ui/scenarioCreatorUI.js', import.meta.url), 'utf8');
+  assert.ok(creator.includes('if (typeof cb.canOpen === "function" && !cb.canOpen()) return false;'), 'Create scenario refuses without the PIN');
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

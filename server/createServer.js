@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLibraryStore, LibraryError } from "./libraryStore.js";
-import { createBackupStore } from "./backupStore.js";
+import { createBackupStore, readSessionsFromDbBytes } from "./backupStore.js";
 import { LIBRARY_KINDS, LIBRARY_MAX_BYTES } from "../js/libraryValidation.js";
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -223,6 +223,33 @@ export async function createMistApp({
     const result = backup.save(req.body?.record);
     res.status(result.status).json(result);
   }));
+
+  // Instructor: gather results from another PC. The body is that PC's mist.db file; its valid
+  // records are added to this PC's backup and returned so the app can add them to its own store.
+  api.post(
+    "/backup/import",
+    requireLocalWriter,
+    express.raw({ type: "application/octet-stream", limit: "512mb" }),
+    (req, res) => {
+      let parsed;
+      try {
+        parsed = readSessionsFromDbBytes(req.body);
+      } catch (err) {
+        const status = err?.code === "BACKUP_DISABLED" ? 503 : 422;
+        return res.status(status).json({ ok: false, code: err?.code || "IMPORT_FAILED", error: err?.message || "Import failed." });
+      }
+      let savedToBackup = 0;
+      for (const rec of parsed.records) {
+        try {
+          const r = backup.save(rec);
+          if (r.ok && !r.stale && !r.unchanged) savedToBackup += 1;
+        } catch (err) {
+          logger.warn?.("MIST import: could not back up a record:", err?.message || err);
+        }
+      }
+      res.json({ ok: true, found: parsed.found, invalid: parsed.invalid, savedToBackup, records: parsed.records });
+    }
+  );
 
   // Malformed JSON / oversized bodies from express.json()
   api.use((err, _req, res, _next) => {

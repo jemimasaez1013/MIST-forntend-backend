@@ -10,7 +10,7 @@ This document explains how the **MIST (Maritime Interactive Simulation Training)
 
 The application simulates the **Appraisal** and **Planning** phases of a shipboard ECDIS / OpenCPN voyage planning workflow aligned with **IMO Resolution A.893(21)** and **STCW Code Section A-VIII/2**:
 
-- **Included:** Bathymetric safety-depth evaluation, Under-Keel Clearance (UKC) calculation, berth-to-berth waypoint plotting, asymmetric Cross-Track Error (XTE) safety corridors, No-Go area delineation, EBL/VRM distance & bearing measurement, Parallel Index (PI) clearing lines, S-57 layer & object inspection, 9-point spatial hazard validation, atomic offline session recovery & immutable submission locking, GPX 1.1 export, and printable IMO passage plan reports.
+- **Included:** Bathymetric safety-depth evaluation, Under-Keel Clearance (UKC) calculation, berth-to-berth waypoint plotting, asymmetric Cross-Track Error (XTE) safety corridors, No-Go area delineation, EBL/VRM distance & bearing measurement, Parallel Index (PI) clearing lines, S-57 layer & object inspection, 9-point spatial hazard validation, atomic offline session recovery & immutable submission locking, CSV (Excel) waypoint table export, and printable IMO passage plan reports.
 - **Excluded by design:** Live Execution/Monitoring simulation (no radar target tracking, AIS streaming, GPS own-ship motion, or dynamic maneuvering physics).
 - **Offline Trust & Clock Limitation:** MIST runs strictly offline in browser/Electron environments. Authoritative exam timing uses client wall-clock timestamps (`startedAtMs`, `deadlineAtMs`) with in-app pause/reset prevention, surviving reload and sleep; however, without a remote server authority, a user with local OS clock or DevTools access can still adjust client system time.
 
@@ -35,7 +35,7 @@ js/
 ├── scheduleManager.js        (Consolidated commitRouteEdit pipeline, computePassage, table UI)
 ├── validationEngine.js       (9-point Turf.js spatial hazard engine + Safety Drawer rendering)
 ├── scenarioManager.js        (Scenario import/preset, restoreSessionRecord, map constraints)
-├── assessmentManager.js      (Wall-clock timer, submission locking, GPX/rubric/report payloads, debrief persistence)
+├── assessmentManager.js      (Wall-clock timer, submission locking, CSV/rubric/report payloads, debrief persistence)
 ├── app.js                    (Composition root, interaction dispatcher, centralized callback & UI wiring)
 ├── ui/
 │   ├── toastUI.js            (#toast-container renderer wired into state.js via setToastHandler)
@@ -76,7 +76,7 @@ The operational workflow preserves the strict lifecycle: **Import JSON → Valid
    - `computeSpatialValidation()` evaluates Geometry, Start/Destination Limits, Mandatory Gates, Landmass Clearance, Safe Depth, Isolated Dangers, XTE Encroachment, TSS Rule 10 & No-Go Zones, and Course Alterations (`> 75°`), plus any declarative navigation rules on the active rubric via `evaluateDeclarativeNavRules()`.
 5. **Submission, Locking & Maritime Reports (`js/assessmentManager.js`, `js/ui/assessmentUI.js`, `js/evaluationEngine.js`):**
    - Manual submission or wall-clock expiry (`nowMs >= deadlineAtMs`, even with `< 2` waypoints) executes `submitAssessment()`, capturing an immutable `submittedRouteSnapshot`, computing a structured `AssessmentResult` in `evaluationEngine.js`, locking all core mutation entry points (`isRouteLocked(State) === true`), syncing lock chrome via `syncSubmissionLockDOM()`, and persisting atomically via `recordFinalizedSubmission()` (blocking duplicate submissions).
-   - `assessmentManager.js` builds structured payloads (`buildSubmitConfirmSummary`, `buildPrintableReportData`, `buildGpxPayload`, `recordDebriefAcknowledgment`), while `js/ui/assessmentUI.js` renders the submission modal, assessment results/rubric breakdown (`renderAssessmentModalUI`), debriefing acknowledgment controls, IMO A.893(21) printable report (`renderPrintableReportModalUI`), and client `.GPX`/`.JSON` file downloads (`downloadTextFileUI`) without scraping DOM elements.
+   - `assessmentManager.js` builds structured payloads (`buildSubmitConfirmSummary`, `buildPrintableReportData`, `buildCsvPayload`, `recordDebriefAcknowledgment`), while `js/ui/assessmentUI.js` renders the submission modal, assessment results/rubric breakdown (`renderAssessmentModalUI`), debriefing acknowledgment controls, IMO A.893(21) printable report (`renderPrintableReportModalUI`), and client `.CSV`/`.JSON` file downloads (`downloadTextFileUI`) without scraping DOM elements.
 
 ---
 

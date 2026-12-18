@@ -15,6 +15,7 @@
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { isValidSessionRecord } from "../js/persistenceManager.js";
 
@@ -215,6 +216,58 @@ export function createBackupStore(dataDir, { logger = console } = {}) {
       }
     },
   };
+}
+
+const SQLITE_HEADER = "SQLite format 3\u0000";
+
+/**
+ * Reads the session records out of ANOTHER MIST's backup database (a mist.db copied from another
+ * PC), read-only, so an instructor can gather every PC's results in one place. Only records that
+ * pass the same checksum validation as the app are returned.
+ * @param {Buffer} bytes  the file's contents
+ * @returns {{ records: object[], found: number, invalid: number }}
+ * @throws {Error & { code: string }} NOT_SQLITE | NOT_MIST_DB | BACKUP_DISABLED
+ */
+export function readSessionsFromDbBytes(bytes) {
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  if (!isSqliteAvailable()) throw fail("BACKUP_DISABLED", "SQLite is not available in this MIST.");
+  if (!Buffer.isBuffer(bytes) || bytes.length < 100 || bytes.subarray(0, 16).toString("latin1") !== SQLITE_HEADER) {
+    throw fail("NOT_SQLITE", "That file is not a MIST database (mist.db).");
+  }
+  // node:sqlite opens files, not buffers: a private temporary copy, removed afterwards
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mist-import-"));
+  const file = path.join(dir, "import.db");
+  let db = null;
+  try {
+    fs.writeFileSync(file, bytes);
+    db = new sqliteModule.DatabaseSync(file, { readOnly: true });
+    const hasTable = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").get();
+    if (!hasTable) throw fail("NOT_MIST_DB", "That database has no MIST results in it.");
+    const rows = db.prepare("SELECT record_json FROM sessions").all();
+    const records = [];
+    let invalid = 0;
+    for (const row of rows) {
+      let rec = null;
+      try {
+        rec = JSON.parse(row.record_json);
+      } catch {
+        /* counted below */
+      }
+      if (rec && isValidSessionRecord(rec)) records.push(rec);
+      else invalid += 1;
+    }
+    return { records, found: rows.length, invalid };
+  } catch (err) {
+    if (err?.code === "NOT_MIST_DB" || err?.code === "NOT_SQLITE") throw err;
+    throw fail("NOT_MIST_DB", "That file could not be read as a MIST database.");
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* ignore */
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function createDisabledStore(reason) {

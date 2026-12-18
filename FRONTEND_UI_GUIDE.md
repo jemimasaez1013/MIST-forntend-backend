@@ -156,7 +156,7 @@ Width `456px` (`max-width: 48vw`), collapsed on initial load (`class="collapsed"
 | **Briefing** | `#tabBriefing` | Trainee Name/ID inputs (`#scenTraineeNameInput`, `#scenStudentIdInput`), `.json` drag-and-drop `#scenarioDropzone`, `Load Practice: ESTI-MAR 0065` (`#loadPracticeEstiMarBtn`), template download, `#briefingDetailsWrapper` vessel/instructions cards, `#briefingStartTimerBtn`, `#clearScenarioBtn`, and `<details>` GeoJSON chart uploader. |
 | **Schedule** | `#tabSchedule` | 3-metric `.summary-banner` (`#totalDistVal`, `#totalTimeVal`, `#finalEtaVal`), `#selectedWpInfoPanel` inspector card, editable `#passageTable` (`#passageTableBody` with inline Name, Lat/Lon, Speed, Port/Stbd XTE, ↑/↓ resequence, and delete), `#reverseRouteBtn`, and `#addWpManualBtn`. |
 | **Route Review** | `#tabSafety` | `#safetyStatusTitle` / `#safetyStatusSubtitle`, `#runSafetyCheckBtn`, 3×3 `#safetyMatrixCompact` 9-check status chips (`.passed`, `.warning`, `.failed`), `#safetyFilterControl` (`All` / `Critical` / `Warning`), and clickable `#safetyAlertsList` alert cards that pan/fly the chart to the hazard. |
-| **Export & Submit** | `#tabExport` | `.GPX` download card (`#exportGpxBtn`), IMO A.893(21) printable report card (`#exportReportBtn`), and Practical Assessment Submission card (`#submitAssessmentBtn`, `#viewResultsBtn`). |
+| **Export & Submit** | `#tabExport` | IMO A.893(21) printable report card (`#exportReportBtn`), waypoint table CSV download (`#exportCsvBtn`), and Practical Assessment Submission card (`#submitAssessmentBtn`, `#viewResultsBtn`). |
 
 ---
 
@@ -175,7 +175,7 @@ All dialogs share `.modal-overlay` + `.modal-box` (toggled with `.active`):
 5. **Submission Confirmation (`#submitConfirmModal`):**
    - Pre-submission summary showing waypoint count, total distance, transit time, and active safety alert count before locking the route.
 6. **Practical Assessment Results & Spatial Debrief (`#assessmentModal`):**
-   - Score circle / raw findings header (`#assessmentScoreSection`), 9-Point Spatial Hydrographic Validation Matrix (`#assessmentMatrixTable`), optional Rubric Deductions breakdown (`#assessmentRubricDetailsContainer`), itemized findings (`#assessmentFindingsList`), Rubric JSON import/export (`#loadDefaultRubricBtn`, `#importRubricBtn`), Exercise Debriefing Acknowledgment form (`#debriefAcknowledgmentSection`), and `.GPX`/PDF actions.
+   - Score circle / raw findings header (`#assessmentScoreSection`), 9-Point Spatial Hydrographic Validation Matrix (`#assessmentMatrixTable`), optional Rubric Deductions breakdown (`#assessmentRubricDetailsContainer`), itemized findings (`#assessmentFindingsList`), Rubric JSON import/export (`#loadDefaultRubricBtn`, `#importRubricBtn`), Exercise Debriefing Acknowledgment form (`#debriefAcknowledgmentSection`), and CSV/PDF actions.
 7. **Printable IMO A.893(21) Passage Plan Report (`#reportModal`):**
    - Clean light-paper formal passage schedule (`#reportContent`) with vessel/UKC particulars, waypoint & leg breakdown, PI clearing lines summary, navigational safety summary, debrief block, and 3-column officer sign-off lines. Uses `@media print` in `css/styles.css` to hide all interactive chrome and print only `#reportContent`.
 
@@ -189,7 +189,7 @@ All dialogs share `.modal-overlay` + `.modal-box` (toggled with `.active`):
   - `Enter` or `double-click` finishes an active `no-go` polygon.
 - **Submission Lock UI (`applySubmissionLockUI` in `js/assessmentManager.js` + `css/styles.css`):**
   - Adds `body.route-locked` to visually dim disabled mutation controls (`opacity: 0.42`, `cursor: not-allowed`) and style `#passageTable` / `#selectedWpInfoPanel` inputs as read-only.
-  - Disables `#toolAddWp`, `#toolInsertWp`, `#toolDeleteWp`, `#toolCreateRoute`, `#toolEditWp`, `#toolNoGo`, `#toolMarker`, `#toolPiLine`, `#clearRouteBtn`, `#addWpManualBtn`, `#reverseRouteBtn`, `#timerToggleBtn`, `#undoBtn`, `#redoBtn`, and UKC inputs, while keeping inspection, measurement, zoom, layer visibility, results viewing, GPX export, and printable report controls accessible.
+  - Disables `#toolAddWp`, `#toolInsertWp`, `#toolDeleteWp`, `#toolCreateRoute`, `#toolEditWp`, `#toolNoGo`, `#toolMarker`, `#toolPiLine`, `#clearRouteBtn`, `#addWpManualBtn`, `#reverseRouteBtn`, `#timerToggleBtn`, `#undoBtn`, `#redoBtn`, and UKC inputs, while keeping inspection, measurement, zoom, layer visibility, results viewing, CSV export, and printable report controls accessible.
   - Updates `#submitAssessmentBtn` text to `Submitted (Locked)` and replaces `#timerIcon` with a padlock icon.
 
 ---

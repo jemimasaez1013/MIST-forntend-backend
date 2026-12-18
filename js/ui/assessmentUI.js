@@ -711,8 +711,6 @@ export function downloadTextFileUI(content, mimeType, filename) {
 
 export function wireAssessmentUIEvents({
   onConfirmSubmit,
-  onExportGpx,
-  onExportRtz,
   onExportCsv,
   onOpenReport,
   onOpenSubmitConfirm,
@@ -739,21 +737,10 @@ export function wireAssessmentUIEvents({
     });
   }
 
-  const exportGpxBtn = document.getElementById('exportGpxBtn');
   const exportReportBtn = document.getElementById('exportReportBtn');
   const submitAssessmentBtn = document.getElementById('submitAssessmentBtn');
   const viewResultsBtn = document.getElementById('viewResultsBtn');
 
-  if (exportGpxBtn) {
-    exportGpxBtn.addEventListener('click', () => {
-      if (typeof onExportGpx === 'function') onExportGpx();
-    });
-  }
-  for (const id of ['exportRtzBtn', 'assessmentExportRtzBtn']) {
-    document.getElementById(id)?.addEventListener('click', () => {
-      if (typeof onExportRtz === 'function') onExportRtz();
-    });
-  }
   for (const id of ['exportCsvBtn', 'assessmentExportCsvBtn']) {
     document.getElementById(id)?.addEventListener('click', () => {
       if (typeof onExportCsv === 'function') onExportCsv();
@@ -778,7 +765,6 @@ export function wireAssessmentUIEvents({
   const assessmentModal = document.getElementById('assessmentModal');
   const assessmentCloseBtn = document.getElementById('assessmentCloseBtn');
   const assessmentReturnBtn = document.getElementById('assessmentReturnBtn');
-  const assessmentExportGpxBtn = document.getElementById('assessmentExportGpxBtn');
   const assessmentPrintBtn = document.getElementById('assessmentPrintBtn');
   const loadDefaultRubricBtn = document.getElementById('loadDefaultRubricBtn');
   const debriefSaveBtn = document.getElementById('debriefSaveBtn');
@@ -789,11 +775,6 @@ export function wireAssessmentUIEvents({
 
   if (assessmentCloseBtn && assessmentModal) assessmentCloseBtn.addEventListener('click', closeAssessmentModalUI);
   if (assessmentReturnBtn && assessmentModal) assessmentReturnBtn.addEventListener('click', closeAssessmentModalUI);
-  if (assessmentExportGpxBtn) {
-    assessmentExportGpxBtn.addEventListener('click', () => {
-      if (typeof onExportGpx === 'function') onExportGpx();
-    });
-  }
   if (assessmentPrintBtn && assessmentModal) {
     assessmentPrintBtn.addEventListener('click', () => {
       closeAssessmentModalUI();
