@@ -232,26 +232,53 @@ function renderExercises() {
   exercises.forEach(loadThumb);
 }
 
-async function selectExercise(key, { preview = true } = {}) {
+// Loading an exercise onto the map behind the card is heavy (big charts take half a second or more),
+// so picking a card never waits for it: the tick shows at once, and when several cards are clicked
+// quickly only the last one is loaded. Loads run one at a time, and loadedExercise always says
+// what the map really shows.
+const PREVIEW_DELAY_MS = 220;
+let mapQueue = Promise.resolve(); // the load in progress (if any)
+
+function loadOnMap(key) {
+  const run = async () => {
+    try {
+      await cb.onPreviewExercise(key);
+      loadedExercise = key; // the map now shows this exercise
+      return true;
+    } catch (err) {
+      if (key === selectedExercise) setError(err?.message || "Could not load that exercise.");
+      return false;
+    }
+  };
+  mapQueue = mapQueue.then(run, run);
+  return mapQueue;
+}
+
+/** Waits for loads in progress, then loads the picked exercise if the map shows another one. */
+async function syncMapToSelection() {
+  if (typeof cb.onPreviewExercise !== "function") return true;
+  await mapQueue;
+  while (selectedExercise && selectedExercise !== loadedExercise) {
+    if (!(await loadOnMap(selectedExercise))) return false;
+  }
+  return true;
+}
+
+async function selectExercise(key, { delay = PREVIEW_DELAY_MS } = {}) {
   if (!exercises.some((e) => e.key === key)) return;
-  if (key === loadedExercise) preview = false; // already on the map: keep it as it is (no reload)
   selectedExercise = key;
+  setError("");
   updateEnter();
   renderExercises();
   const ex = exercises.find((e) => e.key === key);
   const cap = $("welcomePreviewTitle");
   if (cap) cap.textContent = ex?.title || "";
-  if (!preview || typeof cb.onPreviewExercise !== "function") return;
   const token = ++previewToken;
-  $("welcomeScreen")?.classList.add("is-loading");
-  try {
-    await cb.onPreviewExercise(key);
-    if (token === previewToken) loadedExercise = key; // the map now shows this exercise
-  } catch (err) {
-    if (token === previewToken) setError(err?.message || "Could not load that exercise.");
-  } finally {
-    if (token === previewToken) $("welcomeScreen")?.classList.remove("is-loading");
-  }
+  if (key !== loadedExercise) $("welcomeScreen")?.classList.add("is-loading");
+  // let the tick paint first; a newer click replaces this one
+  await new Promise((r) => setTimeout(r, delay));
+  if (token === previewToken) await syncMapToSelection();
+  if (token === previewToken) $("welcomeScreen")?.classList.remove("is-loading");
 }
 
 // ---------------------------------------------------------------------------
@@ -767,7 +794,7 @@ async function closeManage() {
   // the selected exercise may have been deleted: fall back to the first one and preview it
   if (!exercises.some((e) => e.key === selectedExercise)) {
     const next = exercises.find((e) => e.key !== "current") || exercises[0];
-    if (next) await selectExercise(next.key, { preview: true });
+    if (next) await selectExercise(next.key, { delay: 0 });
     // a deleted scenario that was loaded leaves a "Currently loaded" entry: list again
     exercises = (await Promise.resolve(cb.getExercises?.()).catch(() => [])) || [];
   }
@@ -861,6 +888,17 @@ async function enter() {
     return;
   }
   setError("");
+  // the picked exercise must be the one on the map before starting
+  if (selectedExercise !== loadedExercise) {
+    ++previewToken;
+    $("welcomeScreen")?.classList.add("is-loading");
+    const ok = await syncMapToSelection();
+    $("welcomeScreen")?.classList.remove("is-loading");
+    if (!ok || selectedExercise !== loadedExercise) return;
+  } else {
+    await mapQueue;
+    if (selectedExercise !== loadedExercise && !(await syncMapToSelection())) return;
+  }
   await cb.onEnter?.({ name: trainee.name, id: trainee.id, exerciseKey: selectedExercise });
   hideWelcome();
 }
@@ -874,7 +912,7 @@ export async function refreshExercises(selectKey = null) {
   thumbCache.delete("current");
   exercises = (await Promise.resolve(cb.getExercises?.()).catch(() => [])) || [];
   const key = exercises.some((e) => e.key === selectKey) ? selectKey : selectedExercise;
-  if (key) await selectExercise(key, { preview: true });
+  if (key) await selectExercise(key, { delay: 0 });
   else renderExercises();
 }
 
@@ -944,7 +982,7 @@ export async function showWelcome() {
     : exercises.find((e) => e.key === "free")?.key || null;
   const startKey = loadedExercise || exercises[0]?.key;
   updateNext();
-  if (startKey) await selectExercise(startKey);
+  if (startKey) await selectExercise(startKey, { delay: 0 });
   else {
     selectedExercise = null;
     updateEnter();
