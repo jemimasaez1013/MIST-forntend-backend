@@ -1125,7 +1125,7 @@
 
       <!-- MODAL: JSON LIBRARY & BACKUPS -->
       <div class="modal-overlay" id="libraryModal">
-        <div class="modal-box" style="max-width: 760px;">
+        <div class="modal-box" style="max-width: 880px;">
           <div class="modal-header">
             <div class="modal-title">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1221,7 +1221,7 @@
 
       <!-- MODAL: ASSESSMENT EVALUATION RESULTS (STAGE 6) -->
       <div class="modal-overlay" id="assessmentModal">
-        <div class="modal-box" style="max-width:760px; max-height:92vh; overflow-y:auto;">
+        <div class="modal-box results-box" style="max-width:1080px; max-height:92vh; overflow-y:auto;">
           <div class="modal-header">
             <div class="modal-title">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1238,8 +1238,16 @@
               <!-- Injected by renderAssessmentModal (Raw mode or Rubric mode) -->
             </div>
 
+            <!-- One part at a time instead of one long scroll -->
+            <div class="results-tabs" role="tablist" aria-label="Result details">
+              <button type="button" role="tab" class="results-tab" data-pane="checks" aria-selected="true">Route checks</button>
+              <button type="button" role="tab" class="results-tab" data-pane="rubric" aria-selected="false">Rubric score</button>
+              <button type="button" role="tab" class="results-tab" data-pane="findings" aria-selected="false">What was found</button>
+              <button type="button" role="tab" class="results-tab" data-pane="debrief" aria-selected="false">Debrief sign-off</button>
+            </div>
+
             <!-- 9-Check Compliance Matrix -->
-            <div>
+            <div data-results-pane="checks">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
                   Route safety checks
@@ -1265,12 +1273,14 @@
             </div>
 
             <!-- Rubric Deductions Table (Only rendered if rubric loaded) -->
+            <div data-results-pane="rubric" hidden>
             <div id="assessmentRubricDetailsContainer" style="display:none;">
               <!-- Injected rubric criteria breakdown -->
             </div>
+            </div>
 
             <!-- Itemized Spatial Findings List -->
-            <div>
+            <div data-results-pane="findings" hidden>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
                   What was found on the route
@@ -1283,7 +1293,7 @@
             </div>
 
             <!-- Rubric Management & Assessor Tools -->
-            <div class="rubric-box">
+            <div class="rubric-box" data-results-pane="rubric" hidden>
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <div style="font-size:11px; font-weight:700; color:var(--text-primary);" id="rubricStatusTitle">Rubric (marking)</div>
@@ -1308,7 +1318,7 @@
             </div>
 
             <!-- Debrief sign-off -->
-            <div class="rubric-box" id="debriefAcknowledgmentSection" style="background:var(--bg-panel-subtle);">
+            <div class="rubric-box" id="debriefAcknowledgmentSection" data-results-pane="debrief" hidden style="background:var(--bg-panel-subtle);">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                 <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
                   Debrief sign-off

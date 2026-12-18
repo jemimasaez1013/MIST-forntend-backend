@@ -1,17 +1,18 @@
 # MIST — Maritime Interactive Simulation Training
 
-Voyage planning and ECDIS assessment simulator (IMO A.893(21) / STCW A-VIII/2). It runs in a
-browser, served by a small local Node server, or as a Windows desktop app built with Electron.
+Voyage planning and ECDIS assessment simulator (IMO A.893(21) / STCW A-VIII/2). It is a Windows
+desktop app built with Electron and runs with no server. A browser test mode is kept for development.
 
 ## Requirements
 - Node.js 22.13+ (24 recommended). The built-in `node:sqlite` module is used for the backup database.
 - A browser with WebGL 2.
 
-## Run in the browser
+## Developer test mode (browser)
 ```
 npm install
 npm start
 ```
+For development and testing only; the desktop app does not use it.
 Open `http://127.0.0.1:3000`. By default the server only accepts connections from this computer.
 To serve a classroom network on purpose, set `HOST=0.0.0.0` (and optionally `PORT`) before starting.
 JSON Library changes (upload, update, delete) are still only allowed from the host computer.
@@ -20,8 +21,10 @@ JSON Library changes (upload, update, delete) are still only allowed from the ho
 ```
 npm run desktop
 ```
-This runs the same server inside the app on `127.0.0.1:47821` (override with `MIST_DESKTOP_PORT`)
-and opens it in a locked-down window: no Node access, no pop-ups, no navigation away from MIST.
+No server and no open port: the app answers its own requests (the page, the JSON Library and the
+SQLite backup) inside Electron, using `server/mistCore.js`. The window keeps the address
+`127.0.0.1:47821` only as its name, so saved work stays where it was; nothing listens on that port.
+It opens in a locked-down window: no Node access, no pop-ups, no navigation away from MIST.
 
 ## Build the Windows installer
 ```
@@ -59,7 +62,7 @@ the ESTI-MAR 0065 practice scenario, two rubrics and the two built-in charts.
 Open **Data & Library → JSON Library & Backups** in the left toolbar to:
 - upload, load, update, download and delete library items, and restore them from Trash;
 - export all sessions to a `.json` file, or import them back;
-- view and download the server backups.
+- view and download the backups.
 
 ## Charts
 - The built-in Gibraltar and Marinduque charts use the **real coastline** from OpenStreetMap
@@ -108,6 +111,6 @@ npm run lint    # syntax-checks every source file
 - MapLibre GL 6 is ESM-only. `index.html` loads it through `js/maplibreGlobal.js` (a
   `<script type="module">` that must stay before `js/app.js`), which exposes it as `window.maplibregl`.
 - Map background tiles and glyphs (OpenFreeMap, MapLibre demo tiles) still need internet. See `initMap()` in `js/chartEngine.js`.
-- The server sends a Content-Security-Policy. If you add a remote tile or glyph host in
-  `js/chartEngine.js`, add it to `MAP_TILE_HOSTS` in `server/createServer.js` too, or the map can't load it.
+- MIST sends a Content-Security-Policy. If you add a remote tile or glyph host in
+  `js/chartEngine.js`, add it to `MAP_TILE_HOSTS` in `server/mistCore.js` too, or the map can't load it.
 - Debugging the desktop app: `npm run desktop` includes *View → Toggle Developer Tools*.

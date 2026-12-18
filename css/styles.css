@@ -5385,3 +5385,133 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) { padding: 0 4px; gap: 0; }
 .drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) .drawer-tab { gap: 5px; padding-left: 2px; padding-right: 2px; }
 .drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) .drawer-tab-icon { display: none; }
+
+/* ===== Instructor view (Manage, unlocked): the whole window, slim top bar ===== */
+.welcome-screen.is-managing:not(.is-creating) .welcome-frame {
+  max-width: 1320px;
+  height: calc(100vh - 40px);
+  max-height: calc(100vh - 40px);
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.welcome-screen.is-managing:not(.is-creating) .welcome-brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 28px;
+}
+.welcome-screen.is-managing:not(.is-creating) .welcome-brand-art,
+.welcome-screen.is-managing:not(.is-creating) .welcome-tagline,
+.welcome-screen.is-managing:not(.is-creating) .welcome-mode-hint { display: none; }
+.welcome-screen.is-managing:not(.is-creating) .welcome-logo { width: 38px; height: 38px; }
+.welcome-screen.is-managing:not(.is-creating) .welcome-brand-name { font-size: 24px; }
+.welcome-screen.is-managing:not(.is-creating) .welcome-brand-foot {
+  display: flex;
+  width: auto;
+  margin-left: auto;
+  padding-top: 0;
+  border-top: none;
+}
+.welcome-screen.is-managing:not(.is-creating) .welcome-card { padding: 22px 32px 20px; overflow: hidden; }
+.welcome-screen.is-managing #welcomeManageView,
+.welcome-screen.is-managing #manageContent { height: 100%; min-height: 0; gap: 14px; }
+.welcome-screen.is-managing .manage-view .manage-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }
+/* roomier, easier-to-read table; nothing cut off */
+.welcome-screen.is-managing .manage-tools #manageSearch { font-size: 14px; padding: 9px 12px; }
+.welcome-screen.is-managing .manage-view .manage-list .manage-row { padding: 12px 18px; gap: 16px; }
+.welcome-screen.is-managing .manage-list .manage-head { font-size: 12px; padding-top: 9px; padding-bottom: 9px; }
+.welcome-screen.is-managing .manage-main { font-size: 14px; }
+.welcome-screen.is-managing .manage-sub { font-size: 12.5px; }
+.welcome-screen.is-managing .manage-list[data-tab="results"] .manage-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 132px; }
+.welcome-screen.is-managing .manage-list[data-tab="trainees"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 100px; }
+.welcome-screen.is-managing .manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.6fr) 100px; }
+.welcome-screen.is-managing .manage-list .manage-row.is-confirming { grid-template-columns: minmax(0, 1fr) auto; }
+.welcome-screen.is-managing .manage-view .manage-note { font-size: 12.5px; }
+.welcome-screen.is-managing .manage-view .create-for { display: none; }
+
+/* ===== Results and debrief: wider window, one part at a time ===== */
+.results-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-color);
+  margin-top: -4px;
+}
+.results-tab {
+  padding: 9px 14px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.results-tab:hover { color: var(--text-primary); }
+.results-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+[data-results-pane][hidden] { display: none !important; }
+[data-results-pane] { display: flex; flex-direction: column; gap: 12px; }
+#debriefAcknowledgmentSection[data-results-pane] { display: block; }
+.results-box #assessmentFindingsList { max-height: none !important; }
+.results-box .check-matrix-table { font-size: 12.5px; }
+.results-box .modal-body { min-height: 0; }
+/* score summary: circle on the left, grade and notes beside it (instead of a tall centred stack) */
+.results-box #assessmentScoreSection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 22px;
+  row-gap: 4px;
+  align-items: center;
+  text-align: left !important;
+  padding: 4px 4px 14px !important;
+}
+.results-box #assessmentScoreSection > .score-circle { grid-column: 1; grid-row: 1 / span 8; margin: 0; }
+.results-box #assessmentScoreSection > :not(.score-circle) {
+  grid-column: 2;
+  justify-self: start;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+.results-box #assessmentMatrixTable th:nth-child(2) { width: 32% !important; }
+#assessmentRubricDetailsContainer th:last-child, #assessmentRubricDetailsContainer td:last-child { white-space: nowrap; width: 110px !important; }
+.results-box [data-results-pane] { flex-shrink: 0; }
+.rubric-box[data-results-pane] { display: block; }
+
+/* ===== Library: one main button per row, the rest in a ⋯ menu ===== */
+#libraryModal .library-row { padding: 10px 12px; align-items: center; }
+#libraryModal .library-row-actions { flex-wrap: nowrap; align-items: center; gap: 6px; }
+#libraryModal .library-row-actions .btn { padding: 5px 12px; font-size: 12px; }
+.library-more { position: relative; }
+.library-more > summary { list-style: none; cursor: pointer; font-size: 15px !important; line-height: 1; padding: 4px 10px !important; }
+.library-more > summary::-webkit-details-marker { display: none; }
+.library-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+.library-more-menu button {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.library-more-menu button:hover { background: var(--bg-panel-subtle); }
+.library-more-menu button.is-danger { color: var(--danger); }
+#libraryModal #libraryTabControl button { font-size: 12.5px; padding: 6px 14px; }
+#libraryModal #libraryToolbar .btn { font-size: 12px; padding: 5px 12px; }
+#libraryModal .library-list { gap: 8px; }

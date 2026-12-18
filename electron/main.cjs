@@ -1,10 +1,11 @@
 /**
  * electron/main.cjs: MIST desktop app (Electron main process).
  *
- * Starts the same server as `npm start` (server/createServer.js) inside the app on a fixed
- * loopback port, then opens it in a locked-down window. The port is fixed on purpose:
- * IndexedDB data is tied to the page origin (host + port), so a stable port keeps saved
- * sessions between launches. Override with MIST_DESKTOP_PORT if 47821 is taken.
+ * No server: MIST opens no port and runs no web server. Every request from the MIST window
+ * (the page, its files, the JSON Library and the SQLite backup) is answered here, inside
+ * Electron, by server/mistCore.js. The window keeps the address http://127.0.0.1:47821 only as
+ * its name: saved browser data (IndexedDB, settings) is tied to that name, so keeping it keeps
+ * every saved attempt and result. Nothing listens on that port.
  *
  * Data folder (override with MIST_DATA_DIR):
  *   development (npm run desktop):  <project>/data   (shared with `npm start`)
@@ -14,7 +15,7 @@
  * <data folder>/profile too, so the work travels with MIST to any PC (see "Portable data").
  *
  * Start-up: a small splash window (electron/splash.html) appears at once and stays for at least
- * SPLASH_MIN_MS (long enough for its full intro animation) while the server starts and the app
+ * SPLASH_MIN_MS (long enough for its full intro animation) while MIST starts and the app
  * window loads behind it.
  *
  * Printing: the page's "Print to PDF" calls window.mistDesktop.printReport() (electron/preload.cjs).
@@ -27,7 +28,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const DESKTOP_PORT = Number(process.env.MIST_DESKTOP_PORT) || 47821;
+// The MIST window's address. Only a name: requests to it are answered inside the app and no
+// port is opened. Do not change it, or the app would no longer find its saved browser data.
+const APP_ORIGIN = `http://127.0.0.1:${Number(process.env.MIST_DESKTOP_PORT) || 47821}`;
 const ROOT_DIR = path.join(__dirname, "..");
 
 const SPLASH_MIN_MS = 10000; // the splash stays at least this long (its full animation runs ~9.9 s)
@@ -36,7 +39,7 @@ const MAIN_WINDOW_TIMEOUT_MS = 20000; // show the app anyway if it never reports
 let mainWindow = null;
 let splashWindow = null;
 let splashShownAt = 0;
-let serverHandle = null;
+let core = null; // server/mistCore.js: files, Library, backup
 let quitting = false;
 
 // The chart (MapLibre) needs WebGL2. On Linux, including WSL, Chromium's GPU blocklist often
@@ -48,8 +51,8 @@ if (process.platform === "linux") {
 }
 
 // Only one MIST window at a time. A second launch must stop here: app.quit() is asynchronous,
-// so without the early exit below it would still run startup, try to start a second server on
-// the same port, and show a misleading "MIST could not start" error. Instead the running
+// so without the early exit below it would still run startup and open the same data twice.
+// Instead the running
 // instance receives "second-instance" and brings its window to the front.
 // ---- Portable data: everything MIST saves travels with the MIST folder ----------------------
 // MIST is carried from PC to PC (USB drive, shared folder). Its saved work lives in two places:
@@ -121,16 +124,41 @@ function dataDirectory() {
   return DATA_DIR;
 }
 
-async function startServer() {
-  const { startMistServer } = await import(
-    pathToFileURL(path.join(ROOT_DIR, "server", "createServer.js")).href
+/** Loads MIST's core and answers the window's requests inside the app (no port, no server). */
+async function startCore() {
+  const { createMistCore, SECURITY_HEADERS } = await import(
+    pathToFileURL(path.join(ROOT_DIR, "server", "mistCore.js")).href
   );
-  return startMistServer({
-    port: DESKTOP_PORT,
-    host: "127.0.0.1",
-    rootDir: ROOT_DIR,
-    dataDir: dataDirectory(),
+  const c = await createMistCore({ rootDir: ROOT_DIR, dataDir: dataDirectory() });
+
+  session.defaultSession.protocol.handle("http", async (request) => {
+    const url = new URL(request.url);
+    // MIST is offline: plain-http requests anywhere else are refused (map tiles use https).
+    if (url.origin !== APP_ORIGIN) return new Response(null, { status: 404 });
+
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      const body = ["GET", "HEAD"].includes(request.method) ? undefined : new Uint8Array(await request.arrayBuffer());
+      const result = await c.handleApi({
+        method: request.method,
+        path: url.pathname.slice(4) || "/",
+        contentType: request.headers.get("content-type") || "",
+        body,
+        isLocal: true,
+      });
+      return new Response(JSON.stringify(result.json), {
+        status: result.status,
+        headers: { ...SECURITY_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+
+    const file = await c.serveStatic(url.pathname);
+    if (file.status !== 200) return new Response("Not found", { status: file.status, headers: SECURITY_HEADERS });
+    return new Response(request.method === "HEAD" ? null : file.body, {
+      status: 200,
+      headers: { ...SECURITY_HEADERS, "Content-Type": file.type, "Cache-Control": "no-cache" },
+    });
   });
+  return c;
 }
 
 function buildMenu() {
@@ -140,7 +168,7 @@ function buildMenu() {
       submenu: [
         {
           label: "Open Data Folder",
-          click: () => shell.openPath(serverHandle?.dataDir || dataDirectory()),
+          click: () => shell.openPath(core?.dataDir || dataDirectory()),
         },
         { type: "separator" },
         { role: "quit" },
@@ -169,7 +197,7 @@ function buildMenu() {
               title: "About MIST",
               message: "MIST — Maritime Interactive Simulation Training",
               detail: `Version ${app.getVersion()}\nElectron ${process.versions.electron}\nData: ${
-                serverHandle?.dataDir || dataDirectory()
+                core?.dataDir || dataDirectory()
               }`,
             }),
         },
@@ -257,7 +285,7 @@ function revealMainWindow() {
 }
 
 function createWindow() {
-  const appOrigin = new URL(serverHandle.url).origin;
+  const appOrigin = APP_ORIGIN;
 
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -286,7 +314,7 @@ function createWindow() {
     if (/^https:\/\//i.test(url)) shell.openExternal(url);
     return { action: "deny" };
   });
-  // Never navigate the app window away from the MIST server.
+  // Never navigate the app window away from MIST.
   mainWindow.webContents.on("will-navigate", (event, url) => {
     try {
       if (new URL(url).origin !== appOrigin) event.preventDefault();
@@ -298,7 +326,7 @@ function createWindow() {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
-  mainWindow.loadURL(serverHandle.url);
+  mainWindow.loadURL(`${APP_ORIGIN}/`);
 }
 
 // ---------------------------------------------------------------------------
@@ -392,16 +420,10 @@ function registerAppLifecycle() {
     createSplash();
 
     try {
-      serverHandle = await startServer();
+      core = await startCore();
     } catch (err) {
       closeSplash();
-      const busy = err && err.code === "EADDRINUSE";
-      dialog.showErrorBox(
-        "MIST could not start",
-        busy
-          ? `Port ${DESKTOP_PORT} is already in use on this computer.\nClose the other program, or set MIST_DESKTOP_PORT to a free port.`
-          : `The built-in MIST server failed to start:\n${err?.message || err}`
-      );
+      dialog.showErrorBox("MIST could not start", `MIST could not open its data:\n${err?.message || err}`);
       app.exit(1);
       return;
     }
@@ -418,17 +440,17 @@ function registerAppLifecycle() {
   });
 
   app.on("window-all-closed", () => {
-    // Give the page's final backup request (sent on pagehide) a moment to reach the server.
+    // Give the page's final backup request (sent on pagehide) a moment to be saved.
     setTimeout(() => app.quit(), 400);
   });
 
-  app.on("before-quit", (event) => {
-    if (quitting || !serverHandle) return;
+  app.on("before-quit", () => {
+    if (quitting || !core) return;
     quitting = true;
-    event.preventDefault();
-    serverHandle
-      .close()
-      .catch(() => {})
-      .finally(() => app.quit());
+    try {
+      core.close(); // close the SQLite backup cleanly
+    } catch {
+      /* already closed */
+    }
   });
 }

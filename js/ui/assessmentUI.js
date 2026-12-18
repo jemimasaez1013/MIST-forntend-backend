@@ -174,8 +174,18 @@ export function closeSubmitConfirmModalUI() {
   document.getElementById('submitConfirmModal')?.classList.remove('active');
 }
 
+/** Results window: shows one part (Route checks, Rubric score, What was found, Debrief sign-off). */
+export function showResultsPane(name) {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('assessmentModal');
+  if (!modal) return;
+  modal.querySelectorAll('.results-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === name)));
+  modal.querySelectorAll('[data-results-pane]').forEach((p) => { p.hidden = p.dataset.resultsPane !== name; });
+}
+
 export function openAssessmentModalUI() {
   if (typeof document === 'undefined') return;
+  showResultsPane('checks'); // each time results open, start on the route checks
   document.getElementById('assessmentModal')?.classList.add('active');
 }
 
@@ -791,6 +801,7 @@ export function wireAssessmentUIEvents({
   const importRubricBtn = document.getElementById('importRubricBtn');
 
   if (assessmentCloseBtn && assessmentModal) assessmentCloseBtn.addEventListener('click', closeAssessmentModalUI);
+  assessmentModal?.querySelectorAll('.results-tab').forEach((t) => t.addEventListener('click', () => showResultsPane(t.dataset.pane)));
   if (assessmentReturnBtn && assessmentModal) assessmentReturnBtn.addEventListener('click', closeAssessmentModalUI);
   if (assessmentPrintBtn && assessmentModal) {
     assessmentPrintBtn.addEventListener('click', () => {

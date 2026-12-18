@@ -148,18 +148,23 @@ function rowHtml(item, { trash = false } = {}) {
   const actions = trash
     ? `<button type="button" class="btn btn-sm" data-lib-action="restore" data-trash-id="${escapeHtml(item.trashId)}">Restore</button>`
     : `${item.valid ? `<button type="button" class="btn btn-primary btn-sm" data-lib-action="load" data-id="${escapeHtml(item.id)}">Load</button>` : ""}
-       <button type="button" class="btn btn-sm" data-lib-action="replace" data-id="${escapeHtml(item.id)}" title="Replace it with a new file. The old version is kept.">Replace</button>
-       <button type="button" class="btn btn-sm" data-lib-action="download" data-id="${escapeHtml(item.id)}">Download</button>
-       <button type="button" class="btn btn-sm" style="color:var(--danger);" data-lib-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
+       <details class="library-more">
+         <summary class="btn btn-sm" title="More: replace, download or delete" aria-label="More actions">⋯</summary>
+         <div class="library-more-menu" role="menu">
+           <button type="button" role="menuitem" data-lib-action="replace" data-id="${escapeHtml(item.id)}" title="Replace it with a new file. The old version is kept.">Replace with a new file…</button>
+           <button type="button" role="menuitem" data-lib-action="download" data-id="${escapeHtml(item.id)}">Download</button>
+           <button type="button" role="menuitem" class="is-danger" data-lib-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>
+         </div>
+       </details>`;
   return `
     <div class="inspector-obj-row library-row">
       <div style="min-width:0; flex:1;">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           ${badge}
-          <strong style="font-size:11.5px; color:var(--text-primary);">${escapeHtml(item.title)}</strong>
+          <strong style="font-size:13px; color:var(--text-primary);">${escapeHtml(item.title)}</strong>
         </div>
-        <div style="font-size:10.5px; color:var(--text-secondary); margin-top:2px;">${escapeHtml(item.valid ? item.summary : item.error)}</div>
-        <div class="font-mono" style="font-size:10px; color:var(--text-muted); margin-top:1px;">${meta} · ${escapeHtml(item.id)}</div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">${escapeHtml(item.valid ? item.summary : item.error)}</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${meta}</div>
       </div>
       <div class="library-row-actions">${actions}</div>
     </div>`;
@@ -488,6 +493,10 @@ export function wireLibraryEvents(cbs = {}) {
     });
   });
   modal.addEventListener("click", (e) => {
+    // one ⋯ menu open at a time; a click anywhere else closes it
+    modal.querySelectorAll("details.library-more[open]").forEach((d) => {
+      if (!d.contains(e.target) || e.target.closest("[data-lib-action]")) d.open = false;
+    });
     const btn = e.target.closest("[data-lib-action]");
     if (btn && modal.contains(btn)) handleAction(btn);
   });

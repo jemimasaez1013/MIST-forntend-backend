@@ -372,7 +372,7 @@ function rowHtml(r) {
     <span class="manage-actions">${
       r.deletable
         ? `<button type="button" class="manage-act is-danger manage-delete" aria-label="${escapeHtml(`Delete ${ex.title}`)}">Delete</button>`
-        : `<span class="manage-locked" title="Built-in exercises can't be deleted">Built-in</span>`
+        : `<span class="manage-locked" title="Built-in exercises can't be deleted">Can't delete</span>`
     }</span>
   </li>`;
 }
@@ -451,6 +451,7 @@ async function showPinGate() {
   setPinError("");
   $("managePinGate").hidden = false;
   $("manageContent").hidden = true;
+  syncManageLayout();
   if (hasPassword) $("managePinInput").focus();
 }
 
@@ -495,6 +496,7 @@ async function showManageContent() {
   results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
   $("managePinGate").hidden = true;
   $("manageContent").hidden = false;
+  syncManageLayout();
   renderManage();
   $("manageSearch").focus();
 }
@@ -542,10 +544,12 @@ async function createScenarioFromManage() {
   setManageError("");
   creatingFromManage = true;
   $("welcomeManageView").hidden = true;
+  syncManageLayout();
   const opened = await Promise.resolve(cb.onCreateScenario?.()).catch(() => false);
   if (opened === false) {
     creatingFromManage = false;
     $("welcomeManageView").hidden = false;
+    syncManageLayout();
     setManageError("Could not open Create scenario.");
   }
 }
@@ -592,6 +596,16 @@ async function syncPinHint() {
     : "No instructor password in this copy of MIST yet.";
 }
 
+/**
+ * Once Manage is unlocked it uses the whole window, with a slim top bar instead of the blue side
+ * panel (CSS: .welcome-screen.is-managing). The password prompt keeps the normal card.
+ */
+function syncManageLayout() {
+  const on = $("welcomeManageView")?.hidden === false && $("manageContent")?.hidden === false;
+  $("welcomeScreen")?.classList.toggle("is-managing", on);
+  requestAnimationFrame(placeModeThumb);
+}
+
 /** The Trainee / Instructor switch on the brand panel shows which side is open. */
 function syncModeSwitch(instructor) {
   $("welcomeModeTrainee")?.setAttribute("aria-checked", String(!instructor));
@@ -615,6 +629,7 @@ async function closeManage() {
   lockManage();
   syncModeSwitch(false);
   $("welcomeManageView").hidden = true;
+  syncManageLayout();
   $("welcomeMainView").hidden = false;
   renderSignIn();
   // the selected exercise may have been deleted: fall back to the first one and preview it
@@ -756,6 +771,7 @@ export async function showWelcome() {
   trainee = null;
   setStage("user");
   if ($("welcomeManageView")) $("welcomeManageView").hidden = true;
+  syncManageLayout();
   syncModeSwitch(false);
   if ($("welcomeCreateView")?.hidden !== false) $("welcomeMainView").hidden = false;
   document.body.classList.add("welcome-open");
