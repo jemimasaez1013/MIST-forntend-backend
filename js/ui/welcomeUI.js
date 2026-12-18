@@ -11,6 +11,7 @@ let cb = {};
 let users = [];
 let exercises = [];
 let selectedExercise = null; // key
+let loadedExercise = null; // key of the exercise already loaded in the app when the welcome opened
 let isNewUser = false; // step 1 shows "New trainee" (register: name + ID) instead of "Choose user"
 let usersLoaded = false; // the trainee list has arrived (until then the list reads "Loading…")
 let previewToken = 0;
@@ -59,7 +60,7 @@ function findById(id) {
 function renderSignIn() {
   $("welcomeSigninPanel").hidden = isNewUser;
   $("welcomeCreatePanel").hidden = !isNewUser;
-  $("welcomeUserTitle").textContent = isNewUser ? "New trainee" : "Choose user";
+  $("welcomeUserTitle").textContent = isNewUser ? "Add yourself as a new trainee" : "Type your Student ID";
   const next = $("welcomeNextBtn");
   if (next) next.innerHTML = isNewUser ? "Register &rarr;" : "Next &rarr;";
   updateNext();
@@ -87,6 +88,12 @@ function focusUserStep() {
 }
 
 /** Choose user needs a Student ID; New trainee needs a name and a Student ID. */
+/** Start exercise needs an exercise to be picked first. */
+function updateEnter() {
+  const btn = $("welcomeEnterBtn");
+  if (btn) btn.disabled = !selectedExercise;
+}
+
 function updateNext() {
   const btn = $("welcomeNextBtn");
   if (!btn) return;
@@ -187,8 +194,9 @@ function cardHtml(ex) {
   const sel = ex.key === selectedExercise;
   const info = thumbCache.get(ex.key);
   const thumb = ex.key === "free" ? FREE_THUMB : info?.svg || "";
-  return `<li role="option" tabindex="-1" class="welcome-list-item exercise-card${sel ? " selected" : ""}" aria-selected="${sel}" data-key="${escapeHtml(ex.key)}">
-    <span class="exercise-thumb">${thumb}</span>
+  void thumb; // the chart picture is not shown in the simple list; the facts come from the same preview
+  return `<li role="option" tabindex="-1" class="welcome-list-item exercise-card exercise-row${sel ? " selected" : ""}" aria-selected="${sel}" data-key="${escapeHtml(ex.key)}">
+    <span class="exercise-pick" aria-hidden="true"></span>
     <span class="exercise-body">
       <span class="exercise-tag">${escapeHtml(exerciseTag(ex))}</span>
       <span class="exercise-title welcome-item-main">${escapeHtml(ex.title)}</span>
@@ -224,7 +232,9 @@ function renderExercises() {
 
 async function selectExercise(key, { preview = true } = {}) {
   if (!exercises.some((e) => e.key === key)) return;
+  if (key === loadedExercise) preview = false; // already on the map: keep it as it is (no reload)
   selectedExercise = key;
+  updateEnter();
   renderExercises();
   const ex = exercises.find((e) => e.key === key);
   const cap = $("welcomePreviewTitle");
@@ -234,6 +244,7 @@ async function selectExercise(key, { preview = true } = {}) {
   $("welcomeScreen")?.classList.add("is-loading");
   try {
     await cb.onPreviewExercise(key);
+    if (token === previewToken) loadedExercise = key; // the map now shows this exercise
   } catch (err) {
     if (token === previewToken) setError(err?.message || "Could not load that exercise.");
   } finally {
@@ -690,7 +701,7 @@ function confirmTrainee() {
     }
     const known = findById(id);
     if (!known) {
-      setError("No trainee with that Student ID. Check the ID, or choose Add new trainee if you are new.");
+      setError("No trainee has that Student ID. Check the number, or press \"First time using MIST?\" if you are new.");
       return $("welcomeIdInput").focus();
     }
     ({ name, id } = known);
@@ -707,7 +718,7 @@ function confirmTrainee() {
     }
     const taken = findById(id);
     if (taken) {
-      setError(`Student ID ${taken.id} is already registered. Use Choose user instead.`);
+      setError(`Student ID ${taken.id} is already registered. Press "Sign in with my Student ID" instead.`);
       return $("welcomeNewIdInput").focus();
     }
     users = [{ name, id, savedAtMs: Date.now() }, ...users];
@@ -725,7 +736,7 @@ function confirmTrainee() {
 async function enter() {
   if (!trainee) return setStage("user");
   if (!selectedExercise) {
-    setError("Choose an exercise.");
+    setError("Click an exercise first.");
     return;
   }
   setError("");
@@ -806,13 +817,15 @@ export async function showWelcome() {
   isNewUser = users.length === 0;
   renderSignIn();
 
-  // The exercise already loaded in the app is pre-selected (no reload); otherwise the first one
-  const currentKey = current.scenarioId
-    ? exercises.find((e) => e.scenarioId === current.scenarioId)?.key
-    : exercises.find((e) => e.key === "free")?.key;
-  const startKey = currentKey || exercises[0]?.key;
+  // Nothing is picked until the student clicks an exercise. The exercise already loaded in the
+  // app is remembered, so picking it again keeps it as it is (no reload, the route stays).
+  loadedExercise = current.scenarioId
+    ? exercises.find((e) => e.scenarioId === current.scenarioId)?.key || null
+    : exercises.find((e) => e.key === "free")?.key || null;
+  selectedExercise = null;
   updateNext();
-  if (startKey) await selectExercise(startKey, { preview: startKey !== currentKey });
+  updateEnter();
+  renderExercises();
   setTimeout(focusUserStep, 50);
 }
 

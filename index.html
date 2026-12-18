@@ -885,21 +885,21 @@
              <div id="welcomeMainView" class="welcome-view" data-stage="user">
               <h1 class="welcome-title" id="welcomeTitle">Welcome to MIST</h1>
               <ol class="welcome-progress" aria-label="Sign-in steps">
-                <li data-stage="user"><span class="welcome-step" aria-hidden="true">1</span> Trainee</li>
+                <li data-stage="user"><span class="welcome-step" aria-hidden="true">1</span> Sign in</li>
                 <li data-stage="exercise"><span class="welcome-step" aria-hidden="true">2</span> Exercise</li>
               </ol>
               <div class="welcome-attempt" id="welcomeAttempt" hidden></div>
 
               <!-- Step 1: choose or create the trainee -->
               <section class="welcome-section welcome-stage-user">
-                <h2 class="welcome-label" id="welcomeUserTitle">Choose user</h2>
+                <h2 class="welcome-label" id="welcomeUserTitle">Type your Student ID</h2>
                 <!-- Two clear choices, the PC never guesses: "Choose user" (a user that exists)
                      or "New trainee" (register: name + Student ID). -->
                 <!-- December 11 layout: one box, then the "Add new trainee" link (no names are listed) -->
                 <div class="welcome-signin" id="welcomeSigninPanel">
-                  <p class="welcome-help" id="welcomeIdHelp">Type your Student ID, or add yourself as a new trainee.</p>
+                  <p class="welcome-help" id="welcomeIdHelp">Use the Student ID your school gave you, then press Next.</p>
                   <input type="text" id="welcomeIdInput" class="form-input welcome-input" autocomplete="off" spellcheck="false" placeholder="Student ID" aria-label="Student ID" aria-describedby="welcomeIdHelp" />
-                  <button type="button" class="welcome-newuser" id="welcomeToCreateBtn">Add new trainee</button>
+                  <button type="button" class="welcome-newuser" id="welcomeToCreateBtn">First time using MIST? Add yourself here</button>
                 </div>
                 <div class="welcome-signin" id="welcomeCreatePanel" hidden>
                   <p class="welcome-help welcome-lead">First time using MIST? Enter your details. You only do this once.</p>
@@ -910,7 +910,7 @@
                   <span class="welcome-help" id="welcomeNewIdHelp">The Student ID your school gave you.</span>
                   <div class="welcome-switch-row welcome-switch-row-plain">
                     <span>Already registered?</span>
-                    <button type="button" class="link-btn" id="welcomeToSigninBtn">Choose user</button>
+                    <button type="button" class="link-btn" id="welcomeToSigninBtn">Sign in with my Student ID</button>
                   </div>
                 </div>
               </section>
@@ -920,9 +920,10 @@
                 <div class="welcome-who">
                   <span class="welcome-who-label">Trainee</span>
                   <span class="welcome-who-name" id="welcomeWhoName"></span>
-                  <button type="button" class="link-btn" id="welcomeChangeUserBtn">Change</button>
+                  <button type="button" class="link-btn" id="welcomeChangeUserBtn">Not you? Change</button>
                 </div>
-                <div class="welcome-label">Choose an exercise</div>
+                <div class="welcome-label">Pick your exercise</div>
+                <p class="welcome-help welcome-ex-help">Click one exercise, then press Start exercise.</p>
                 <ul id="welcomeExerciseList" class="welcome-list welcome-exercises exercise-grid" role="listbox" aria-label="Exercises"><li class="welcome-list-empty">Loading…</li></ul>
               </section>
 
