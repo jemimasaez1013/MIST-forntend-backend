@@ -5422,9 +5422,9 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen.is-managing .manage-list .manage-head { font-size: 12px; padding-top: 9px; padding-bottom: 9px; }
 .welcome-screen.is-managing .manage-main { font-size: 14px; }
 .welcome-screen.is-managing .manage-sub { font-size: 12.5px; }
-.welcome-screen.is-managing .manage-list[data-tab="results"] .manage-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 250px; }
-.welcome-screen.is-managing .manage-list[data-tab="trainees"] .manage-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 120px; }
-.welcome-screen.is-managing .manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.6fr) 130px; }
+.welcome-screen.is-managing .manage-list[data-tab="results"] .manage-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 250px; }
+.welcome-screen.is-managing .manage-list[data-tab="trainees"] .manage-row { grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) 120px; }
+.welcome-screen.is-managing .manage-list[data-tab="scenarios"] .manage-row { grid-template-columns: 32px minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.6fr) 130px; }
 .welcome-screen.is-managing .manage-list .manage-row.is-confirming { grid-template-columns: minmax(0, 1fr) auto; }
 .welcome-screen.is-managing .manage-view .manage-note { font-size: 12.5px; }
 .welcome-screen.is-managing .manage-view .create-for { display: none; }
@@ -5648,3 +5648,34 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .results-box #assessmentFindingsList, .results-box #debriefAcknowledgmentSection { font-size: 14px; }
 .results-box #debriefAcknowledgmentSection label, .results-box #debriefAcknowledgmentSection input,
 .results-box #debriefAcknowledgmentSection textarea, .results-box #debriefAcknowledgmentSection .btn { font-size: 14px !important; }
+
+/* ===== Manage: tick several rows, then one action for all ===== */
+.manage-check { display: flex; align-items: center; justify-content: center; }
+.manage-check input { width: 19px; height: 19px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+.welcome-screen.is-managing .manage-list .manage-row.is-picked { background: color-mix(in srgb, var(--accent) 7%, var(--bg-panel)); }
+.manage-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-panel));
+  font-size: 15px;
+}
+.manage-bulk[hidden] { display: none; }
+.manage-bulk.is-confirming { border-color: #e0a100; background: #fff8e6; }
+.manage-bulk-text { min-width: 0; line-height: 1.45; }
+.manage-bulk .manage-act {
+  padding: 7px 14px;
+  font-size: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+.manage-bulk .manage-act.is-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.manage-bulk .manage-act.is-solid { background: #b42318; border-color: #b42318; color: #ffffff; }
+.manage-bulk .manage-act:disabled { opacity: 0.6; cursor: default; }
+.welcome-screen.is-managing .manage-bulk .manage-act.is-solid, .welcome-screen.is-managing .manage-bulk .manage-act.is-solid:hover { background: #b42318; border-color: #b42318; color: #ffffff; }
+.welcome-screen.is-managing .manage-bulk .manage-act.is-solid:hover { background: #912018; }

@@ -20,6 +20,9 @@ let trainee = null; // { name, id } confirmed in step 1
 // Manage view state
 let manageTab = "results"; // 'results' | 'trainees' | 'scenarios'
 let confirming = null; // key of the row waiting for delete confirmation
+const picked = new Set(); // ticked row keys on the current Manage tab
+let bulkConfirming = false; // the "do this for N rows?" question is showing
+let bulkBusy = false;
 let manageUnlocked = false; // instructor password entered; reset when Manage or the welcome screen closes
 let creatingFromManage = false; // Create scenario was opened from Manage: closing it goes back there
 let results = []; // submitted attempts, for the instructor
@@ -340,6 +343,102 @@ function confirmRowHtml(r, yesLabel, yesClass = "") {
   </li>`;
 }
 
+/** Can this row be ticked? (built-in exercises can't be deleted, so they can't be ticked) */
+const canPick = (r) => manageTab !== "scenarios" || r.deletable;
+
+function pickCell(r) {
+  if (!canPick(r)) return `<span class="manage-check" aria-hidden="true"></span>`;
+  return `<label class="manage-check"><input type="checkbox" class="manage-pick" ${picked.has(r.key) ? "checked" : ""} aria-label="${escapeHtml(`Select ${r.title}`)}" /></label>`;
+}
+
+const BULK = {
+  results: { verb: "Allow retry", yes: "Yes, allow retry", noun: ["result", "results"],
+    ask: (n) => `Allow retry for ${n}? The trainee can take that exercise again. The old ${n.startsWith("1 ") ? "attempt is" : "attempts are"} kept in Library → Backups.` },
+  trainees: { verb: "Remove", yes: "Yes, remove", noun: ["trainee", "trainees"],
+    ask: (n) => `Remove ${n} from the sign-in list? Their attempts and results are kept.` },
+  scenarios: { verb: "Delete", yes: "Yes, delete", noun: ["scenario", "scenarios"],
+    ask: (n) => `Delete ${n}? ${n.startsWith("1 ") ? "It goes" : "They go"} to the Library trash, where you can restore ${n.startsWith("1 ") ? "it" : "them"}.` },
+};
+const countOf = (n) => `${n} ${BULK[manageTab].noun[n === 1 ? 0 : 1]}`;
+
+/** Ticked rows that still exist on this tab. */
+function pickedRows() {
+  return manageRows().filter((r) => picked.has(r.key) && canPick(r));
+}
+
+function renderBulkBar() {
+  const bar = $("manageBulkBar");
+  if (!bar) return;
+  const rows = pickedRows();
+  if (rows.length === 0) bulkConfirming = false;
+  bar.hidden = rows.length === 0;
+  if (bar.hidden) return (bar.innerHTML = "");
+  const b = BULK[manageTab];
+  const danger = manageTab === "results" ? "is-primary" : "is-danger is-solid";
+  bar.classList.toggle("is-confirming", bulkConfirming);
+  bar.innerHTML = bulkConfirming
+    ? `<span class="manage-bulk-text">${escapeHtml(b.ask(countOf(rows.length)))}</span>
+       <span class="manage-actions">
+         <button type="button" class="manage-act ${danger} manage-bulk-yes" ${bulkBusy ? "disabled" : ""}>${bulkBusy ? "Working…" : escapeHtml(b.yes)}</button>
+         <button type="button" class="manage-act manage-bulk-no" ${bulkBusy ? "disabled" : ""}>Cancel</button>
+       </span>`
+    : `<span class="manage-bulk-text"><strong>${escapeHtml(countOf(rows.length))} selected</strong></span>
+       <span class="manage-actions">
+         <button type="button" class="manage-act ${danger} manage-bulk-go">${escapeHtml(b.verb)} (${rows.length})</button>
+         <button type="button" class="manage-act manage-bulk-clear">Clear selection</button>
+       </span>`;
+}
+
+/** Runs the tab's action on every ticked row, one after another, then reports what happened. */
+async function runBulk() {
+  const rows = pickedRows();
+  if (!rows.length || bulkBusy) return;
+  bulkBusy = true;
+  renderBulkBar();
+  setManageError("");
+  let done = 0;
+  const failed = [];
+  for (const r of rows) {
+    try {
+      if (manageTab === "results") await cb.onRetryResult?.(r.r.slot);
+      else if (manageTab === "trainees") {
+        await cb.onDeleteTrainee(r.user);
+        users = users.filter((u) => u !== r.user);
+      } else {
+        await cb.onDeleteExercise(r.key);
+        if (r.key === selectedExercise) selectedExercise = null;
+      }
+      done += 1;
+    } catch (err) {
+      failed.push(`${r.title}: ${err?.message || "failed"}`);
+    }
+  }
+  if (manageTab === "results") results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
+  if (manageTab === "scenarios") exercises = (await Promise.resolve(cb.getExercises?.()).catch(() => [])) || [];
+  const tab = manageTab;
+  bulkBusy = false;
+  bulkConfirming = false;
+  picked.clear();
+  confirming = null;
+  renderManage();
+  const what = countOf(done);
+  if (done) {
+    $("manageNote").textContent =
+      tab === "results"
+        ? `Done: retry allowed for ${what}. The old ${done === 1 ? "attempt is" : "attempts are"} kept in Library → Backups.`
+        : tab === "trainees"
+          ? `Done: ${what} removed from the sign-in list. Their results are kept.`
+          : `Done: ${what} moved to the Library trash.`;
+  }
+  if (failed.length) setManageError(`Not done for ${failed.length}: ${failed.join("; ")}`);
+}
+
+/** Clears ticks (tab, search or filter changed). */
+function resetPicks() {
+  picked.clear();
+  bulkConfirming = false;
+}
+
 const cell = (main, sub = "", title = "") =>
   `<span class="manage-cell"${title ? ` title="${escapeHtml(title)}"` : ""}><span class="manage-main">${escapeHtml(main)}</span>${sub ? `<span class="manage-sub">${escapeHtml(sub)}</span>` : ""}</span>`;
 
@@ -349,7 +448,8 @@ function rowHtml(r) {
     if (confirming === r.key) return confirmRowHtml(r, x.submitted ? "Yes, allow retry" : "Yes, restart", "manage-retry-yes");
     const st = RESULT_STATUS[x.status] || RESULT_STATUS.running;
     const when = x.submittedAtMs ? `submitted ${fmtDateTime(x.submittedAtMs)}` : x.startedAtMs ? `started ${fmtDateTime(x.startedAtMs)}` : "";
-    return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(x.slot)}">
+    return `<li class="welcome-list-item manage-row${picked.has(r.key) ? " is-picked" : ""}" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(x.slot)}">
+      ${pickCell(r)}
       ${cell(x.traineeName || "No trainee", x.traineeId)}
       ${cell(x.exerciseCode, when, x.exerciseTitle)}
       <span class="manage-cell"><span class="manage-pill ${st.cls}">${escapeHtml(st.text(x))}</span></span>
@@ -363,7 +463,8 @@ function rowHtml(r) {
   if (manageTab === "trainees") {
     const u = r.user;
     const n = attemptsOf(u);
-    return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}">
+    return `<li class="welcome-list-item manage-row${picked.has(r.key) ? " is-picked" : ""}" data-key="${escapeHtml(r.key)}">
+      ${pickCell(r)}
       ${cell(u.name, u.id || "No ID")}
       ${cell(u.savedAtMs ? fmtDateTime(u.savedAtMs) : "—")}
       ${cell(n ? `${n} attempt${n === 1 ? "" : "s"}` : "None")}
@@ -376,7 +477,8 @@ function rowHtml(r) {
   const parts = String(ex.subtitle || "").split(" · ");
   const source = /library/i.test(parts[0] || "") ? "Library" : "Built-in";
   const details = parts.slice(1).join(" · ") || parts[0] || "";
-  return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}">
+  return `<li class="welcome-list-item manage-row${picked.has(r.key) ? " is-picked" : ""}" data-key="${escapeHtml(r.key)}">
+    ${pickCell(r)}
     ${cell(code, name, ex.title)}
     ${cell(source)}
     ${cell(details)}
@@ -409,7 +511,14 @@ function renderManage() {
   const rows = manageRows().filter((r) => !q || r.search.toLowerCase().includes(q));
   const list = $("manageList");
   list.dataset.tab = manageTab;
-  const head = `<li class="manage-row manage-head" aria-hidden="true">${MANAGE_HEADS[manageTab].map((h) => `<span>${h}</span>`).join("")}</li>`;
+  const pickable = rows.filter(canPick);
+  const allOn = pickable.length > 0 && pickable.every((r) => picked.has(r.key));
+  const someOn = pickable.some((r) => picked.has(r.key));
+  const selectAll = pickable.length
+    ? `<label class="manage-check"><input type="checkbox" class="manage-pick-all" ${allOn ? "checked" : ""} aria-label="Select all shown" title="Select all shown" /></label>`
+    : `<span class="manage-check"></span>`;
+  const head = `<li class="manage-row manage-head">${selectAll}${MANAGE_HEADS[manageTab].map((h) => `<span aria-hidden="true">${h}</span>`).join("")}</li>`;
+  renderBulkBar();
   if (rows.length === 0) {
     const empty = { results: "No attempts yet.", trainees: "No trainees yet.", scenarios: "No scenarios yet." }[manageTab];
     const filtered = q || (manageTab === "results" && filter && filter.value !== "all");
@@ -417,6 +526,8 @@ function renderManage() {
     return;
   }
   list.innerHTML = head + rows.map(rowHtml).join("");
+  const all = list.querySelector(".manage-pick-all");
+  if (all) all.indeterminate = someOn && !allOn;
 }
 
 async function doDelete(key) {
@@ -925,12 +1036,14 @@ export function wireWelcome(callbacks = {}) {
   $("manageBackBtn").addEventListener("click", closeManage);
   $("manageSearch").addEventListener("input", () => {
     confirming = null;
+    resetPicks();
     renderManage();
   });
   document.querySelectorAll(".manage-tab").forEach((t) =>
     t.addEventListener("click", () => {
       manageTab = t.dataset.tab;
       confirming = null;
+      resetPicks();
       setManageError("");
       renderManage();
     })
@@ -942,7 +1055,40 @@ export function wireWelcome(callbacks = {}) {
   });
   $("manageStatusFilter")?.addEventListener("change", () => {
     confirming = null;
+    resetPicks();
     renderManage();
+  });
+  $("manageList").addEventListener("change", (e) => {
+    const box = e.target.closest("input[type=checkbox]");
+    if (!box) return;
+    if (box.classList.contains("manage-pick-all")) {
+      const q = $("manageSearch").value.trim().toLowerCase();
+      const shown = manageRows().filter((r) => canPick(r) && (!q || r.search.toLowerCase().includes(q)));
+      shown.forEach((r) => (box.checked ? picked.add(r.key) : picked.delete(r.key)));
+    } else {
+      const key = box.closest(".welcome-list-item")?.dataset.key;
+      if (!key) return;
+      if (box.checked) picked.add(key);
+      else picked.delete(key);
+    }
+    bulkConfirming = false;
+    confirming = null;
+    renderManage();
+  });
+  $("manageBulkBar")?.addEventListener("click", (e) => {
+    if (e.target.closest(".manage-bulk-go")) {
+      bulkConfirming = true;
+      renderBulkBar();
+      $("manageBulkBar").querySelector(".manage-bulk-no")?.focus();
+    } else if (e.target.closest(".manage-bulk-no")) {
+      bulkConfirming = false;
+      renderBulkBar();
+    } else if (e.target.closest(".manage-bulk-clear")) {
+      resetPicks();
+      renderManage();
+    } else if (e.target.closest(".manage-bulk-yes")) {
+      runBulk();
+    }
   });
   $("manageList").addEventListener("click", (e) => {
     const li = e.target.closest(".welcome-list-item");
@@ -975,6 +1121,9 @@ export function wireWelcome(callbacks = {}) {
         if (confirming) {
           confirming = null;
           renderManage();
+        } else if (bulkConfirming) {
+          bulkConfirming = false;
+          renderBulkBar();
         } else closeManage();
       }
     }
