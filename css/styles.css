@@ -5381,19 +5381,6 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .appraisal-hint { margin: 0 0 2px 28px; font-size: 11px; line-height: 1.4; color: var(--text-secondary); }
 .appraisal-input { margin-left: 28px; width: calc(100% - 28px); min-height: 52px; resize: vertical; font-size: 13px; line-height: 1.4; }
 .appraisal-input:disabled { opacity: 0.7; cursor: not-allowed; }
-/* Charts required: one chart number per row */
-.appraisal-charts .appraisal-label { padding-left: 28px; }
-.appraisal-chart-list { display: flex; flex-direction: column; gap: 6px; margin-left: 28px; }
-.appraisal-chart-row { display: flex; align-items: center; gap: 6px; }
-.appraisal-chart-input { flex: 1; min-width: 0; height: 32px; font-size: 13px; }
-.appraisal-chart-input:disabled { opacity: 0.7; cursor: not-allowed; }
-.appraisal-chart-remove {
-  flex: none; width: 28px; height: 28px; border: 1px solid var(--border-color); border-radius: 6px;
-  background: transparent; color: var(--text-secondary); font-size: 16px; line-height: 1; cursor: pointer;
-}
-.appraisal-chart-remove:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
-.appraisal-chart-remove:disabled { opacity: 0.5; cursor: not-allowed; }
-.appraisal-chart-add { align-self: flex-start; margin: 2px 0 0 28px; font-size: 12px; }
 /* four tabs (Appraisal showing): words only, so every label fits the panel */
 .drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) { padding: 0 4px; gap: 0; }
 .drawer-tabs:has(.drawer-tab[data-tab="appraisal"]:not([hidden])) .drawer-tab { gap: 5px; padding-left: 2px; padding-right: 2px; }

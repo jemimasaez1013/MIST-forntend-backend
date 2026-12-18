@@ -13,7 +13,6 @@
 import { escapeHtml, calculateBearing, calculateDistanceNM } from "../state.js";
 import { parseCoordinateComponent } from "../scheduleManager.js";
 import { validateAndParseLocalScenario } from "../scenarioManager.js";
-import { normalizeChartsRequired } from "../chartsRequired.js";
 
 const STEPS = 4;
 const VESSEL_PRESETS = [
@@ -270,11 +269,6 @@ function generateInstructions() {
   $("createInstructions").dataset.edited = "";
 }
 
-/** The "Charts required" answer from the Rules step, or null when no charts are entered. */
-function chartsRequiredFromForm() {
-  return normalizeChartsRequired({ charts: $("createChartsRequired")?.value || "", points: num("createChartPoints", 10) });
-}
-
 function renderReview() {
   const m = routeMetrics();
   const chart = charts.find((c) => c.value === val("createChart"));
@@ -288,10 +282,6 @@ function renderReview() {
     ["Timing", `Departs ${val("createDeparture") || "08:00"}H · ${num("createDuration", 0)} min exam`],
     ["Safety", `${num("createSafetyDepth", 0)} m · XTE ${num("createDefaultXte", 0)} / ${num("createMaxXte", 0)} NM`],
     ["Rubric", rubric?.label || "—"],
-    ["Charts required", (() => {
-      const req = chartsRequiredFromForm();
-      return req ? `${req.charts.length} chart${req.charts.length === 1 ? "" : "s"}, ${req.points} points` : "—";
-    })()],
   ];
   $("createReview").innerHTML = rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("");
 }
@@ -449,8 +439,6 @@ async function buildPackage() {
     rubricCriteria: rubric,
     chartData: chart,
   };
-  const chartsRequired = chartsRequiredFromForm();
-  if (chartsRequired) pkg.chartsRequired = chartsRequired;
   const check = validateAndParseLocalScenario(pkg);
   if (!check.ok) throw new Error(check.error);
   return pkg;
@@ -485,7 +473,6 @@ function resetForm() {
     ["createStartLat", ""], ["createStartLon", ""], ["createDestLat", ""], ["createDestLon", ""], ["createHeading", ""],
     ["createVesselName", ""], ["createDraft", "7.5"], ["createSpeed", "10"], ["createDeparture", "08:00"], ["createDuration", "60"],
     ["createSafetyDepth", "10"], ["createDefaultXte", "0.25"], ["createMaxXte", "0.5"], ["createInstructions", ""],
-    ["createChartsRequired", ""], ["createChartPoints", "10"],
   ]) {
     const el = $(id);
     if (el) {

@@ -8,12 +8,10 @@
 import { State, escapeHtml, isRouteLocked, isExamNotStarted, getAuthoritativeSafetyConfig } from "../state.js";
 import { APPRAISAL_SECTIONS, appraisalFilledCount, isSectionFilled, normalizeAppraisal } from "../appraisal.js";
 import { saveActiveSession } from "../persistenceManager.js";
-import { normalizeChartList, MAX_CHARTS } from "../chartsRequired.js";
 
 const $ = (id) => document.getElementById(id);
 let saveTimer = null;
 let onTabHidden = null;
-let chartRows = [""]; // the "Charts required" rows as typed (blanks kept while editing)
 
 function saveSoon() {
   clearTimeout(saveTimer);
@@ -64,87 +62,11 @@ function updateProgress() {
   }
 }
 
-function chartsLocked() {
-  return isRouteLocked(State) || isExamNotStarted(State);
-}
-
-/** The chart rows; only redrawn when the trainee is not typing in them. */
-function renderChartRows(focusIndex = null) {
-  const list = $("appraisalChartList");
-  if (!list) return;
-  const off = chartsLocked() ? " disabled" : "";
-  list.innerHTML = chartRows
-    .map((c, i) => `<div class="appraisal-chart-row">
-      <input type="text" class="form-input appraisal-chart-input" data-chart="${i}" maxlength="20"
-        value="${escapeHtml(c)}" placeholder="e.g. BA 3833" aria-label="Chart number ${i + 1}"${off} />
-      <button type="button" class="appraisal-chart-remove" data-remove="${i}" aria-label="Remove chart"${off}>&times;</button>
-    </div>`)
-    .join("");
-  const add = $("appraisalAddChart");
-  if (add) add.disabled = Boolean(off) || chartRows.length >= MAX_CHARTS;
-  if (focusIndex !== null) list.querySelector(`[data-chart="${focusIndex}"]`)?.focus();
-}
-
-function saveChartRows() {
-  if (chartsLocked()) return;
-  State.appraisal = normalizeAppraisal(State.appraisal);
-  State.appraisal.charts = normalizeChartList(chartRows);
-  State.appraisal.updatedAtMs = Date.now();
-  saveSoon();
-}
-
-/** "Charts required" (only for exercises with a chart list): one chart number per row. */
-function buildChartsBlock(host) {
-  const box = document.createElement("div");
-  box.className = "appraisal-item appraisal-charts";
-  box.id = "appraisalChartsBlock";
-  box.hidden = true;
-  box.innerHTML = `<div class="appraisal-label"><span>Charts required</span></div>
-    <p class="appraisal-hint">List the chart numbers you need for this passage, one per row.</p>
-    <div class="appraisal-chart-list" id="appraisalChartList"></div>
-    <button type="button" class="link-btn appraisal-chart-add" id="appraisalAddChart">+ Add chart</button>`;
-  host.before(box);
-  box.addEventListener("input", (e) => {
-    const i = Number(e.target?.dataset?.chart);
-    if (!Number.isInteger(i) || chartsLocked()) return;
-    chartRows[i] = e.target.value;
-    saveChartRows();
-  });
-  box.addEventListener("click", (e) => {
-    if (chartsLocked()) return;
-    if (e.target.closest("#appraisalAddChart")) {
-      if (chartRows.length >= MAX_CHARTS) return;
-      chartRows.push("");
-      renderChartRows(chartRows.length - 1);
-      return;
-    }
-    const rm = e.target.closest("[data-remove]");
-    if (!rm) return;
-    chartRows.splice(Number(rm.dataset.remove), 1);
-    if (!chartRows.length) chartRows = [""];
-    renderChartRows();
-    saveChartRows();
-  });
-}
-
-function syncChartsBlock() {
-  const box = $("appraisalChartsBlock");
-  if (!box) return;
-  box.hidden = !State.currentScenario?.chartsRequired;
-  if (box.hidden || box.contains(document.activeElement)) return;
-  const saved = State.appraisal?.charts || [];
-  // keep the rows as typed while they say the same thing (a blank row being filled in, say)
-  const same = normalizeChartList(chartRows).join("|") === saved.join("|");
-  if (!same) chartRows = saved.length ? [...saved] : [""];
-  renderChartRows();
-}
-
 /** Builds the form once (the values come from State in syncAppraisalUI). */
 function buildForm() {
   const host = $("appraisalSections");
   if (!host || host.dataset.built) return;
   host.dataset.built = "1";
-  buildChartsBlock(host);
   host.innerHTML = APPRAISAL_SECTIONS.map(
     (s, i) => `<div class="appraisal-item" id="appraisalItem-${s.key}">
       <label class="appraisal-label" for="appraisalInput-${s.key}">
@@ -200,7 +122,6 @@ export function syncAppraisalUI() {
   }
   renderSummary();
   updateProgress();
-  syncChartsBlock();
 }
 
 /** @param {{ onTabHidden?: () => void }} opts  called when the tab disappears while it is open */

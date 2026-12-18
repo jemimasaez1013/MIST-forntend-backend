@@ -6,22 +6,6 @@
  */
 
 import { APPRAISAL_SECTIONS, appraisalFilledCount } from "./appraisal.js";
-import { normalizeChartsRequired, scoreChartsRequired } from "./chartsRequired.js";
-
-/**
- * "Charts required": the exercise's chart list against the charts the trainee listed in the
- * appraisal. Null when the exercise has no list (the score is then exactly as before).
- */
-function chartsRequiredResult(scenario, appraisal) {
-  const req = normalizeChartsRequired(scenario?.chartsRequired);
-  if (!req) return null;
-  const r = scoreChartsRequired(appraisal?.charts || [], req);
-  const measured = r.missing.length === 0
-    ? `All ${r.total} charts listed`
-    : `${r.matched.length} of ${r.total} charts listed. Missing: ${r.missing.join(", ")}`;
-  const level = r.missing.length === 0 ? "all" : r.matched.length === 0 ? "none" : "some";
-  return { points: req.points, awarded: r.awarded, measured, level };
-}
 import {
   turf,
   calculateBearing,
@@ -744,21 +728,8 @@ export function evaluateAssessment({
       };
     });
 
-    const charts = chartsRequiredResult(scenario, appraisal);
-    if (charts) {
-      criteriaResults.push({
-        checkId: "charts_required",
-        name: "Charts required",
-        measured: charts.measured,
-        ruleSummary: "Charts listed in the appraisal against the exercise's chart list",
-        awarded: charts.awarded,
-        maxPoints: charts.points,
-        deduction: charts.points - charts.awarded,
-        status: charts.level === "all" ? "PASS" : charts.level === "none" ? "FAIL" : "PARTIAL",
-      });
-    }
     const computedMax = criteriaResults.reduce((acc, r) => acc + r.maxPoints, 0);
-    const maxScore = Number(rubric.maxScore) ? Number(rubric.maxScore) + (charts?.points || 0) : computedMax || 100;
+    const maxScore = Number(rubric.maxScore) || computedMax || 100;
     const rawTotal = criteriaResults.reduce((acc, r) => acc + r.awarded, 0);
     const score = Math.max(0, Math.min(maxScore, rawTotal));
     const passingScore = Number(rubric.passingScore ?? Math.round(maxScore * 0.7));
@@ -831,24 +802,6 @@ export function evaluateAssessment({
       status: critCount > 0 ? "FAILED" : warnCount > 0 ? "WARNING" : "PASSED",
     };
   });
-
-  const charts = chartsRequiredResult(scenario, appraisal);
-  if (charts) {
-    const deduction = charts.points - charts.awarded;
-    score -= deduction;
-    criteriaResults.push({
-      checkId: "charts_required",
-      name: "Charts required",
-      critCount: 0,
-      warnCount: 0,
-      deduction,
-      maxDeduction: charts.points,
-      measured: charts.measured,
-      awarded: null,
-      maxPoints: null,
-      status: charts.level === "all" ? "PASSED" : charts.level === "none" ? "FAILED" : "WARNING",
-    });
-  }
 
   score = Math.max(0, Math.min(maxScore, score));
   const passingScore = Number(rubric.passingScore ?? 70);
