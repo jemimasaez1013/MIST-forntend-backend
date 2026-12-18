@@ -959,14 +959,14 @@ export const ESTI_MAR_0065_RUBRIC = {
   criteria: [
     {
       checkId: "wp1_initial_position",
-      name: "WP 1 at the Gibraltar Bay Departure Position (36°08.6'N, 005°23.1'W)",
+      name: "WP 1 at the North Mole Berth, Gibraltar (36°08.8'N, 005°22.0'W)",
       maxPoints: 10,
       ruleSummary: "≤0.05 NM = 10 pts | <0.5 NM = 5 pts | >0.5 NM = 3 pts",
       rule: {
         type: "waypoint_proximity",
         waypointIndex: 0,
         targetSource: "startPoint",
-        targetLabel: "Gibraltar Bay Departure Position (36°08.6'N, 005°23.1'W)",
+        targetLabel: "North Mole Berth, Gibraltar (36°08.8'N, 005°22.0'W)",
         validationCheckId: "start_dest_proximity",
         validationCheckIndex: 1,
         tiers: [
@@ -1081,7 +1081,7 @@ export const ESTI_MAR_0065_RUBRIC = {
       minScore: 75,
       grade: "COMPETENT / PASS WITH DISTINCTION (ESTI-MAR 0065)",
       description:
-        "Route from the Gibraltar Bay departure position meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, reaches the Tangier berth with safe spatial margins, and meets the 20-minute time target.",
+        "Route from the North Mole berth, Gibraltar, meets Gibraltar Strait TSS entry, Tarifa Light bearing, 270°T westbound leg, reaches the Tangier berth with safe spatial margins, and meets the 20-minute time target.",
     },
     {
       minScore: 60,
@@ -1121,8 +1121,18 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
       [-4.93, 36.29],
     ],
   },
-  instructions:
-    "Plan a safe passage for M/V SUNSHINE from her departure position in the Bay of Gibraltar (36°08.6'N, 005°23.1'W), west of the North Mole, westbound through the Strait of Gibraltar, to a berth in Tangier city port (35°47.4'N, 005°48.0'W) at 10.0 knots, departing 10:00H. Plot WP 1 at the departure position, WP 2 in open water in the bay, WP 3 before Gibraltar Strait Westbound TSS Entrance (36°02.0'N, 005°23.0'W), WP 4 bearing 343°T (±1°) to Isla de Tarifa Light (36°00.1'N, 005°36.6'W), and depart WP 4 inside the Westbound TSS on course 270°T (±1°). Leave the westbound lane at its western end, keep clear of the eastbound lane, and approach Tangier from the north, entering the harbour round the north breakwater head; the last waypoint is the Tangier berth. Strictly Appraisal & Planning scope (85 planning points; live RADAR/ARPA CPA item excluded).",
+  // One task per line: the briefing shows each line as a numbered task
+  instructions: [
+    "Plan a safe passage for M/V SUNSHINE from Gibraltar to Tangier, berth to berth.",
+    "WP 1 (start): the berth on the North Mole, Gibraltar (36°08.8'N, 005°22.0'W).",
+    "WP 2: open water in the Bay of Gibraltar, west of the moles. Use a 0.1 NM cross-track limit on this harbour leg.",
+    "WP 3: just before the Westbound TSS Entrance (36°02.0'N, 005°23.0'W), less than 0.5 NM east of it.",
+    "WP 4: inside the westbound lane, where Isla de Tarifa Light (36°00.1'N, 005°36.6'W) bears 343°T (±1°) from WP 4.",
+    "From WP 4: steer 270°T (±1°) along the westbound lane.",
+    "Leave the westbound lane at its western end. Do not enter the eastbound lane.",
+    "Approach Tangier from the north and enter the harbour round the north breakwater head.",
+    "Last waypoint (finish): the berth in Tangier city port (35°47.4'N, 005°48.0'W).",
+  ].join("\n"),
   examDurationMinutes: 20, // plotting 4 waypoints with a bearing and a TSS check, about the time it takes on a real ECDIS
   departureTime: "10:00",
   vesselParticulars: {
@@ -1151,14 +1161,16 @@ export const ESTI_MAR_0065_TEMPLATE_SCENARIO = {
     },
   },
   passageBounds: {
-    // Departure: open water in the Bay of Gibraltar, 0.9 NM west of the North Mole, bow south.
-    // Deep water with no charted danger within 0.6 NM all round, so the first leg starts clear
-    // (from the old berth alongside the mole every first leg crossed the mole, shoals and a rock).
+    // Departure: alongside the west face of the North Mole, Gibraltar (berth to berth). The water at
+    // the berth (10 m) is below the 11 m sea-passage safety depth, so a small harbour area covers the
+    // quay. Leaving west (about 249°T) with a 0.1 NM cross-track limit clears the breakwater to the
+    // south; a south-west exit passes it at under 0.1 NM.
     startPoint: {
-      name: "GIBRALTAR BAY DEPARTURE POSITION",
-      lat: 36.143333,
-      lon: -5.385,
+      name: "NORTH MOLE BERTH, GIBRALTAR",
+      lat: 36.146,
+      lon: -5.366,
       heading: 180,
+      berthRadiusNM: 0.15,
     },
     // Arrival: Tangier city port, inside the north breakwater. The harbour area covers the port
     // approach (10 m, dredged and piloted), where the 11 m sea-passage safety depth does not apply.

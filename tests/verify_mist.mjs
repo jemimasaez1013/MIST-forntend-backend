@@ -311,8 +311,8 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
 
   // Build exact passing 9-WP passage, Gibraltar berth to Tangier berth, from scenario coordinates
   const startPt = scen.passageBounds.startPoint;
-  // WP 2: open water in the Bay of Gibraltar, about 1 NM west of the Detached Mole
-  const clearPt = { lat: 36.13, lon: -5.385 };
+  // WP 2: open water in the Bay of Gibraltar, west of the moles (leg 1 heads 249°T, clear of the breakwater)
+  const clearPt = { lat: 36.14, lon: -5.385 };
   const gatePt = scen.referenceLandmarks.find(l => l.id === 'tss-entrance');
   const tarifaPt = scen.referenceLandmarks.find(l => l.id === 'isla-tarifa-light');
   const tarifa = [tarifaPt.lon, tarifaPt.lat];
@@ -324,7 +324,7 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
 
   const goodWps = [
     // narrow cross-track limit on the harbour leg, past the mole heads
-    { id: 'wp1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: 0.05, xteStbd: 0.05 },
+    { id: 'wp1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: 0.1, xteStbd: 0.1 },
     { id: 'wp2', name: 'WP 02', lat: clearPt.lat, lon: clearPt.lon, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
     // just before (east of) the TSS entrance, so the leg from the bay does not cut into the lane
     { id: 'wp3', name: 'WP 03', lat: gatePt.lat, lon: gatePt.lon + 0.003, speed: 10, xtePort: 0.3, xteStbd: 0.3 },
@@ -356,24 +356,22 @@ runTest('4. Declarative ESTI-MAR 0065 85-pt scoring parity (full pass vs partial
   assert.equal(resGood.score, 85);
   assert.equal(resGood.passed, true);
 
-  // Departure position: open water in the Bay of Gibraltar. A first leg from it with the
-  // scenario's default XTE (and even the 0.6 NM maximum) has no findings in any direction.
-  assert.equal(scen.safetyParameters.defaultXte, 0.15);
-  assert.equal(scen.passageBounds.startPoint.berthRadiusNM, undefined);
-  for (const xte of [scen.safetyParameters.defaultXte, 0.3, 0.6]) {
-    for (let brg = 0; brg < 360; brg += 45) {
-      const p = turf.destination([startPt.lon, startPt.lat], 0.6, brg, { units: 'nauticalmiles' }).geometry.coordinates;
-      const firstLeg = [
-        { id: 's1', name: 'WP 01', lat: startPt.lat, lon: startPt.lon, speed: 10, xtePort: xte, xteStbd: xte },
-        { id: 's2', name: 'WP 02', lat: p[1], lon: p[0], speed: 10, xtePort: xte, xteStbd: xte }
-      ];
-      const v = computeSpatialValidation({ waypoints: firstLeg, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
-      const legFindings = v.checks
-        .filter(c => !['required_waypoints', 'start_dest_proximity'].includes(c.id))
-        .flatMap(c => c.findings);
-      assert.equal(legFindings.length, 0, `first leg ${brg}°T with XTE ${xte} NM is clear: ${legFindings.map(f => f.title).join('; ')}`);
-    }
-  }
+  // Departure berth: alongside the North Mole, Gibraltar (36°08.8'N, 005°22.0'W). The water at the
+  // berth (10 m) is below the 11 m safety depth, so a 0.15 NM harbour area covers the quay; the
+  // harbour leg west to WP 2 with a 0.1 NM cross-track limit then has no findings at all.
+  assert.equal(startPt.lat, 36.146);
+  assert.equal(startPt.lon, -5.366);
+  assert.equal(startPt.berthRadiusNM, 0.15);
+  const harbourLeg = goodWps.slice(0, 2);
+  const legFindings = (v) => v.checks
+    .filter(c => !['required_waypoints', 'start_dest_proximity'].includes(c.id))
+    .flatMap(c => c.findings);
+  const valHarbour = computeSpatialValidation({ waypoints: harbourLeg, scenario: scen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+  assert.equal(legFindings(valHarbour).length, 0, `harbour leg is clear: ${legFindings(valHarbour).map(f => f.title).join('; ')}`);
+  const noDepartureScen = JSON.parse(JSON.stringify(scen));
+  delete noDepartureScen.passageBounds.startPoint.berthRadiusNM;
+  const valNoDeparture = computeSpatialValidation({ waypoints: harbourLeg, scenario: noDepartureScen, rubric: rub, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+  assert.ok(legFindings(valNoDeparture).length > 0, 'the water at the berth is below safety depth on this chart');
 
   // Arrival berth: the Tangier approach (10 m) is below the 11 m safety depth; inside the
   // arrival harbour area it is not a finding, and neither is the turn into the basin.
@@ -537,8 +535,8 @@ runTest('7. computePassage consistency, local package validation & STCW deductio
   assert.equal(parsed.ok, true);
   assert.equal(parsed.scenario.isLoaded, true);
   assert.equal(parsed.scenario.examDurationMinutes, 20);
-  // The arrival harbour area survives the package round trip (the departure is in open water)
-  assert.equal(parsed.scenario.passageBounds.startPoint.berthRadiusNM, undefined);
+  // Both harbour areas (Gibraltar berth, Tangier berth) survive the package round trip
+  assert.equal(parsed.scenario.passageBounds.startPoint.berthRadiusNM, 0.15);
   assert.equal(parsed.scenario.passageBounds.destinationPoint.berthRadiusNM, 0.8);
 
   const wps = [
@@ -1030,8 +1028,9 @@ runTest('14. Safety check with the browser turf bundle: no false land/shoal find
   const scen = { ...JSON.parse(JSON.stringify(ESTI_MAR_0065_TEMPLATE_SCENARIO)), isLoaded: true };
   const s = scen.passageBounds.startPoint;
   const xte = scen.safetyParameters.defaultXte;
-  const wps = [[s.lat, s.lon], [36.13, -5.385], [36.033333, -5.380333]]
-    .map(([lat, lon], i) => ({ id: 'b' + i, name: 'WP 0' + (i + 1), lat, lon, speed: 10, xtePort: xte, xteStbd: xte }));
+  // From the North Mole berth: the harbour leg west with a 0.1 NM cross-track limit, then the bay at the default
+  const wps = [[s.lat, s.lon], [36.14, -5.385], [36.033333, -5.380333]]
+    .map(([lat, lon], i) => ({ id: 'b' + i, name: 'WP 0' + (i + 1), lat, lon, speed: 10, xtePort: i === 0 ? 0.1 : xte, xteStbd: i === 0 ? 0.1 : xte }));
   setTurfInstance(bundleTurf);
   try {
     const v = computeSpatialValidation({ waypoints: wps, scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
