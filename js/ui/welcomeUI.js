@@ -197,9 +197,8 @@ function cardHtml(ex) {
   const sel = ex.key === selectedExercise;
   const info = thumbCache.get(ex.key);
   const thumb = ex.key === "free" ? FREE_THUMB : info?.svg || "";
-  void thumb; // the chart picture is not shown in the simple list; the facts come from the same preview
-  return `<li role="option" tabindex="-1" class="welcome-list-item exercise-card exercise-row${sel ? " selected" : ""}" aria-selected="${sel}" data-key="${escapeHtml(ex.key)}">
-    <span class="exercise-pick" aria-hidden="true"></span>
+  return `<li role="option" tabindex="-1" class="welcome-list-item exercise-card${sel ? " selected" : ""}" aria-selected="${sel}" data-key="${escapeHtml(ex.key)}">
+    <span class="exercise-thumb">${thumb}</span>
     <span class="exercise-body">
       <span class="exercise-tag">${escapeHtml(exerciseTag(ex))}</span>
       <span class="exercise-title welcome-item-main">${escapeHtml(ex.title)}</span>
@@ -858,7 +857,7 @@ function confirmTrainee() {
 async function enter() {
   if (!trainee) return setStage("user");
   if (!selectedExercise) {
-    setError("Click an exercise first.");
+    setError("Choose an exercise.");
     return;
   }
   setError("");
@@ -939,15 +938,18 @@ export async function showWelcome() {
   isNewUser = users.length === 0;
   renderSignIn();
 
-  // Nothing is picked until the student clicks an exercise. The exercise already loaded in the
-  // app is remembered, so picking it again keeps it as it is (no reload, the route stays).
+  // The exercise already loaded in the app is pre-selected (no reload); otherwise the first one
   loadedExercise = current.scenarioId
     ? exercises.find((e) => e.scenarioId === current.scenarioId)?.key || null
     : exercises.find((e) => e.key === "free")?.key || null;
-  selectedExercise = null;
+  const startKey = loadedExercise || exercises[0]?.key;
   updateNext();
-  updateEnter();
-  renderExercises();
+  if (startKey) await selectExercise(startKey);
+  else {
+    selectedExercise = null;
+    updateEnter();
+    renderExercises();
+  }
   setTimeout(focusUserStep, 50);
 }
 

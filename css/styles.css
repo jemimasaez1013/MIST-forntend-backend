@@ -5523,7 +5523,7 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-progress li { font-size: 13.5px; padding: 5px 12px 5px 6px; }
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-step { width: 22px; height: 22px; font-size: 12px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-label { font-size: 22px; margin-bottom: 4px; }
+.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-stage-user .welcome-label { font-size: 22px; margin-bottom: 4px; }
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-help { font-size: 15px; line-height: 1.45; margin: 0 0 12px; }
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-sublabel { font-size: 14.5px; }
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-input { font-size: 19px; height: 54px; padding: 0 16px; }
@@ -5535,56 +5535,10 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView #welcomeBackBtn { font-size: 15px; }
 .welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-stepcount { font-size: 14px; }
 
-/* step 2: who is signed in */
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-who { padding: 10px 14px; margin-bottom: 14px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-who-label { font-size: 12px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-who-name { font-size: 15.5px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView #welcomeChangeUserBtn { font-size: 14px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-ex-help { margin-bottom: 10px; }
-
-/* step 2: a simple list, full names, a round mark that fills when picked */
-.welcome-screen:not(.is-creating) .welcome-exercises.exercise-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.exercise-card.exercise-row.welcome-list-item {
-  flex-direction: row;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  overflow: visible;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-.exercise-card.exercise-row.welcome-list-item:hover,
-.exercise-card.exercise-row.welcome-list-item:focus { transform: none; }
-.exercise-card.exercise-row.welcome-list-item.selected { background: color-mix(in srgb, var(--accent) 7%, var(--bg-panel)); }
-.exercise-pick {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid var(--text-muted);
-  background: var(--bg-panel);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.exercise-card.selected .exercise-pick { border-color: var(--accent); background: var(--accent); }
-.exercise-card.selected .exercise-pick::after { content: "\2713"; color: #ffffff; font-size: 14px; font-weight: 700; }
-.exercise-row .exercise-body { padding: 0; gap: 3px; min-width: 0; }
-.exercise-row .exercise-tag { font-size: 11.5px; }
-.exercise-row .exercise-title { font-size: 16px; -webkit-line-clamp: unset; display: block; overflow: visible; }
-.exercise-row .exercise-facts { font-size: 14px; gap: 4px 14px; }
-
 /* Trainee / Instructor switch on the blue panel: bigger and easier to read */
 .welcome-screen:not(.is-managing):not(.is-creating) .welcome-mode-opt { font-size: 14px; padding: 8px 14px; }
 .welcome-screen:not(.is-managing):not(.is-creating) .welcome-mode-opt svg { width: 15px; height: 15px; }
 .welcome-screen:not(.is-managing):not(.is-creating) .welcome-mode-hint { font-size: 12.5px; }
-.exercise-row .exercise-body { flex: 1; align-items: flex-start; text-align: left; }
-.exercise-row .exercise-title { font-size: 16.5px; }
 
 /* ===== Instructor screens: bigger, plainer, real buttons (for staff new to computer apps) ===== */
 /* password screen */
