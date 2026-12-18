@@ -490,9 +490,9 @@ export function renderAssessmentModalUI(result, {
           <tbody>
             ${result.criteriaResults.map((d) => `
               <tr>
-                <td style="font-weight:600;">${escapeHtml(d.name)}</td>
-                <td style="text-align:center; font-family:var(--font-mono);">${d.critCount ?? 0}</td>
-                <td style="text-align:center; font-family:var(--font-mono);">${d.warnCount ?? 0}</td>
+                <td style="font-weight:600;">${escapeHtml(d.name)}${d.checkId === 'charts_required' ? `<div style="font-size:10px; font-weight:400; color:var(--text-secondary);">${escapeHtml(d.measured)}</div>` : ''}</td>
+                <td style="text-align:center; font-family:var(--font-mono);">${d.checkId === 'charts_required' ? '—' : (d.critCount ?? 0)}</td>
+                <td style="text-align:center; font-family:var(--font-mono);">${d.checkId === 'charts_required' ? '—' : (d.warnCount ?? 0)}</td>
                 <td style="text-align:right; font-family:var(--font-mono); font-weight:700; color:${d.deduction > 0 ? 'var(--danger)' : 'var(--success)'};">
                   ${d.deduction > 0 ? `-${d.deduction} pts` : '0 pts'}
                 </td>
@@ -583,8 +583,15 @@ export function renderPrintableReportModalUI(reportData) {
   const apBody = document.getElementById('reportAppraisalBody');
   if (apSection && apBody) {
     apSection.hidden = !appraisal;
+    // "Charts required": the trainee's own list, printed only when they listed charts
+    const chartRow = appraisal?.charts?.length
+      ? `<tr>
+            <td style="padding:5px; border:1px solid #cbd5e1; font-weight:700; width:28%; vertical-align:top; background:#f8fafc;">${escapeHtml('Charts required')}</td>
+            <td style="padding:5px; border:1px solid #cbd5e1;">${escapeHtml(appraisal.charts.join(', '))}</td>
+          </tr>`
+      : '';
     apBody.innerHTML = appraisal
-      ? APPRAISAL_SECTIONS.map((s) => {
+      ? chartRow + APPRAISAL_SECTIONS.map((s) => {
           const text = String(appraisal.sections?.[s.key] || '').trim();
           return `<tr>
             <td style="padding:5px; border:1px solid #cbd5e1; font-weight:700; width:28%; vertical-align:top; background:#f8fafc;">${escapeHtml(s.label)}</td>

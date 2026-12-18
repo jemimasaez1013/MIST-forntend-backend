@@ -4,6 +4,8 @@
  * Plain data helpers only (no DOM), shared by the Appraisal tab, saving, scoring and the report.
  */
 
+import { normalizeChartList } from "./chartsRequired.js";
+
 /** The appraisal sections, in the order they are shown and printed. */
 export const APPRAISAL_SECTIONS = [
   {
@@ -57,6 +59,7 @@ const MAX_CHARS = 2000;
 export function createEmptyAppraisal() {
   return {
     sections: Object.fromEntries(APPRAISAL_SECTIONS.map((s) => [s.key, ""])),
+    charts: [], // "Charts required": chart numbers the trainee listed (scored when the exercise has a list)
     updatedAtMs: null,
   };
 }
@@ -69,6 +72,7 @@ export function normalizeAppraisal(raw) {
     const v = src[s.key];
     out.sections[s.key] = typeof v === "string" ? v.slice(0, MAX_CHARS) : "";
   }
+  out.charts = normalizeChartList(raw?.charts);
   const t = Number(raw?.updatedAtMs);
   out.updatedAtMs = Number.isFinite(t) && t > 0 ? t : null;
   return out;

@@ -69,6 +69,7 @@ import {
 
 import { runAutomatedSafetyCheck } from './validationEngine.js';
 import { createEmptyAppraisal, normalizeAppraisal } from './appraisal.js';
+import { normalizeChartsRequired } from './chartsRequired.js';
 import { syncAppraisalUI } from './ui/appraisalUI.js';
 import { syncTimerPlayPauseIconUI, downloadTextFileUI } from './ui/assessmentUI.js';
 
@@ -980,7 +981,9 @@ export function validateAndParseLocalScenario(raw) {
     },
     passageBounds: { startPoint, destinationPoint },
     requiredWaypoints: JSON.parse(JSON.stringify(ic.requiredWaypoints || raw.requiredWaypoints || [])),
-    referenceLandmarks: JSON.parse(JSON.stringify(ic.referenceLandmarks || raw.referenceLandmarks || []))
+    referenceLandmarks: JSON.parse(JSON.stringify(ic.referenceLandmarks || raw.referenceLandmarks || [])),
+    // "Charts required" answer: { charts, points } or null (no chart line in the score)
+    chartsRequired: normalizeChartsRequired(raw.chartsRequired)
   };
 
   let rubric;

@@ -24,6 +24,7 @@ import {
   passwordWaitSeconds
 } from '../js/instructorPassword.js';
 import { s57ToMistChart, encFileToMistCharts } from '../js/enc/s57Reader.js';
+import { sameChart, normalizeChartList, normalizeChartsRequired, scoreChartsRequired, DEFAULT_CHART_POINTS } from '../js/chartsRequired.js';
 import { buildTestCell, buildTestZip } from './s57TestCell.mjs';
 import * as turf from '@turf/turf';
 
@@ -1236,6 +1237,94 @@ runTest('18. Route check hides rubric findings and points from the trainee', () 
   }
   const ui = readFileSync(new URL('../js/ui/assessmentUI.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('const traineeCopy = reportData.includeScore === false;'), 'the trainee printout leaves the rubric findings out');
+});
+
+// 19. Charts required: the trainee lists chart numbers in the appraisal; the exercise sets the answer
+runTest('19. Charts required: matching and scoring', () => {
+  assert.ok(sameChart('BA 3833', 'ba3833'));
+  assert.ok(sameChart('BA-3833', '3833'));
+  assert.ok(sameChart('3833', 'BA 3833'));
+  assert.ok(!sameChart('NP 3833', 'BA 3833'), 'different agencies are different charts');
+  assert.ok(!sameChart('BA 3833', 'BA 3831'));
+  assert.deepEqual(normalizeChartList(['BA 3833', ' ', 'ba3833', 'BA 3831']), ['BA 3833', 'BA 3831']);
+  assert.equal(normalizeChartList('BA 3833, BA 3831\nBA 2403').length, 3);
+  assert.deepEqual(normalizeChartList(['ba-773']), ['BA-773'], 'shown in capitals');
+  assert.equal(normalizeChartsRequired({ charts: [], points: 5 }), null);
+  assert.equal(normalizeChartsRequired({ charts: ['BA 1'], points: 0 }).points, DEFAULT_CHART_POINTS);
+  assert.equal(normalizeChartsRequired({ charts: ['BA 1'], points: 'x' }).points, 10);
+  assert.equal(normalizeChartsRequired({ charts: ['BA 1'], points: 15 }).points, 15);
+  const req = { charts: ['BA 3833', 'BA 3831', 'BA 2403'], points: 15 };
+  const part = scoreChartsRequired(['3833', 'BA 3831', 'BA 9999'], req);
+  assert.equal(part.matched.length, 2);
+  assert.deepEqual(part.missing, ['BA 2403']);
+  assert.equal(part.awarded, 10);
+  assert.equal(scoreChartsRequired(['BA 3833', 'BA3831', 'ba 2403'], req).awarded, 15);
+  assert.equal(scoreChartsRequired([], req).awarded, 0);
+
+  // Stored: the trainee's list in the appraisal, the answer in the exercise
+  assert.deepEqual(normalizeAppraisal({ sections: {} }).charts, []);
+  assert.deepEqual(normalizeAppraisal({ charts: ['BA 1', 'ba1'] }).charts, ['BA 1']);
+  assert.equal(appraisalFilledCount(normalizeAppraisal({ charts: ['BA 1'] })), 0, 'the chart list is not a text section');
+  const pkg = buildLocalScenarioPackage(ESTI_MAR_0065_TEMPLATE_SCENARIO, ESTI_MAR_0065_RUBRIC, GIBRALTAR_CHART_GEOJSON);
+  assert.equal(validateAndParseLocalScenario(pkg).scenario.chartsRequired, null, 'no list: nothing changes');
+  const withList = validateAndParseLocalScenario({ ...pkg, chartsRequired: { charts: ['BA 1448', 'BA 142'], points: 15 } });
+  assert.deepEqual(withList.scenario.chartsRequired, { charts: ['BA 1448', 'BA 142'], points: 15 });
+  assert.equal(validateAndParseLocalScenario({ ...pkg, chartsRequired: ['BA 1448'] }).scenario.chartsRequired.points, 10);
+
+  loadEstiMar0065Preset();
+  State.candidate.traineeName = 'Chart Tester';
+  State.candidate.studentId = 'S-19';
+  loadAttemptForCurrentTrainee();
+  startAssessmentTimer({ forceStart: true });
+  State.appraisal = normalizeAppraisal({ charts: ['BA 1448'] });
+  saveActiveSession(State);
+  assert.deepEqual(loadSessionRecord(State.currentScenario.scenarioId, State.candidate).appraisal.charts, ['BA 1448'], 'saved with the attempt');
+
+  // Scored: one extra line when the exercise has a list (points rubric adds its points to the maximum)
+  const list = { charts: ['BA 1448', 'BA 142', 'BA 773'], points: 15 };
+  const scen = { ...State.currentScenario, chartsRequired: list };
+  const ap = normalizeAppraisal({ charts: ['BA1448', '142'] });
+  const est = evaluateAssessment({ scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, waypoints: [], appraisal: ap });
+  const plain = evaluateAssessment({ scenario: State.currentScenario, rubric: ESTI_MAR_0065_RUBRIC, waypoints: [], appraisal: ap });
+  const line = est.criteriaResults.find((c) => c.checkId === 'charts_required');
+  assert.equal(plain.maxScore, 85);
+  assert.ok(!plain.criteriaResults.some((c) => c.checkId === 'charts_required'), 'no list: no line');
+  assert.equal(est.maxScore, 100);
+  assert.equal(est.passingScore, plain.passingScore, 'pass mark unchanged');
+  assert.equal(line.name, 'Charts required');
+  assert.equal(line.awarded, 10);
+  assert.equal(line.maxPoints, 15);
+  assert.equal(line.status, 'PARTIAL');
+  assert.equal(line.measured, '2 of 3 charts listed. Missing: BA 773');
+  assert.equal(est.score, plain.score + 10);
+  const none = evaluateAssessment({ scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, waypoints: [], appraisal: createEmptyAppraisal() });
+  assert.equal(none.criteriaResults.find((c) => c.checkId === 'charts_required').status, 'FAIL');
+  const all = evaluateAssessment({ scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, waypoints: [], appraisal: normalizeAppraisal({ charts: list.charts }) });
+  assert.equal(all.criteriaResults.find((c) => c.checkId === 'charts_required').measured, 'All 3 charts listed');
+  // Take-off rubric (STCW): missing charts take points off, up to the line's points
+  const stcwPlain = evaluateAssessment({ scenario: State.currentScenario, rubric: STCW_DEFAULT_RUBRIC, waypoints: [], appraisal: ap });
+  const stcwAll = evaluateAssessment({ scenario: scen, rubric: STCW_DEFAULT_RUBRIC, waypoints: [], appraisal: normalizeAppraisal({ charts: list.charts }) });
+  const stcwOne = evaluateAssessment({ scenario: scen, rubric: STCW_DEFAULT_RUBRIC, waypoints: [], appraisal: ap });
+  assert.equal(stcwAll.score, stcwPlain.score);
+  assert.equal(stcwAll.maxScore, stcwPlain.maxScore);
+  assert.equal(stcwOne.score, stcwPlain.score - 5);
+  assert.equal(stcwOne.criteriaResults.find((c) => c.checkId === 'charts_required').maxDeduction, 15);
+  // No rubric: no score at all, so no line
+  assert.equal(evaluateAssessment({ scenario: scen, rubric: null, waypoints: [], appraisal: ap }).criteriaResults.length, 0);
+
+  // A submitted result is not re-scored when the exercise later gets a list
+  const s0 = State.currentScenario.passageBounds.startPoint;
+  addWaypoint(s0.lat, s0.lon);
+  addWaypoint(36.03, -5.38);
+  assert.equal(submitAssessment({ autoExpired: false }).ok, true);
+  const before = State.assessmentResult.score;
+  State.currentScenario = { ...State.currentScenario, chartsRequired: list };
+  const report = buildPrintableReportData();
+  assert.equal(report.result?.score ?? report.score ?? before, before);
+  assert.ok(!State.assessmentResult.criteriaResults.some((c) => c.checkId === 'charts_required'));
+  // The printed passage plan shows the trainee's own chart list (never the answer)
+  const ui = readFileSync(new URL('../js/ui/assessmentUI.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes("'Charts required'") && ui.includes('appraisal.charts'), 'the report prints the chart list');
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);
