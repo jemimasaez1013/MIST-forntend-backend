@@ -5521,19 +5521,11 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen:not(.is-creating) #welcomeMainView > .welcome-section,
 .welcome-screen:not(.is-creating) #welcomeMainView > .welcome-error { animation: none; }
 
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-progress li { font-size: 13.5px; padding: 5px 12px 5px 6px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-step { width: 22px; height: 22px; font-size: 12px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-stage-user .welcome-label { font-size: 22px; margin-bottom: 4px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-help { font-size: 15px; line-height: 1.45; margin: 0 0 12px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-sublabel { font-size: 14.5px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-input { font-size: 19px; height: 54px; padding: 0 16px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-newuser { font-size: 15px; margin-top: 16px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-switch-row { font-size: 14.5px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-error { font-size: 14.5px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-attempt { font-size: 14px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-enter { font-size: 16.5px; min-height: 50px; padding: 0 30px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView #welcomeBackBtn { font-size: 15px; }
-.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-stepcount { font-size: 14px; }
+.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-help { font-size: 14px; line-height: 1.45; }
+.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-sublabel { font-size: 13.5px; }
+.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-newuser { font-size: 14px; }
+.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-switch-row { font-size: 13.5px; }
+.welcome-screen:not(.is-managing):not(.is-creating) #welcomeMainView .welcome-error { font-size: 13.5px; }
 
 /* Trainee / Instructor switch on the blue panel: bigger and easier to read */
 .welcome-screen:not(.is-managing):not(.is-creating) .welcome-mode-opt { font-size: 14px; padding: 8px 14px; }
