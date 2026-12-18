@@ -10,7 +10,7 @@
  *   development (npm run desktop):  <project>/data   (shared with `npm start`)
  *   portable .exe / "MIST Data":    <folder of MIST.exe>/MIST Data
  *   installed app:                  %APPDATA%/MIST/data
- * In portable mode the app's browser storage (sessions, settings, PIN) is kept in
+ * In portable mode the app's browser storage (sessions, settings) is kept in
  * <data folder>/profile too, so the work travels with MIST to any PC (see "Portable data").
  *
  * Start-up: a small splash window (electron/splash.html) appears at once and stays for at least
@@ -54,9 +54,9 @@ if (process.platform === "linux") {
 // ---- Portable data: everything MIST saves travels with the MIST folder ----------------------
 // MIST is carried from PC to PC (USB drive, shared folder). Its saved work lives in two places:
 // the data folder (JSON library, SQLite backup) and the app's browser storage (sessions, results,
-// settings, instructor PIN). Chromium keeps the browser storage in %APPDATA%\<app> on each PC,
+// settings). Chromium keeps the browser storage in %APPDATA%\<app> on each PC,
 // so on a new PC MIST used to start like a fresh install. In portable mode both are kept in the
-// MIST folder instead, so every PC sees the same trainees, results and PIN.
+// MIST folder instead, so every PC sees the same trainees and results.
 //
 // Portable mode is on when MIST runs from its project folder (npm run desktop), from an
 // electron-builder "portable" .exe, or from an unpacked build that has a "MIST Data" folder

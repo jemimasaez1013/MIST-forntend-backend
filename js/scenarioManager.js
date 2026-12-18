@@ -156,7 +156,7 @@ export function populateBriefingFields(scen) {
   if (startBtn) {
     startBtn.disabled = locked;
     if (locked) {
-      startBtn.textContent = 'Assessment Submitted (Locked)';
+      startBtn.textContent = 'Submitted · locked';
     } else if (inProg) {
       startBtn.textContent = 'Resume Route Plotting →';
     } else {
@@ -280,7 +280,7 @@ export function populateScenarioModal(scen) {
   const scenClearBtn = document.getElementById('scenClearChartBtn');
   const featureLen = State.chartData?.features?.length || 0;
   if (scenChartName) scenChartName.textContent = State.chartMeta?.name || (featureLen > 0 ? 'Custom GeoJSON Chart' : 'No chart loaded');
-  if (scenChartCount) scenChartCount.textContent = `(${featureLen} features)`;
+  if (scenChartCount) scenChartCount.textContent = `(${featureLen} chart objects)`;
   if (scenClearBtn) scenClearBtn.style.display = State.chartMeta?.isCustom ? 'inline-flex' : 'none';
 }
 
@@ -295,7 +295,7 @@ export function updateChartSourceBanner(isCustom, filename) {
     const scenClearBtn = document.getElementById('scenClearChartBtn');
 
     if (scenChartName) scenChartName.textContent = filename;
-    if (scenChartCount) scenChartCount.textContent = `(${State.chartData.features.length} features)`;
+    if (scenChartCount) scenChartCount.textContent = `(${State.chartData.features.length} chart objects)`;
     if (scenClearBtn) scenClearBtn.style.display = isCustom ? 'inline-flex' : 'none';
   }
   if (typeof window !== 'undefined') {
@@ -564,7 +564,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
     if (typeof scenarioUiHooks.onSessionRestoredLocked === 'function') {
       scenarioUiHooks.onSessionRestoredLocked(existingRecord);
     }
-    showToast(`Restored submitted session for "${scenario.title}" (route locked).`, 'info', 3400);
+    showToast(`"${scenario.title}": your submitted route is back (locked).`, 'info', 3400);
   } else if (existingRecord && !preserveAutosave && (
     existingRecord.startedAtMs ||
     (Array.isArray(existingRecord.waypoints) && existingRecord.waypoints.length > 0)
@@ -573,7 +573,7 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
     if (typeof scenarioUiHooks.onSubmissionReset === 'function') {
       scenarioUiHooks.onSubmissionReset();
     }
-    showToast(`Recovered in-progress attempt for "${scenario.title}".`, 'info', 3200);
+    showToast(`"${scenario.title}": your unfinished route is back.`, 'info', 3200);
   } else if (resetRoute) {
     State.isSubmitted = false;
     State.timerRunning = false;
@@ -695,7 +695,7 @@ export function startFreshAttempt() {
     preserveRubric: true,
     skipRecordLookup: true
   });
-  showToast('Started a fresh voyage planning attempt.', 'info', 2600);
+  showToast('New attempt started.', 'info', 2600);
 }
 
 /** A berth's harbour-area radius (NM) from a package point, kept only when it is a sensible number. */
@@ -742,7 +742,7 @@ export function buildLocalScenarioPackage(scenarioObj, rubricObj, chartGeoJson) 
 export function downloadTemplateScenario() {
   const pkg = buildLocalScenarioPackage(ESTI_MAR_0065_TEMPLATE_SCENARIO, ESTI_MAR_0065_RUBRIC, GIBRALTAR_CHART_GEOJSON);
   downloadTextFileUI(JSON.stringify(pkg, null, 2), 'application/json', 'esti_mar_0065_template_scenario.json');
-  showToast('Downloaded "esti_mar_0065_template_scenario.json" (with Gibraltar chart & 85-pt rubric).', 'success', 3500);
+  showToast('Example scenario file downloaded (Gibraltar chart and 85-point rubric included).', 'success', 3500);
 }
 
 export function loadEstiMar0065Preset() {
@@ -1219,7 +1219,7 @@ export function clearScenario() {
   if (map) {
     map.flyTo({ center: [122.0, 12.5], zoom: 5, duration: 700 });
   }
-  showToast('Returned to free-plot workspace (finalized scenario records preserved).', 'info', 3000);
+  showToast('Back to free plotting. Submitted attempts are kept.', 'info', 3000);
 }
 
 /**
@@ -1274,7 +1274,7 @@ export function applyLocalScenarioPackage(parsed, sourceName = 'scenario.json') 
   const chartMsg = embeddedChartData
     ? `Embedded Chart: ${embeddedChartData.features.length} features loaded.`
     : (State.chartData?.features?.length > 0
-        ? `Using separately uploaded chart (${State.chartData.features.length} features).`
+        ? `Using separately uploaded chart (${State.chartData.features.length} chart objects).`
         : 'No embedded chartData — upload a separate .geojson chart if needed.');
   const successMsg = `Loaded "${scenario.title}" (${scenario.scenarioId}) · Rubric: ${rubric.title} (${rubric.maxScore || 100} pts) · ${chartMsg}`;
   setLocalScenarioFeedback(successMsg, 'success');
@@ -1312,7 +1312,7 @@ export function restoreDefaultBaseChart() {
   if (State.waypoints.length >= 2) {
     runAutomatedSafetyCheck();
   }
-  showToast('Restored default Marinduque / Tayabas Bay base chart.', 'info');
+  showToast('Back to the Marinduque / Tayabas Bay chart.', 'info');
 }
 
 /**
@@ -1324,7 +1324,7 @@ export function restoreDefaultBaseChart() {
 export function applyCustomChart(geojson, name = 'Custom chart', { restoring = false, persist = true, silent = false } = {}) {
   if (!restoring && !ensureChartEditable('import a different chart')) return false;
   if (!isValidFeatureCollection(geojson)) {
-    if (!silent) showToast('Invalid GeoJSON format. Expected a FeatureCollection with valid Feature geometries.', 'danger');
+    if (!silent) showToast('This is not a chart file MIST can read (.geojson chart expected).', 'danger');
     return false;
   }
   State.chartData = normalizeChartGeoJson(JSON.parse(JSON.stringify(geojson)));
@@ -1341,7 +1341,7 @@ export function applyCustomChart(geojson, name = 'Custom chart', { restoring = f
   if (State.waypoints.length >= 2) {
     runAutomatedSafetyCheck();
   }
-  if (!silent) showToast(`Loaded ${State.chartData.features.length} GeoJSON chart features from "${name}".`, 'success');
+  if (!silent) showToast(`Chart "${name}" loaded (${State.chartData.features.length} objects).`, 'success');
   return true;
 }
 
@@ -1354,7 +1354,7 @@ export function handleGeoJsonChartFile(file) {
     try {
       applyCustomChart(JSON.parse(event.target.result), file.name);
     } catch (err) {
-      showToast('Corrupted GeoJSON chart file: ' + err.message, 'danger');
+      showToast('The chart file is damaged: ' + err.message, 'danger');
     }
   };
   reader.onerror = () => {

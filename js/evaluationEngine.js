@@ -522,7 +522,7 @@ export function evaluateAssessment({
         keyNote:
           c.findings && c.findings.length > 0
             ? c.findings[0].title
-            : "Complies with navigational safety criteria.",
+            : "No problems found.",
       })),
     },
     safetyAlerts: JSON.parse(JSON.stringify(alerts)),
@@ -597,7 +597,7 @@ export function evaluateAssessment({
         const partialPts = Number(rule.partialPoints ?? Math.round(maxPoints * 0.75));
         const failPts = Number(rule.failPoints ?? Math.round(maxPoints * 0.5));
         let awarded = failPts;
-        let measured = `${criticalCount} Critical, ${warningCount} Warning`;
+        let measured = `${criticalCount} danger(s), ${warningCount} warning(s)`;
         let status = "FAIL";
 
         if (waypoints.length < minWps || criticalCount > 0) {
@@ -605,7 +605,7 @@ export function evaluateAssessment({
           status = "DEVIATION";
           measured =
             criticalCount > 0
-              ? `${criticalCount} Critical hazard(s) detected`
+              ? `${criticalCount} danger(s) found`
               : `Incomplete route (${waypoints.length}/${minWps} WPs)`;
         } else if (
           warningCount === 0 &&

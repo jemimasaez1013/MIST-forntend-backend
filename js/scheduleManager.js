@@ -526,7 +526,7 @@ export function moveWaypoint(index, direction) {
     State.selectedLegIndex = null;
   });
   if (ok && moved) {
-    showToast(`Moved ${moved.name} to position #${targetIdx + 1}`, 'info', 2000);
+    showToast(`${moved.name} is now waypoint ${targetIdx + 1}.`, 'info', 2000);
   }
   return ok;
 }
@@ -534,7 +534,7 @@ export function moveWaypoint(index, direction) {
 export function reverseRouteOrder() {
   if (!ensureRouteEditable('reverse route order')) return false;
   if (State.waypoints.length < 2) {
-    showToast('Need at least 2 waypoints to reverse route sequence.', 'info');
+    showToast('You need at least 2 waypoints to reverse the route.', 'info');
     return false;
   }
   const ok = commitRouteEdit('reverse route order', () => {
@@ -543,7 +543,7 @@ export function reverseRouteOrder() {
     State.selectedLegIndex = null;
   });
   if (ok) {
-    showToast('Reversed waypoint sequence.', 'info', 2200);
+    showToast('Route reversed.', 'info', 2200);
   }
   return ok;
 }
@@ -575,7 +575,7 @@ export function insertWaypointAfter(index) {
   };
   const ok = insertWaypointAt(index + 1, newWp);
   if (ok) {
-    showToast(`Inserted ${newWp.name} after WP ${(index + 1).toString().padStart(2, '0')}`, 'success', 2200);
+    showToast(`${newWp.name} added after WP ${(index + 1).toString().padStart(2, '0')}.`, 'success', 2200);
   }
   return ok;
 }
@@ -756,7 +756,7 @@ export function clearRoute() {
   if (ok) {
     renderParallelIndexLines();
     clearPiPreview();
-    showToast('Route & PI lines cleared. Press Ctrl+Z to Undo.', 'info');
+    showToast('Route and PI lines cleared. Press Ctrl+Z to undo.', 'info');
   }
   return ok;
 }
@@ -982,7 +982,7 @@ export function wireTableInputs() {
   tbody.querySelectorAll('.xte-input').forEach(input => {
     const commitHistoryOnce = attachHistoryTracker(input);
     const handleXteEdit = () => {
-      if (!ensureRouteEditable('edit XTE corridor')) return;
+      if (!ensureRouteEditable('change the XTE limit')) return;
       const idx = parseInt(input.dataset.idx, 10);
       const field = input.dataset.field;
       const val = parseFloat(input.value);

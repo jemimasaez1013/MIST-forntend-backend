@@ -20,8 +20,7 @@ let canClose = false; // only when a trainee is already signed in (the screen wa
 // Manage view state
 let manageTab = "results"; // 'results' | 'trainees' | 'scenarios'
 let confirming = null; // key of the row waiting for delete confirmation
-let manageUnlocked = false; // instructor PIN entered; reset when Manage or the welcome screen closes
-let pinMode = "enter"; // 'enter' | 'create' | 'recover' (Forgot PIN: recovery code + new PIN)
+let manageUnlocked = false; // instructor password entered; reset when Manage or the welcome screen closes
 let creatingFromManage = false; // Create scenario was opened from Manage: closing it goes back there
 let results = []; // submitted attempts, for the instructor
 let openingResult = false; // hiding the welcome screen to show a result keeps Manage unlocked
@@ -168,11 +167,11 @@ const FREE_THUMB = `<svg viewBox="0 0 320 180" aria-hidden="true"><rect width="3
   <path d="M110 120 L150 80 L190 98 L222 60" stroke="#5f7d99" stroke-width="2.5" fill="none" stroke-dasharray="7 5"/>
   <circle cx="110" cy="120" r="5" fill="#5f7d99"/><circle cx="150" cy="80" r="5" fill="#5f7d99"/><circle cx="190" cy="98" r="5" fill="#5f7d99"/><circle cx="222" cy="60" r="5" fill="#5f7d99"/></svg>`;
 
+// What trainees read on each card (where a scenario is stored is shown to instructors in Manage)
 function exerciseTag(ex) {
   if (ex.key === "free") return "Practice";
-  if (ex.key === "practice") return "Built-in";
   if (ex.key === "current") return "Currently loaded";
-  return "Library";
+  return "Exercise";
 }
 
 function exerciseFacts(ex, info) {
@@ -283,8 +282,8 @@ function manageRows() {
         search: [r.traineeName, r.traineeId, r.exerciseTitle].join(" "),
         r,
         question: r.submitted
-          ? `Let <strong>${escapeHtml(r.traineeName || "this trainee")}</strong> take ${escapeHtml(r.exerciseCode)} again? This result leaves the list; it stays in Backups.`
-          : `Restart <strong>${escapeHtml(r.traineeName || "this trainee")}</strong>'s ${escapeHtml(r.exerciseCode)} attempt? Their route so far is cleared; it stays in Backups.`,
+          ? `Let <strong>${escapeHtml(r.traineeName || "this trainee")}</strong> take ${escapeHtml(r.exerciseCode)} again? This result leaves the list; it stays in Library → Backups.`
+          : `Restart <strong>${escapeHtml(r.traineeName || "this trainee")}</strong>'s ${escapeHtml(r.exerciseCode)} attempt? Their route so far is cleared; it stays in Library → Backups.`,
       }));
   }
   if (manageTab === "trainees") {
@@ -306,7 +305,7 @@ function manageRows() {
       ex,
       deletable: Boolean(ex.deletable),
       action: "Delete",
-      question: `Delete <strong>${escapeHtml(ex.title)}</strong>? It goes to the JSON Library trash.`,
+      question: `Delete <strong>${escapeHtml(ex.title)}</strong>? It goes to the Library trash, where you can restore it.`,
     }));
 }
 
@@ -365,7 +364,7 @@ function rowHtml(r) {
   const code = String(ex.title).split(":")[0].trim();
   const name = String(ex.title).includes(":") ? String(ex.title).split(":").slice(1).join(":").trim() : "";
   const parts = String(ex.subtitle || "").split(" · ");
-  const source = /library/i.test(parts[0] || "") ? "JSON Library" : "Built-in";
+  const source = /library/i.test(parts[0] || "") ? "Library" : "Built-in";
   const details = parts.slice(1).join(" · ") || parts[0] || "";
   return `<li class="welcome-list-item manage-row" data-key="${escapeHtml(r.key)}">
     ${cell(code, name, ex.title)}
@@ -428,10 +427,10 @@ function renderManage() {
   if (createBtn) createBtn.hidden = manageTab !== "scenarios" || typeof cb.onCreateScenario !== "function";
   $("manageNote").textContent =
     manageTab === "results"
-      ? "Trainees can't see their scores. Students used other PCs? Import from another PC adds the results saved there (the mist.db file in that PC's MIST data folder). Open shows the route, score breakdown and debrief. Retry lets a trainee take the exercise again (the old attempt stays in Backups)."
+      ? "Trainees can't see their scores. Students used other PCs? Import from another PC adds the results saved there (the mist.db file in that PC's MIST data folder). Open shows the route, score breakdown and debrief. Retry lets a trainee take the exercise again (the old attempt stays in Library → Backups)."
       : manageTab === "trainees"
         ? "Removing a trainee only hides them from the sign-in list. Their attempts and results are kept, and they come back if they sign in again."
-        : "Create scenario builds a new exercise. Deleted scenarios go to the JSON Library trash and can be restored from there. Built-in exercises can't be deleted.";
+        : "Create scenario builds a new exercise. Deleted scenarios go to the Library trash and can be restored from there. Built-in exercises can't be deleted.";
   const q = $("manageSearch").value.trim().toLowerCase();
   const rows = manageRows().filter((r) => !q || r.search.toLowerCase().includes(q));
   const list = $("manageList");
@@ -466,7 +465,7 @@ async function doDelete(key) {
   renderManage();
 }
 
-// ---- Instructor PIN -------------------------------------------------------
+// ---- Instructor password (the same on every PC) ----------------------------
 
 function setPinError(msg) {
   const el = $("managePinError");
@@ -474,96 +473,54 @@ function setPinError(msg) {
   el.textContent = msg || "";
 }
 
-const PIN_TEXT = {
-  create: {
-    title: "Set up the instructor PIN",
-    hint: "No instructor PIN on this computer yet. Choose 4 to 12 digits. You'll need it every time you open Manage. Don't share it with trainees.",
-    pin: "New PIN",
-    button: "Save PIN",
-  },
-  enter: {
-    title: "Enter the instructor PIN",
-    hint: "Results, retries, trainee records, scenarios and the JSON Library are for instructors only.",
-    pin: "PIN",
-    button: "Unlock",
-  },
-  recover: {
-    title: "Reset the instructor PIN",
-    hint: "Type the recovery code you wrote down when the PIN was set, then choose a new PIN.",
-    pin: "New PIN",
-    button: "Set new PIN",
-  },
-};
+const NO_PASSWORD_HINT =
+  "This copy of MIST has no instructor password yet. On the PC MIST is developed on, run npm run set-instructor-password, then update MIST on this PC.";
 
-async function showPinGate(mode = null) {
-  pinMode = mode || ((await Promise.resolve(cb.hasInstructorPin?.()).catch(() => false)) ? "enter" : "create");
-  const text = PIN_TEXT[pinMode];
-  $("managePinTitle").textContent = text.title;
-  $("managePinHint").textContent = text.hint;
-  $("managePinInput").placeholder = text.pin;
-  $("managePinInput").setAttribute("aria-label", text.pin);
-  $("managePinRecovery").hidden = pinMode !== "recover";
-  $("managePinConfirm").hidden = pinMode === "enter";
-  $("managePinBtn").textContent = text.button;
-  const forgot = $("managePinForgotBtn");
-  forgot.hidden = pinMode === "create";
-  forgot.textContent = pinMode === "recover" ? "Back to Enter PIN" : "Forgot PIN?";
-  $("managePinRecovery").value = "";
+async function showPinGate() {
+  const hasPassword = await Promise.resolve(cb.hasInstructorPassword?.()).catch(() => false);
+  $("managePinTitle").textContent = hasPassword ? "Enter the instructor password" : "No instructor password set";
+  $("managePinHint").textContent = hasPassword
+    ? "Results, retries, trainee records, scenarios and the Library are for instructors only."
+    : NO_PASSWORD_HINT;
+  $("managePinInput").hidden = !hasPassword;
+  $("managePinBtn").hidden = !hasPassword;
   $("managePinInput").value = "";
-  $("managePinConfirm").value = "";
   setPinError("");
-  $("managePinCodePanel").hidden = true;
   $("managePinGate").hidden = false;
   $("manageContent").hidden = true;
-  (pinMode === "recover" ? $("managePinRecovery") : $("managePinInput")).focus();
-}
-
-/** The recovery code is shown once, after a PIN is saved; Manage opens when the instructor confirms. */
-function showRecoveryCode(code) {
-  $("managePinCode").textContent = code;
-  $("managePinGate").hidden = true;
-  $("manageContent").hidden = true;
-  $("managePinCodePanel").hidden = false;
-  $("managePinCodeDoneBtn").focus();
+  if (hasPassword) $("managePinInput").focus();
 }
 
 async function submitPin(e) {
   e.preventDefault();
-  const pin = $("managePinInput").value.trim();
-  if (pinMode === "recover" && !$("managePinRecovery").value.trim()) {
-    setPinError("Type the recovery code.");
+  const password = $("managePinInput").value;
+  if (!password.trim()) {
+    setPinError("Type the instructor password.");
     return;
   }
-  if (!/^\d{4,12}$/.test(pin)) {
-    setPinError("The PIN is 4 to 12 digits.");
+  const wait = cb.passwordWaitSeconds?.() || 0;
+  if (wait > 0) {
+    setPinError(`Too many wrong tries. Wait ${wait} seconds, then try again.`);
     return;
   }
-  if (pinMode !== "enter" && pin !== $("managePinConfirm").value.trim()) {
-    setPinError("The two PINs don't match.");
-    return;
-  }
-  let code = null; // a new recovery code to show before Manage opens
+  const btn = $("managePinBtn");
+  btn.disabled = true;
   try {
-    if (pinMode === "create") {
-      code = await cb.setInstructorPin(pin);
-    } else if (pinMode === "recover") {
-      code = await cb.resetInstructorPin($("managePinRecovery").value, pin);
-    } else if (!(await cb.checkInstructorPin(pin))) {
+    if (!(await cb.checkInstructorPassword(password))) {
       $("managePinInput").value = "";
-      setPinError("That PIN is not correct.");
+      const after = cb.passwordWaitSeconds?.() || 0;
+      setPinError(after > 0 ? `Too many wrong tries. Wait ${after} seconds, then try again.` : "That password is not correct.");
       return;
-    } else {
-      // a PIN set before recovery codes existed gets one now
-      code = await Promise.resolve(cb.addRecoveryCodeIfMissing?.(pin)).catch(() => null);
     }
   } catch (err) {
-    setPinError(err?.message || "Could not check the PIN.");
+    setPinError(err?.message || "Could not check the password.");
     return;
+  } finally {
+    btn.disabled = false;
   }
   manageUnlocked = true;
   cb.onInstructorAccess?.(true);
-  if (code) showRecoveryCode(code);
-  else await showManageContent();
+  await showManageContent();
 }
 
 function lockManage() {
@@ -574,7 +531,6 @@ function lockManage() {
 async function showManageContent() {
   results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
   $("managePinGate").hidden = true;
-  $("managePinCodePanel").hidden = true;
   $("manageContent").hidden = false;
   renderManage();
   $("manageSearch").focus();
@@ -610,7 +566,7 @@ async function retryResult(slot) {
     const done = await cb.onRetryResult?.(slot);
     results = (await Promise.resolve(cb.getResults?.()).catch(() => [])) || [];
     renderManage();
-    if (done) $("manageNote").textContent = `${done.traineeName} can now take “${done.exerciseTitle}” again. The old attempt is kept in Backups.`;
+    if (done) $("manageNote").textContent = `${done.traineeName} can now take “${done.exerciseTitle}” again. The old attempt is kept in Library → Backups.`;
   } catch (err) {
     renderManage();
     setManageError(err?.message || "Could not reset that attempt.");
@@ -640,7 +596,7 @@ export async function creatorClosed() {
   await openManage();
 }
 
-/** After the JSON Library closes: its uploads, deletes and imports show in Manage right away. */
+/** After the Library closes: its uploads, deletes and imports show in Manage right away. */
 export async function refreshManageAfterLibrary() {
   if (!manageUnlocked || $("welcomeManageView")?.hidden !== false || $("manageContent")?.hidden) return;
   [exercises, users, results] = await Promise.all([
@@ -662,15 +618,15 @@ export async function showInstructorResults() {
   await openManage();
 }
 
-/** Until an instructor PIN is set on this PC, the hint under the switch asks the instructor to set it. */
+/** A copy of MIST without the instructor password file says so under the switch. */
 async function syncPinHint() {
   const hint = $("welcomeModeHint");
   if (!hint) return;
-  const hasPin = await Promise.resolve(cb.hasInstructorPin?.()).catch(() => true);
-  hint.classList.toggle("is-warning", !hasPin);
-  hint.textContent = hasPin
-    ? "Instructors: results, trainees and scenarios (PIN)"
-    : "No instructor PIN on this PC yet. Instructor: click Instructor to set it.";
+  const hasPassword = await Promise.resolve(cb.hasInstructorPassword?.()).catch(() => true);
+  hint.classList.toggle("is-warning", !hasPassword);
+  hint.textContent = hasPassword
+    ? "Instructors: results, trainees and scenarios (password)"
+    : "No instructor password in this copy of MIST yet.";
 }
 
 /** The Trainee / Instructor switch on the brand panel shows which side is open. */
@@ -695,7 +651,6 @@ async function closeManage() {
   confirming = null;
   lockManage();
   syncModeSwitch(false);
-  syncPinHint(); // a PIN may have just been set
   $("welcomeManageView").hidden = true;
   $("welcomeMainView").hidden = false;
   renderSignIn();
@@ -757,7 +712,7 @@ function confirmTrainee() {
     }
     const known = findById(id);
     if (!known) {
-      setError("No trainee with that Student ID. Check the ID, or choose Register if you are new.");
+      setError("No trainee with that Student ID. Check the ID, or choose Add new trainee if you are new.");
       return $("welcomeIdInput").focus();
     }
     ({ name, id } = known);
@@ -894,9 +849,8 @@ export async function showWelcome() {
  *   onDeleteExercise(key) -> Promise              exercises with `deletable: true` only
  *   getExercisePreview(key) -> { chart, start, dest, minutes, draft } | null   for card thumbnails
  *   onTraineeChosen({ name, id })               trainee confirmed in step 1 (load their attempt)
- *   hasInstructorPin() -> boolean, setInstructorPin(pin) -> Promise<recoveryCode>,
- *   checkInstructorPin(pin) -> Promise<boolean>, resetInstructorPin(code, newPin) -> Promise<recoveryCode>,
- *   addRecoveryCodeIfMissing(pin) -> Promise<recoveryCode|null>,
+ *   hasInstructorPassword() -> Promise<boolean>, checkInstructorPassword(pw) -> Promise<boolean>,
+ *   passwordWaitSeconds() -> number (after too many wrong tries),
  *   onOpenLibrary() -> boolean, onCreateScenario() -> Promise<false|void>   (instructor, Manage unlocked)
  *   onInstructorAccess(on)                      Manage unlocked (true) or locked again (false)
  *   getResults() -> [{ slot, traineeName, traineeId, exerciseTitle, submittedAtMs, scoreText, passed }]
@@ -962,7 +916,7 @@ export function wireWelcome(callbacks = {}) {
   // the thumb follows layout changes (window resize, narrow/wide layout, fonts loading)
   window.addEventListener("resize", placeModeThumb);
   document.fonts?.ready?.then(placeModeThumb);
-  // Trainee / Instructor switch: Instructor opens Manage (PIN), Trainee locks it and goes back
+  // Trainee / Instructor switch: Instructor opens Manage (password), Trainee locks it and goes back
   $("welcomeManageBtn").addEventListener("click", () => {
     if ($("welcomeManageView").hidden) openManage();
   });
@@ -992,11 +946,9 @@ export function wireWelcome(callbacks = {}) {
     })
   );
   $("managePinGate").addEventListener("submit", submitPin);
-  $("managePinForgotBtn")?.addEventListener("click", () => showPinGate(pinMode === "recover" ? "enter" : "recover"));
-  $("managePinCodeDoneBtn")?.addEventListener("click", () => showManageContent());
   $("manageCreateBtn")?.addEventListener("click", createScenarioFromManage);
   $("manageLibraryBtn")?.addEventListener("click", () => {
-    if (manageUnlocked && cb.onOpenLibrary?.() === false) setManageError("Enter the instructor PIN first.");
+    if (manageUnlocked && cb.onOpenLibrary?.() === false) setManageError("Enter the instructor password first.");
   });
   $("manageImportBtn")?.addEventListener("click", () => $("manageImportFile").click());
   $("manageImportFile")?.addEventListener("change", (e) => importResults(e.target.files?.[0]));

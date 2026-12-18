@@ -75,14 +75,7 @@ import {
 import { initPersistence, getStorageInfo, flushLocalStore } from './storage/persistenceBootstrap.js';
 import { getBackupStatus, fetchServerBackupList } from './storage/serverBackupBridge.js';
 import { loadSettings, getSetting, setSetting } from './storage/settingsStore.js';
-import {
-  hasInstructorPin,
-  hasRecoveryCode,
-  setInstructorPin,
-  checkInstructorPin,
-  resetInstructorPin,
-  addRecoveryCodeIfMissing
-} from './instructorPin.js';
+import { hasInstructorPassword, checkInstructorPassword, passwordWaitSeconds } from './instructorPassword.js';
 import {
   openLibraryModal,
   closeLibraryModal,
@@ -376,7 +369,7 @@ export function setTool(toolName) {
   switch (resolvedTool) {
     case 'add-wp':
       map.getCanvas().style.cursor = 'crosshair';
-      showToast('Add Waypoint mode: Left-click chart to plot a waypoint (Esc or Right-click to exit).', 'info', 2400);
+      showToast('Click the chart to add a waypoint. Right-click or Esc to stop.', 'info', 2400);
       break;
     case 'create-route':
       activateCreateRouteTool(map);
@@ -389,11 +382,11 @@ export function setTool(toolName) {
       break;
     case 'edit-wp':
       activateEditWaypointTool(map);
-      showToast('Edit / Select Waypoint mode: Click or drag waypoints on the chart to modify.', 'info', 2400);
+      showToast('Drag a waypoint to move it, or click it to edit.', 'info', 2400);
       break;
     case 'coord-inspect':
       activateCoordInspectTool(map);
-      showToast('Coordinate Inspection: Click anywhere on the chart to inspect WGS84 coordinates.', 'info', 2400);
+      showToast('Click the chart to read the position (lat/long).', 'info', 2400);
       break;
     case 'measure-dist':
       activateMeasureTool(map, 'distance');
@@ -406,7 +399,7 @@ export function setTool(toolName) {
       break;
     case 'inspect-feature':
       activateFeatureInspectTool(map);
-      showToast('Chart Feature Inspection: Click any depth area, wreck, buoy, TSS, or landmass.', 'info', 2400);
+      showToast('Click a depth area, wreck, buoy, traffic lane or land to see what it is.', 'info', 2400);
       break;
     case 'no-go':
       activateNoGoTool(map);
@@ -715,10 +708,10 @@ export function setupInteractions() {
       clearPlottingLine();
       clearMeasureTool();
       if (prevTool === 'no-go') cancelNoGoArea();
-      if (prevTool === 'create-route') showToast('Exited Create Route mode (Select / Pan active)', 'info');
-      if (prevTool === 'pi-line') showToast('Exited Parallel Index (PI) mode (Select / Pan active)', 'info');
+      if (prevTool === 'create-route') showToast('Stopped plotting. You can move the chart again.', 'info');
+      if (prevTool === 'pi-line') showToast('Stopped drawing PI lines.', 'info');
       if (prevTool === 'add-wp' || prevTool === 'edit-wp' || prevTool === 'coord-inspect' || prevTool === 'inspect-feature') {
-        showToast('Returned to Select / Pan mode', 'info');
+        showToast('Select / move chart.', 'info');
       }
     } else if (e.key === 'Enter') {
       if (State.activeTool === 'no-go') finishNoGoArea();
@@ -820,14 +813,14 @@ export function startPlanningTimerAndPlot() {
 
   if (isRouteLocked(State)) {
     applySubmissionLockUI(true);
-    showToast('This scenario has already been submitted and locked.', 'info', 2800);
+    showToast('This exercise is already submitted and locked.', 'info', 2800);
     switchDrawerTab('export');
     return;
   }
 
   const alreadyRunning = State.session?.status === 'in_progress' && Boolean(State.session?.startedAtMs);
   if (!alreadyRunning && !validateTraineeDetails()) {
-    showToast('Choose who is training first.', 'warning', 3000);
+    showToast('Sign in first: choose your Student ID.', 'warning', 3000);
     showWelcome();
     return;
   }
@@ -839,7 +832,7 @@ export function startPlanningTimerAndPlot() {
   switchDrawerTab('schedule');
   minimizeWorkspace();
   setTool('create-route');
-  showToast('Timer started. Left-click chart to plot waypoints (Right-click or Esc to exit).', 'success', 3200);
+  showToast('Exam started. Click the chart to add waypoints. Right-click or Esc to stop.', 'success', 3200);
 }
 
 // MAP ZOOM ACTIONS (respect scenario zoom limits and show the limit indicator)
@@ -932,7 +925,7 @@ function deleteWelcomeTrainee({ name, id }) {
 async function deleteWelcomeExercise(key) {
   if (!String(key).startsWith('lib:')) throw new Error('Built-in exercises cannot be deleted.');
   await libraryApi.remove('scenarios', key.slice(4));
-  showToast('Scenario moved to the JSON Library trash.', 'info', 3000);
+  showToast('Scenario moved to the Library trash. You can restore it from there.', 'info', 3000);
 }
 
 // Library scenarios fetched for the welcome screen, so the card thumbnail and picking the exercise
@@ -967,7 +960,7 @@ async function getWelcomeExercises() {
       if (!it.valid) continue;
       const scenarioId = String(it.summary || '').split(' · ')[0];
       if (scenarioId === PRACTICE_ID) continue; // the seeded copy of the practice scenario
-      list.push({ key: `lib:${it.id}`, scenarioId, title: it.title, subtitle: `JSON Library · ${it.summary}`, deletable: true });
+      list.push({ key: `lib:${it.id}`, scenarioId, title: it.title, subtitle: `Library · ${it.summary}`, deletable: true });
     }
   } catch {
     // library unavailable (e.g. opened without the server): built-in exercises only
@@ -1072,7 +1065,7 @@ function enterFromWelcome({ name, id }) {
 }
 
 // ---------------------------------------------------------------------------
-// Instructor area (welcome screen → Manage, PIN-protected): results of every submitted attempt.
+// Instructor area (welcome screen → Manage, password-protected): results of every submitted attempt.
 // Trainees never see scores; only this area opens the results report.
 // ---------------------------------------------------------------------------
 
@@ -1155,7 +1148,7 @@ function getInstructorResults() {
 
 /** Instructor: let a trainee take the exercise again. Their old attempt stays in the server backup. */
 function retryInstructorAttempt(slot) {
-  if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor PIN first.');
+  if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor password first.');
   const record = startedAttemptRecords().find((r) => attemptSlot(r.scenarioId, r.candidate) === slot);
   if (!record) throw new Error('That attempt is no longer on this computer.');
   clearTraineeAttempt(record.scenarioId, record.candidate);
@@ -1167,7 +1160,7 @@ function retryInstructorAttempt(slot) {
 }
 
 async function openInstructorResult(slot) {
-  if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor PIN first.');
+  if (!hasInstructorResultsAccess()) throw new Error('Enter the instructor password first.');
   const record = submittedRecords().find((r) => attemptSlot(r.scenarioId, r.candidate) === slot);
   if (!record) throw new Error('That attempt has no results yet, or is no longer on this computer.');
   restoreSessionRecord(record); // the trainee's route is drawn on the chart behind the report
@@ -1247,12 +1240,9 @@ function wireWelcomeScreen() {
     onTraineeChosen: selectTraineeAttempt,
     onDeleteTrainee: deleteWelcomeTrainee,
     onDeleteExercise: deleteWelcomeExercise,
-    hasInstructorPin,
-    hasRecoveryCode,
-    setInstructorPin,
-    checkInstructorPin,
-    resetInstructorPin,
-    addRecoveryCodeIfMissing,
+    hasInstructorPassword,
+    checkInstructorPassword,
+    passwordWaitSeconds: () => passwordWaitSeconds(),
     onInstructorAccess: (on) => {
       setInstructorResultsAccess(on);
       if (!on) closeLibraryModal(); // leaving the instructor area closes the library too
@@ -1307,7 +1297,7 @@ function wireWelcomeScreen() {
   };
 
   wireScenarioCreator({
-    canOpen: hasInstructorResultsAccess, // Create scenario is in Manage, behind the instructor PIN
+    canOpen: hasInstructorResultsAccess, // Create scenario is in Manage, behind the instructor password
     getMap,
     listCharts: () => libraryOptions('charts', builtinCharts),
     listRubrics: () => libraryOptions('rubrics', builtinRubrics),
@@ -1413,11 +1403,11 @@ window.addEventListener('DOMContentLoaded', () => {
     onWriteError: (err) => {
       if (writeErrorShown) return;
       writeErrorShown = true;
-      showToast(`Saving to browser storage failed: ${err?.message || err}. Export a JSON backup from the Library.`, 'danger', 7000);
+      showToast(`Your work could not be saved on this PC (${err?.message || err}). Tell your instructor.`, 'danger', 7000);
     }
   }).then((info) => {
     if (info.restoredFromServer > 0) {
-      showToast(`Restored ${info.restoredFromServer} session(s) from the server backup.`, 'info', 4000);
+      showToast(`Brought back ${info.restoredFromServer} saved attempt(s) from the backup.`, 'info', 4000);
     }
     return info;
   });
@@ -1452,9 +1442,9 @@ window.addEventListener('DOMContentLoaded', () => {
       restoreSessionRecord(recovered);
       if (isRouteLocked(State)) {
         applySubmissionLockUI(true);
-        showToast('Restored submitted voyage plan (locked).', 'info', 3000);
+        showToast('Your submitted route is back on the chart (locked).', 'info', 3000);
       } else if (State.waypoints.length > 0) {
-        showToast(`Restored ${State.waypoints.length} waypoint(s) from previous session.`, 'info', 2600);
+        showToast(`Your route is back: ${State.waypoints.length} waypoint(s) from last time.`, 'info', 2600);
       }
     } else {
       applyScenario(State.currentScenario, false, { preserveAutosave: true });
@@ -1542,7 +1532,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // JSON Library & Backups modal
   wireLibraryEvents({
-    // Instructor only: opened from Manage after the PIN (scores, rubrics and other trainees' records)
+    // Instructor only: opened from Manage after the instructor password (scores, rubrics and other trainees' records)
     canOpen: hasInstructorResultsAccess,
     onClose: () => refreshManageAfterLibrary(),
     onLoad: applyLibraryItem,

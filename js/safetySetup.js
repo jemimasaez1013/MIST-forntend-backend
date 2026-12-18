@@ -69,11 +69,11 @@ export function updateTopSafetyReadouts() {
   if (safetyEl) safetyEl.textContent = `${cfg.safetyDepth.toFixed(1)} m`;
   if (xteEl) xteEl.textContent = `${cfg.defaultXte.toFixed(2)} NM`;
   if (statusInd) {
-    statusInd.textContent = cfg.ukcEnabled ? '[Req]' : '[Opt]';
+    statusInd.textContent = cfg.ukcEnabled ? 'Required' : 'Optional';
     statusInd.style.color = cfg.ukcEnabled ? 'var(--accent)' : 'var(--text-muted)';
   }
   if (modalText) {
-    modalText.textContent = cfg.ukcEnabled ? 'Mandatory Policy' : 'Optional / Manual Entry';
+    modalText.textContent = cfg.ukcEnabled ? 'Required' : 'Optional: you may type the safety depth';
   }
 }
 
@@ -126,8 +126,8 @@ export function updateUkcFormula(syncManualInput = true) {
   const calc = calculateUkcSafetyDepth(inputCfg);
 
   const marginLabel = calc.policy === 'fixed'
-    ? `+ ${calc.ukcMargin.toFixed(2)} m (Fixed Margin)`
-    : `+ ${calc.ukcMargin.toFixed(2)} m (${calc.requiredPercent}% Policy)`;
+    ? `+ ${calc.ukcMargin.toFixed(2)} m (fixed)`
+    : `+ ${calc.ukcMargin.toFixed(2)} m (${calc.requiredPercent}% of draft)`;
 
   const setTxt = (id, text) => {
     const el = document.getElementById(id);
@@ -209,8 +209,8 @@ export function applyUkcSetup(overrides = null) {
   if (isSafetyLocked(State)) {
     showToast(
       isRouteLocked(State)
-        ? 'Submission finalized — cannot modify safety depth or UKC settings.'
-        : 'Safety depth, XTE and UKC are set by this exercise and cannot be changed.',
+        ? 'Your route is submitted and locked: the safety depth can\'t be changed.'
+        : 'The safety depth, XTE and UKC are set by this exercise. You can read them but not change them.',
       'warning',
       3000
     );
@@ -268,7 +268,7 @@ export function applyUkcSetup(overrides = null) {
   if (State.waypoints.length >= 2 && typeof safetySetupCheckHandler === 'function') {
     safetySetupCheckHandler();
   }
-  showToast(`Safety setup applied: SAFETY ${appliedDepth.toFixed(1)}m · XTE ${appliedXte.toFixed(2)} NM`, 'success', 2800);
+  showToast(`Applied: safety depth ${appliedDepth.toFixed(1)} m · XTE ${appliedXte.toFixed(2)} NM`, 'success', 2800);
   return true;
 }
 
@@ -302,9 +302,9 @@ export function wireUkcModalEvents() {
       const isReq = e.target.checked;
       const modalText = document.getElementById('ukcModalPolicyText');
       const statusInd = document.getElementById('ukcStatusIndicator');
-      if (modalText) modalText.textContent = isReq ? 'Mandatory Policy' : 'Optional / Manual Entry';
+      if (modalText) modalText.textContent = isReq ? 'Required' : 'Optional: you may type the safety depth';
       if (statusInd) {
-        statusInd.textContent = isReq ? '[Req]' : '[Opt]';
+        statusInd.textContent = isReq ? 'Required' : 'Optional';
         statusInd.style.color = isReq ? 'var(--accent)' : 'var(--text-muted)';
       }
     });

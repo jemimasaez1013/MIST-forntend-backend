@@ -3251,25 +3251,9 @@ body.welcome-open .maplibregl-ctrl-bottom-right {
 .manage-pin-icon { color: var(--accent); }
 .manage-pin-title { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-primary); }
 .manage-pin-hint { margin: 0 0 4px; max-width: 300px; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
-.manage-pin-input { width: 200px; text-align: center; letter-spacing: 0.3em; font-family: var(--font-mono); }
+.manage-pin-input { width: 240px; text-align: center; letter-spacing: 0.15em; }
 .manage-pin-input[hidden] { display: none; }
-/* recovery code: letters, typed as written (no wide PIN spacing) */
-.manage-pin-code { letter-spacing: 0.08em; text-transform: uppercase; width: 240px; }
-.manage-pin-forgot { margin-top: 2px; }
-.manage-pin-forgot[hidden] { display: none; }
-.manage-pin-codebox {
-  display: block;
-  margin: 4px 0 6px;
-  padding: 10px 18px;
-  border: 1px dashed var(--accent);
-  border-radius: 8px;
-  background: var(--accent-bg);
-  color: var(--text-primary);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  user-select: all;
-}
+.manage-pin .btn[hidden] { display: none; }
 .manage-pin .welcome-error { width: 100%; max-width: 280px; }
 .manage-pin .btn { min-width: 200px; justify-content: center; }
 .welcome-enter {
@@ -4830,7 +4814,7 @@ body.theme-day .top-limit-val { color: #0369a1; }
   .top-limit-key { display: none; }
 }
 .briefing-fact-link { display: block; margin-top: 3px; font-size: 11.5px; }
-/* PIN boxes: wide spacing for the digits only, so "Type the PIN again" isn't cut off */
+/* password box: dots spaced out, the placeholder in normal text */
 .manage-pin-input:placeholder-shown { letter-spacing: normal; font-family: inherit; }
 
 /* Welcome: Trainee / Instructor switch on the brand panel */
@@ -4874,7 +4858,7 @@ body.theme-day .top-limit-val { color: #0369a1; }
     border-top: none;
   }
   .welcome-screen:not(.is-creating) .welcome-mode-hint { display: none; }
-  /* "No instructor PIN yet" stays visible on small windows */
+  /* "No instructor password yet" stays visible on small windows */
   .welcome-screen:not(.is-creating) .welcome-mode-hint.is-warning { display: block; }
 }
 
@@ -5289,6 +5273,12 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .welcome-screen:not(.is-creating) .welcome-frame { grid-template-rows: minmax(0, 1fr); }
 .welcome-screen:not(.is-creating) .welcome-card { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .welcome-screen:not(.is-creating) .welcome-brand { min-height: 0; overflow: hidden; }
+/* December 11 look on a narrow window (header above the card): the header keeps its own
+   height and the white card takes the rest, instead of the header growing */
+@media (max-width: 860px) {
+  .welcome-screen:not(.is-creating) .welcome-frame { grid-template-rows: auto minmax(0, 1fr); }
+}
+.welcome-signin { max-width: none; }
 .welcome-screen:not(.is-creating) #welcomeUserList { max-height: min(330px, max(150px, calc(100vh - 470px))); }
 
 /* Nautical-mile scale bar, styled like the chart scale chip above it. MapLibre sets the bar's

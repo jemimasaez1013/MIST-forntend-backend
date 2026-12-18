@@ -164,7 +164,7 @@ export function syncTimerFromClock(nowMs = Date.now()) {
 
       if (remainingMs <= 0 && !State.timerExpiredSubmitted) {
         State.timerExpiredSubmitted = true;
-        showToast('Assessment Time Expired! Route snapshot has been locked and submitted.', 'warning', 4500);
+        showToast('Time is up. Your route is submitted and locked.', 'warning', 4500);
         submitAssessment({ autoExpired: true, nowMs });
       }
       return;
@@ -188,19 +188,19 @@ export function startCountdownTimer() {
 
 export function handleTimerToggleClick() {
   if (isRouteLocked(State)) {
-    showToast('Submission finalized — timer is locked.', 'info', 2200);
+    showToast('Already submitted. The timer has stopped.', 'info', 2200);
     return;
   }
 
   // Timed assessment sessions cannot be paused or reset once started
   if (State.currentScenario?.isLoaded && State.session?.status === 'in_progress' && State.session?.startedAtMs) {
-    showToast('Exam countdown cannot be paused or reset during an active timed assessment.', 'warning', 2800);
+    showToast('The exam timer can\'t be paused.', 'warning', 2800);
     return;
   }
 
   if (State.currentScenario?.isLoaded && State.session?.status === 'idle') {
     startAssessmentTimer({ forceStart: true });
-    showToast('Assessment countdown started.', 'info', 2200);
+    showToast('Exam timer started.', 'info', 2200);
     return;
   }
 
@@ -252,7 +252,7 @@ export function buildSubmitConfirmSummary() {
   };
 }
 
-// Scores and the results report are for the instructor only. The instructor area (PIN-protected, on
+// Scores and the results report are for the instructor only. The instructor area (password-protected, on
 // the welcome screen) turns this on while it shows a trainee's results; a trainee never sees them.
 let instructorResultsAccess = false;
 
@@ -286,7 +286,7 @@ export function openSubmitConfirmModal() {
   }
 
   if (State.waypoints.length < 2) {
-    showToast('Cannot submit assessment. Route requires at least 2 waypoints.', 'warning');
+    showToast('You can\'t submit yet: your route needs at least 2 waypoints.', 'warning');
     return;
   }
 
@@ -295,7 +295,7 @@ export function openSubmitConfirmModal() {
 
 export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {}) {
   if (isRouteLocked(State)) {
-    showToast('Duplicate submission blocked — assessment is already finalized.', 'warning', 2600);
+    showToast('Already submitted.', 'warning', 2600);
     return {
       ok: false,
       reason: 'DUPLICATE_SUBMISSION_BLOCKED',
@@ -311,7 +311,7 @@ export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {
   }
 
   if (!autoExpired && State.waypoints.length < 2) {
-    showToast('Cannot submit assessment. Route requires at least 2 waypoints.', 'warning');
+    showToast('You can\'t submit yet: your route needs at least 2 waypoints.', 'warning');
     return { ok: false, reason: 'INSUFFICIENT_WAYPOINTS' };
   }
 
@@ -358,7 +358,7 @@ export function submitAssessment({ autoExpired = false, nowMs = Date.now() } = {
   applySubmissionLockUI(true);
   const persistRes = recordFinalizedSubmission(State, finalStatus);
   if (persistRes && !persistRes.ok && persistRes.reason === 'DUPLICATE_SUBMISSION_BLOCKED') {
-    showToast('Existing finalized submission preserved from offline store.', 'warning', 2800);
+    showToast('This attempt was already submitted. The saved submission is kept.', 'warning', 2800);
     return {
       ok: false,
       reason: persistRes.reason,
@@ -434,13 +434,13 @@ function ensureRescoreChartMatchesSubmission() {
   const expected = State.session?.submittedRouteSnapshot?.chartFingerprint;
   if (!expected) return true;
   if (computeChartFingerprint(State.chartData) === expected) return true;
-  showToast('Chart differs from the one this attempt was submitted on — re-scoring blocked; finalized result kept.', 'danger', 5000);
+  showToast('The chart is not the one this attempt was submitted on, so it can\'t be scored again. The original result is kept.', 'danger', 5000);
   return false;
 }
 
 export function applyRubric(rubricObj) {
   if (!rubricObj || !Array.isArray(rubricObj.criteria)) {
-    showToast('Invalid rubric format.', 'danger');
+    showToast('This rubric file is not in the right format.', 'danger');
     return;
   }
   if (!ensureRescoreChartMatchesSubmission()) {
@@ -477,7 +477,7 @@ export function applyRubric(rubricObj) {
   }
 
   renderAssessmentModal(reEvaluated);
-  showToast(`Applied instructor rubric: "${State.rubric.title}"`, 'success');
+  showToast(`Rubric applied: "${State.rubric.title}"`, 'success');
   return { ok: true, result: reEvaluated };
 }
 
@@ -515,7 +515,7 @@ export function unloadRubric() {
   }
 
   renderAssessmentModal(reEvaluated);
-  showToast('Rubric unloaded. Switched to raw validation findings.', 'info');
+  showToast('Rubric removed. Showing the safety checks only, without a score.', 'info');
   return { ok: true, result: reEvaluated };
 }
 
@@ -523,7 +523,7 @@ export function exportRubricJSON() {
   const rubricToExport = State.rubric || STCW_DEFAULT_RUBRIC;
   const filename = `rubric_${(rubricToExport.rubricId || 'standard').toLowerCase().replace(/[^a-z0-9]/g, '_')}.json`;
   downloadTextFileUI(JSON.stringify(rubricToExport, null, 2), 'application/json', filename);
-  showToast('Instructor rubric exported as .JSON', 'success');
+  showToast('Rubric saved as a file.', 'success');
 }
 
 /** One CSV cell: quoted when needed; text that Excel would run as a formula is made plain text. */
@@ -604,11 +604,11 @@ export function buildCsvPayload() {
 export function exportCSV() {
   const payload = buildCsvPayload();
   if (!payload) {
-    showToast('Cannot export empty route. Add waypoints first.', 'warning');
+    showToast('Your route is empty. Add waypoints first.', 'warning');
     return;
   }
   downloadTextFileUI(payload.csv, 'text/csv;charset=utf-8', payload.filename);
-  showToast('Waypoint table exported as .CSV (opens in Excel)', 'success');
+  showToast('Waypoint table saved (.CSV, opens in Excel).', 'success');
 }
 
 export function buildPrintableReportData(resultOverride = null) {
@@ -679,12 +679,12 @@ export function saveDebriefAcknowledgment() {
   const values = readDebriefFormValues();
   const res = recordDebriefAcknowledgment(values);
   if (!res.ok) {
-    showToast('Check the acknowledgment box to confirm debriefing sign-off.', 'warning');
+    showToast('Tick the box to confirm the debrief.', 'warning');
     return;
   }
 
   syncDebriefAckStatusUI(res.acknowledgment.timestamp);
-  showToast('Exercise Debriefing Acknowledgment recorded.', 'success');
+  showToast('Debrief sign-off saved.', 'success');
 }
 
 export function wireExportAndAssessmentEvents() {
@@ -710,11 +710,11 @@ export function wireExportAndAssessmentEvents() {
       if (importedRubric.criteria && Array.isArray(importedRubric.criteria)) {
         applyRubric(importedRubric);
       } else {
-        showToast('Invalid rubric file: missing "criteria" array.', 'danger');
+        showToast('This rubric file has no criteria. Choose a MIST rubric file.', 'danger');
       }
     },
     onImportRubricError: (err) => {
-      showToast('Error reading rubric file: ' + err.message, 'danger');
+      showToast('Could not read the rubric file: ' + err.message, 'danger');
     }
   });
 }

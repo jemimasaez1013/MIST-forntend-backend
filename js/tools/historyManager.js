@@ -52,7 +52,7 @@ export function pushUndoSnapshot(snapshot = null) {
 }
 
 export function restoreHistorySnapshot(snapshot) {
-  if (!ensureRouteEditable('restore planning history')) return false;
+  if (!ensureRouteEditable('undo or redo')) return false;
   if (!snapshot) return false;
   State.waypoints = JSON.parse(JSON.stringify(snapshot.waypoints || []));
   State.noGoAreas = JSON.parse(JSON.stringify(snapshot.noGoAreas || []));
@@ -81,7 +81,7 @@ export function performUndo() {
   const prevSnapshot = State.undoStack.pop();
   State.redoStack.push(currentSnapshot);
   restoreHistorySnapshot(prevSnapshot);
-  showToast('Undid last planning change', 'info', 1800);
+  showToast('Undone.', 'info', 1800);
   return true;
 }
 
@@ -92,6 +92,6 @@ export function performRedo() {
   const nextSnapshot = State.redoStack.pop();
   State.undoStack.push(currentSnapshot);
   restoreHistorySnapshot(nextSnapshot);
-  showToast('Redid planning change', 'info', 1800);
+  showToast('Redone.', 'info', 1800);
   return true;
 }

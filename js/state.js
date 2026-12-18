@@ -185,7 +185,7 @@ export const EXAM_NOT_STARTED_MESSAGE =
 export function ensureRouteEditable(actionDescription = "modify route") {
   if (isRouteLocked(State)) {
     if (typeof document !== "undefined") {
-      showToast(`Submission finalized — cannot ${actionDescription}.`, "warning", 2400);
+      showToast(`Your route is submitted and locked: you can't ${actionDescription}.`, "warning", 2400);
     }
     return false;
   }
@@ -224,8 +224,8 @@ export function ensureChartEditable(actionDescription = "change the chart") {
   if (typeof document !== "undefined") {
     showToast(
       isRouteLocked(State)
-        ? `Submission finalized — cannot ${actionDescription}.`
-        : `Assessment in progress — cannot ${actionDescription}.`,
+        ? `Your route is submitted and locked: you can't ${actionDescription}.`
+        : `The exam is running: you can't ${actionDescription}.`,
       "warning",
       2800
     );

@@ -38,7 +38,7 @@ export function setPiLineCallbacks(callbacks = {}) {
 }
 
 export function activatePiLineTool(map) {
-  if (!ensureRouteEditable('plot Parallel Index lines')) {
+  if (!ensureRouteEditable('plot PI lines')) {
     if (typeof piLineCallbacks.resetToSelectTool === 'function') {
       piLineCallbacks.resetToSelectTool();
     }
@@ -50,9 +50,9 @@ export function activatePiLineTool(map) {
   clearPiPreview();
 
   if (State.waypoints.length < 2) {
-    showToast('Plot at least 2 waypoints (1 route leg) first, then click a leg to create a PI line.', 'warning', 3200);
+    showToast('Plot at least 2 waypoints first. Then click a leg to draw a parallel index (PI) line.', 'warning', 3200);
   } else {
-    showToast('Parallel Index (PI): Step 1 — Click any plotted route leg on the chart.', 'info', 3000);
+    showToast('Parallel index (PI), step 1: click a leg of your route.', 'info', 3000);
   }
 }
 
@@ -68,9 +68,9 @@ export function cancelPendingPiLine(exitToSelect = false) {
 
   if (exitToSelect && typeof piLineCallbacks.resetToSelectTool === 'function') {
     piLineCallbacks.resetToSelectTool();
-    showToast('Exited Parallel Index (PI) mode', 'info', 1800);
+    showToast('Stopped drawing PI lines.', 'info', 1800);
   } else if (hadPending) {
-    showToast('Cleared selected leg. Click a route leg to plot a Parallel Index line.', 'info', 2200);
+    showToast('Leg cleared. Click a leg of your route to draw a PI line.', 'info', 2200);
   }
 }
 
@@ -329,13 +329,13 @@ export function computeParallelIndexGeometry(legInfo, landmarkCoord) {
 }
 
 export function handlePiLineClick(e) {
-  if (!ensureRouteEditable('plot Parallel Index lines')) return;
+  if (!ensureRouteEditable('plot PI lines')) return;
   if (!e || !e.lngLat) return;
   const coord = [e.lngLat.lng, e.lngLat.lat];
   const clickPoint = e.point || null;
 
   if (State.waypoints.length < 2) {
-    showToast('Plot at least 2 waypoints (1 route leg) before creating a Parallel Index line.', 'warning');
+    showToast('Plot at least 2 waypoints first. Then click a leg to draw a parallel index (PI) line.', 'warning');
     return;
   }
 
@@ -343,14 +343,14 @@ export function handlePiLineClick(e) {
   if (!State.pendingPiLeg) {
     const selectedLeg = findNearestRouteLeg(coord, clickPoint);
     if (!selectedLeg) {
-      showToast('Click directly on or near a plotted route leg first.', 'warning');
+      showToast('Click on (or close to) a leg of your route first.', 'warning');
       return;
     }
 
     State.pendingPiLeg = selectedLeg;
     updatePiPreview(selectedLeg, null);
     showToast(
-      `Selected Leg ${selectedLeg.legIndex + 1} (${selectedLeg.fromName} → ${selectedLeg.toName}, ${selectedLeg.course.toFixed(1)}°T). Now click a lighthouse, landmark, or headland.`,
+      `Leg ${selectedLeg.legIndex + 1} chosen (${selectedLeg.fromName} → ${selectedLeg.toName}, ${selectedLeg.course.toFixed(1)}°T). Step 2: click a lighthouse, landmark or headland.`,
       'info',
       3500
     );
@@ -361,7 +361,7 @@ export function handlePiLineClick(e) {
   const landmark = resolveLandmarkOrHeadland(coord, clickPoint);
   const geom = computeParallelIndexGeometry(State.pendingPiLeg, landmark.coord);
   if (!geom) {
-    showToast('Unable to compute Parallel Index line for the selected leg.', 'danger');
+    showToast('Could not draw a PI line for this leg. Try another landmark.', 'danger');
     return;
   }
 
@@ -420,7 +420,7 @@ export function handlePiLineMouseMove(e) {
 }
 
 export function deleteParallelIndexLine(id) {
-  if (!ensureRouteEditable('delete Parallel Index lines')) return false;
+  if (!ensureRouteEditable('delete PI lines')) return false;
   if (!id || !Array.isArray(State.parallelIndexLines)) return false;
   const target = State.parallelIndexLines.find(p => p.id === id);
   if (!target) return false;

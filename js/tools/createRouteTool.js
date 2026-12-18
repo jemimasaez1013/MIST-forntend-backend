@@ -108,6 +108,6 @@ export function exitCreateRouteTool(notify = true) {
   }
   clearPlottingLine();
   if (notify) {
-    showToast('Exited Create Route mode (Select / Pan active)', 'info');
+    showToast('Stopped plotting. You can move the chart again.', 'info');
   }
 }

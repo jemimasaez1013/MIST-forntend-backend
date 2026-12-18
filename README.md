@@ -30,6 +30,20 @@ npm run dist
 Output: `dist/MIST Setup <version>.exe` (unsigned; Windows SmartScreen will warn until it is code-signed).
 `npm run pack` builds an unpacked app in `dist/win-unpacked/` for a quick test.
 
+## Instructor password
+
+Manage (results, retries, trainees, scenarios, the JSON Library) asks for one instructor password,
+the same on every PC. Set it once, on the PC you develop MIST on:
+
+```
+npm run set-instructor-password
+```
+
+It asks for the password twice (typing is hidden) and writes `js/data/instructorPassword.json`,
+which holds only a salt and a PBKDF2 hash. Commit that file; every PC that gets this version of MIST
+uses the same password. To change it, run the command again and update MIST on the PCs. A forgotten
+password is replaced the same way. After 5 wrong tries, MIST waits 30 seconds before the next one.
+
 ## Where data is stored
 | What | Where |
 | :--- | :--- |

@@ -10,18 +10,19 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { getSetting, setSetting } from '../js/storage/settingsStore.js';
+import { setSetting } from '../js/storage/settingsStore.js';
 import {
-  hasInstructorPin,
-  hasRecoveryCode,
-  setInstructorPin,
-  checkInstructorPin,
-  resetInstructorPin,
-  addRecoveryCodeIfMissing,
-  normalizeRecoveryCode
-} from '../js/instructorPin.js';
+  PASSWORD_FILE_URL,
+  passwordProblem,
+  createPasswordRecord,
+  isValidPasswordRecord,
+  checkPasswordAgainst,
+  hasInstructorPassword,
+  checkInstructorPassword,
+  passwordWaitSeconds
+} from '../js/instructorPassword.js';
 import { s57ToMistChart, encFileToMistCharts } from '../js/enc/s57Reader.js';
 import { buildTestCell, buildTestZip } from './s57TestCell.mjs';
 import * as turf from '@turf/turf';
@@ -819,13 +820,6 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(buildPrintableReportData().includeScore, true);
   setInstructorResultsAccess(false);
 
-  // The instructor PIN is remembered (as salt + hash): a second visit asks for it, not for a new one
-  const pinRecord = { salt: 'a1b2c3d4e5f60718a1b2c3d4e5f60718', hash: 'f'.repeat(64) };
-  assert.equal(setSetting('instructorPin', pinRecord), true);
-  assert.deepEqual(getSetting('instructorPin'), pinRecord);
-  assert.equal(setSetting('instructorPin', { salt: 'x', hash: '1234' }), false); // never a plain PIN
-  assert.deepEqual(getSetting('instructorPin'), pinRecord);
-
   // Ben on the same computer gets a fresh, unlocked attempt, not Ana's results
   signIn(ben);
   assert.equal(isRouteLocked(State), false);
@@ -1152,7 +1146,7 @@ runTest('16. CSV export: waypoint table for Excel, legs, quoting, formula-safe n
   assert.ok(free.csv.includes('Passage plan,Free plotting\r\n'));
 });
 
-// 17. Instructor area: PIN with a one-time recovery code; library and Create scenario only in Manage
+// 17. Instructor area: one password for every PC; library and Create scenario only in Manage
 async function runAsyncTest(name, fn) {
   memStorage._clear();
   resetInMemoryState();
@@ -1161,54 +1155,87 @@ async function runAsyncTest(name, fn) {
   console.log(`PASS: ${name}`);
 }
 
-await runAsyncTest('17. Instructor PIN: recovery code resets a forgotten PIN; instructor tools only in Manage', async () => {
-  // (suite 11 left a PIN without a recovery code in the settings: setting a new PIN replaces it)
-  const code = await setInstructorPin('2468');
-  assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/, 'code is easy to write down');
-  assert.ok(!/[01OIL]/.test(code), 'no look-alike characters');
-  assert.equal(hasInstructorPin(), true);
-  assert.equal(hasRecoveryCode(), true);
-  const saved = JSON.stringify(getSetting('instructorPin'));
-  assert.ok(!saved.includes('2468') && !saved.includes(normalizeRecoveryCode(code)), 'only hashes are stored');
-  assert.equal(await checkInstructorPin('2468'), true);
-  assert.equal(await checkInstructorPin('1357'), false);
+await runAsyncTest('17. Instructor password: the same on every PC (shipped file), lockout; instructor tools only in Manage', async () => {
+  assert.equal(passwordProblem('abc'), 'Use at least 6 characters.');
+  assert.equal(passwordProblem('  abc12  '), 'Use at least 6 characters.', 'spaces around it do not count');
+  assert.equal(passwordProblem('Bridge-Watch-7'), null);
+  await assert.rejects(createPasswordRecord('12345'), /at least 6/);
 
-  await assert.rejects(resetInstructorPin('AAAA-BBBB-CCCC', '9999'), /not correct/);
-  await assert.rejects(resetInstructorPin(code, '12'), /4 to 12 digits/);
-  assert.equal(await checkInstructorPin('2468'), true, 'a failed reset keeps the old PIN');
+  const record = await createPasswordRecord('Bridge-Watch-7');
+  assert.equal(isValidPasswordRecord(record), true);
+  assert.ok(!JSON.stringify(record).includes('Bridge-Watch-7'), 'only a salt and a hash are stored');
+  assert.equal(await checkPasswordAgainst(record, 'Bridge-Watch-7'), true);
+  assert.equal(await checkPasswordAgainst(record, ' Bridge-Watch-7 '), true);
+  assert.equal(await checkPasswordAgainst(record, 'bridge-watch-7'), false, 'upper/lower case matters');
+  assert.equal(await checkPasswordAgainst(record, ''), false);
+  assert.equal(await checkPasswordAgainst({ ...record, hash: 'x' }, 'Bridge-Watch-7'), false, 'a damaged file opens nothing');
+  // a record made on one PC works on any other (no per-PC salt or storage)
+  const copied = JSON.parse(JSON.stringify(record));
+  assert.equal(await checkPasswordAgainst(copied, 'Bridge-Watch-7'), true);
+  const other = await createPasswordRecord('Bridge-Watch-7');
+  assert.notEqual(other.salt, record.salt, 'each run of the command makes a new salt');
 
-  // typed back in lower case with spaces still works
-  const next = await resetInstructorPin(code.toLowerCase().replace(/-/g, ' '), '9753');
-  assert.notEqual(next, code);
-  assert.equal(await checkInstructorPin('9753'), true);
-  assert.equal(await checkInstructorPin('2468'), false);
-  await assert.rejects(resetInstructorPin(code, '1111'), /not correct/, 'each recovery code works once');
-  assert.equal(await checkInstructorPin('9753'), true);
+  // In the app: the file is fetched once; 5 wrong tries -> wait 30 s
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(url, PASSWORD_FILE_URL);
+    return { ok: true, json: async () => record };
+  };
+  try {
+    assert.equal(await hasInstructorPassword(), true);
+    const t0 = 1_000_000;
+    assert.equal(await checkInstructorPassword('Bridge-Watch-7', t0), true);
+    for (let i = 0; i < 4; i++) assert.equal(await checkInstructorPassword('wrong-one', t0), false);
+    assert.equal(passwordWaitSeconds(t0), 0, 'four wrong tries: no wait yet');
+    assert.equal(await checkInstructorPassword('wrong-one', t0), false);
+    assert.equal(passwordWaitSeconds(t0), 30, 'fifth wrong try: wait 30 s');
+    assert.equal(await checkInstructorPassword('Bridge-Watch-7', t0 + 10000), false, 'even the right password waits');
+    assert.equal(await checkInstructorPassword('Bridge-Watch-7', t0 + 30001), true);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 
-  // a PIN saved before recovery codes existed: no reset yet, a code after the next correct PIN
-  const legacySalt = 'ab'.repeat(16);
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`mist-instructor-pin|${legacySalt}|4321`));
-  const legacyHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  assert.equal(setSetting('instructorPin', { salt: legacySalt, hash: legacyHash }), true);
-  assert.equal(hasRecoveryCode(), false);
-  assert.equal(await checkInstructorPin('4321'), true, 'existing PINs keep working');
-  await assert.rejects(resetInstructorPin('AAAA-BBBB-CCCC', '5555'), /no recovery code/);
-  assert.equal(await addRecoveryCodeIfMissing('0000'), null, 'a wrong PIN adds nothing');
-  const added = await addRecoveryCodeIfMissing('4321');
-  assert.match(added, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  assert.equal(await checkInstructorPin('4321'), true);
-  assert.equal(await addRecoveryCodeIfMissing('4321'), null, 'only once');
+  // The password file that ships with MIST (when set) is valid; the old per-PC PIN is gone
+  const shipped = new URL('../js/data/instructorPassword.json', import.meta.url);
+  if (existsSync(shipped)) assert.equal(isValidPasswordRecord(JSON.parse(readFileSync(shipped, 'utf8'))), true);
+  assert.equal(setSetting('instructorPin', { salt: 'ab'.repeat(16), hash: 'f'.repeat(64) }), false, 'no PIN kept per PC');
 
-  // Trainees no longer see the library or Create scenario: both live in Manage (behind the PIN)
+  // Trainees no longer see the library or Create scenario: both live in Manage (behind the password)
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('id="toolLibrary"'), 'no JSON Library button in the toolbar');
   assert.ok(!html.includes('id="welcomeCreateBtn"'), 'no Create scenario on the trainee exercise step');
+  assert.ok(!html.includes('managePinConfirm') && !html.includes('managePinRecovery'), 'no per-PC setup or recovery');
   const manage = html.slice(html.indexOf('id="welcomeManageView"'), html.indexOf('id="welcomeCreateView"'));
   assert.ok(manage.includes('id="manageLibraryBtn"') && manage.includes('id="manageCreateBtn"'), 'both are in Manage');
   const lib = readFileSync(new URL('../js/ui/libraryUI.js', import.meta.url), 'utf8');
-  assert.ok(lib.includes('if (typeof callbacks.canOpen === "function" && !callbacks.canOpen()) return false;'), 'the library refuses without the PIN');
+  assert.ok(lib.includes('if (typeof callbacks.canOpen === "function" && !callbacks.canOpen()) return false;'), 'the library refuses without the password');
   const creator = readFileSync(new URL('../js/ui/scenarioCreatorUI.js', import.meta.url), 'utf8');
-  assert.ok(creator.includes('if (typeof cb.canOpen === "function" && !cb.canOpen()) return false;'), 'Create scenario refuses without the PIN');
+  assert.ok(creator.includes('if (typeof cb.canOpen === "function" && !cb.canOpen()) return false;'), 'Create scenario refuses without the password');
+});
+
+// 18. Trainees never see the rubric's answer key or points while planning; scoring still uses them
+runTest('18. Route check hides rubric findings and points from the trainee', () => {
+  const scen = { ...JSON.parse(JSON.stringify(ESTI_MAR_0065_TEMPLATE_SCENARIO)), isLoaded: true };
+  const xte = scen.safetyParameters.defaultXte;
+  const wps = [[36.13, -5.38], [35.99, -5.40], [35.80, -5.80]]
+    .map(([lat, lon], i) => ({ id: 'h' + i, name: 'WP 0' + (i + 1), lat, lon, speed: 10, xtePort: xte, xteStbd: xte }));
+  try {
+    const v = computeSpatialValidation({ waypoints: wps, scenario: scen, rubric: ESTI_MAR_0065_RUBRIC, chartData: GIBRALTAR_CHART_GEOJSON, noGoAreas: [], safetyConfig: { safetyDepth: 11, maxAllowedXte: 0.6 } });
+    const pts = /\bpts\b|Rubric score/;
+    assert.ok(v.safetyAlerts.some(a => a.rubricOnly), 'this route breaks rubric rules (the test needs some)');
+    assert.ok(v.safetyAlerts.some(a => pts.test(`${a.explanation} ${a.desc}`)), 'scoring still gets the points text');
+    const seen = v.traineeView.safetyAlerts;
+    assert.ok(seen.length > 0, 'the trainee still sees the safety findings');
+    assert.ok(!seen.some(a => a.rubricOnly || String(a.id).startsWith('rule-')), 'no rubric findings for the trainee');
+    assert.ok(!seen.some(a => pts.test(`${a.title} ${a.explanation} ${a.desc}`)), 'no points or rubric text for the trainee');
+    const seenCount = v.traineeView.validationSummary.reduce((n, c) => n + c.findingsCount, 0);
+    assert.equal(seenCount, seen.length, 'the check counts match what the trainee sees');
+    assert.ok(!v.safetyAlerts.some(a => a.supersededByRubric || a.traineeDesc !== undefined), 'no helper fields left in the scored result');
+  } finally {
+    setTurfInstance(turf);
+  }
+  const ui = readFileSync(new URL('../js/ui/assessmentUI.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('const traineeCopy = reportData.includeScore === false;'), 'the trainee printout leaves the rubric findings out');
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);

@@ -108,7 +108,7 @@ export function handleInsertWaypointClick(coord, clickPoint = null) {
     if (typeof insertWaypointCallbacks.resetToSelectTool === 'function') {
       insertWaypointCallbacks.resetToSelectTool();
     }
-    showToast('Added waypoint to passage plan', 'info');
+    showToast('Waypoint added.', 'info');
     return true;
   }
 
@@ -144,7 +144,7 @@ export function handleInsertWaypointClick(coord, clickPoint = null) {
         Math.hypot(snappedPx.x - p1Px.x, snappedPx.y - p1Px.y) < 5 ||
         Math.hypot(snappedPx.x - p2Px.x, snappedPx.y - p2Px.y) < 5
       ) {
-        showToast('Click further along the route leg (away from existing waypoints) to insert', 'warning');
+        showToast('Click further along the leg, away from the waypoints at its ends.', 'warning');
         return false;
       }
     }
@@ -166,10 +166,10 @@ export function handleInsertWaypointClick(coord, clickPoint = null) {
     if (typeof insertWaypointCallbacks.resetToSelectTool === 'function') {
       insertWaypointCallbacks.resetToSelectTool();
     }
-    showToast(`Inserted ${newWp.name} into Leg ${nearestLegIdx + 1}`, 'success');
+    showToast(`${newWp.name} added to leg ${nearestLegIdx + 1}.`, 'success');
     return true;
   } else {
-    showToast('Click near an existing route leg line to insert a waypoint', 'warning');
+    showToast('Click on a leg of your route to add a waypoint there.', 'warning');
     return false;
   }
 }

@@ -41,7 +41,7 @@ export function validateLibraryContent(kind, content, fallbackName = "") {
       ok: true,
       title: res.scenario.title || res.scenario.scenarioId || baseName || "Untitled scenario",
       summary: `${res.scenario.scenarioId} · ${res.rubric.criteria.length} rubric criteria${
-        chartCount ? ` · ${chartCount} chart features` : ""
+        chartCount ? ` · ${chartCount} chart objects` : ""
       }`,
     };
   }

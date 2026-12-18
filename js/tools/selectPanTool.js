@@ -270,7 +270,7 @@ export function handleSelectClick(e) {
       const btn = document.getElementById('delNavMarkerBtn');
       if (btn) {
         btn.addEventListener('click', () => {
-          if (!ensureRouteEditable('remove tactical markers')) return;
+          if (!ensureRouteEditable('remove nav markers')) return;
           deleteNavMarker(props.id, props.name);
           popup.remove();
         });
@@ -310,7 +310,7 @@ export function handleSelectClick(e) {
       const btn = document.getElementById('delPiLineBtn');
       if (btn && props.id) {
         btn.addEventListener('click', () => {
-          if (!ensureRouteEditable('remove Parallel Index lines')) return;
+          if (!ensureRouteEditable('remove PI lines')) return;
           deleteParallelIndexLine(props.id);
           popup.remove();
         });
@@ -375,7 +375,7 @@ export function inspectNoGoAtPoint(point, lngLat) {
     const btn = document.getElementById('delNoGoAreaBtn');
     if (btn && nogoObj) {
       btn.addEventListener('click', () => {
-        if (!ensureRouteEditable('delete No-Go areas')) return;
+        if (!ensureRouteEditable('delete no-go areas')) return;
         deleteNoGoArea(nogoObj.id);
         popup.remove();
       });

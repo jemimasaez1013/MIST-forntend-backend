@@ -6,6 +6,12 @@
  */
 
 import { APPRAISAL_SECTIONS } from '../appraisal.js';
+
+/**
+ * A finding made by the rubric (target bearings, courses, points): the answer key, for the instructor
+ * only. Attempts saved before the tag existed are recognised by their id ("rule-…").
+ */
+export const isRubricFinding = (a) => Boolean(a?.rubricOnly) || String(a?.id || '').startsWith('rule-');
 import {
   escapeHtml,
   formatMaritimeCoord,
@@ -62,11 +68,11 @@ export function syncTimerStartChromeUI({ isTimedScenario = false } = {}) {
   }
   const toggleBtn = document.getElementById('timerToggleBtn');
   if (toggleBtn && isTimedScenario) {
-    toggleBtn.title = 'Timed assessment countdown active (cannot be paused or reset)';
+    toggleBtn.title = 'Exam timer running. It can\'t be paused.';
   }
   const briefingStartBtn = document.getElementById('briefingStartTimerBtn');
   if (briefingStartBtn && !briefingStartBtn.disabled) {
-    briefingStartBtn.textContent = 'Resume Route Plotting →';
+    briefingStartBtn.textContent = 'Back to the chart →';
   }
 }
 
@@ -111,15 +117,15 @@ export function syncSubmissionLockDOM(isLocked) {
   const submitBtn = document.getElementById('submitAssessmentBtn');
   if (submitBtn) {
     submitBtn.disabled = locked;
-    submitBtn.textContent = locked ? 'Submitted (Locked)' : 'Submit Assessment';
+    submitBtn.textContent = locked ? 'Submitted · locked' : 'Submit route';
   }
 
   const briefingStartBtn = document.getElementById('briefingStartTimerBtn');
   if (briefingStartBtn) {
     briefingStartBtn.disabled = locked;
     if (locked) {
-      briefingStartBtn.textContent = 'Assessment Submitted (Locked)';
-    } else if (briefingStartBtn.textContent === 'Assessment Submitted (Locked)') {
+      briefingStartBtn.textContent = 'Submitted · locked';
+    } else if (briefingStartBtn.textContent === 'Submitted · locked') {
       briefingStartBtn.textContent = 'Read briefing & start exam →';
     }
   }
@@ -152,10 +158,10 @@ export function openSubmitConfirmModalUI({
   if (alertsEl) {
     alertsEl.innerHTML = `
       <span style="color:${critCount > 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:700;">
-        ${critCount} Critical
+        ${critCount} danger${critCount === 1 ? '' : 's'}
       </span>,
       <span style="color:${warnCount > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight:700;">
-        ${warnCount} Warning
+        ${warnCount} warning${warnCount === 1 ? '' : 's'}
       </span>
     `;
   }
@@ -195,8 +201,8 @@ export function syncDebriefFormUI(acknowledgment = null, candidate = null) {
     debriefNotes.value = acknowledgment.notes || '';
     debriefAckCheckbox.checked = !!acknowledgment.acknowledged;
     debriefAckStatus.textContent = acknowledgment.acknowledged
-      ? `ACKNOWLEDGED · ${acknowledgment.timestamp}`
-      : 'SAVED (UNCHECKED)';
+      ? `Signed off · ${acknowledgment.timestamp}`
+      : 'Saved, not signed off';
     debriefAckStatus.style.color = acknowledgment.acknowledged ? 'var(--success)' : 'var(--warning)';
   } else {
     const candidateName = (candidate?.traineeName || '').trim();
@@ -207,7 +213,7 @@ export function syncDebriefFormUI(acknowledgment = null, candidate = null) {
     debriefAssessor.value = '';
     debriefNotes.value = '';
     debriefAckCheckbox.checked = false;
-    debriefAckStatus.textContent = 'PENDING ACKNOWLEDGMENT';
+    debriefAckStatus.textContent = 'Not signed off yet';
     debriefAckStatus.style.color = 'var(--text-muted)';
   }
 }
@@ -233,7 +239,7 @@ export function syncDebriefAckStatusUI(timestamp) {
   if (typeof document === 'undefined') return;
   const statusEl = document.getElementById('debriefAckStatus');
   if (statusEl) {
-    statusEl.textContent = `ACKNOWLEDGED · ${timestamp}`;
+    statusEl.textContent = `Signed off · ${timestamp}`;
     statusEl.style.color = 'var(--success)';
   }
 }
@@ -262,7 +268,7 @@ export function renderAssessmentModalUI(result, {
   const { totalChecks, passedChecks, criticalCount, warningCount, matrix } = result.checksSummary;
 
   if (matrixPassedRatio) {
-    matrixPassedRatio.textContent = `Passed: ${passedChecks} / ${totalChecks} Checks`;
+    matrixPassedRatio.textContent = `${passedChecks} of ${totalChecks} checks passed`;
   }
   if (findingsCountLabel) {
     findingsCountLabel.textContent = `${result.safetyAlerts.length} total finding(s) (${criticalCount} Critical, ${warningCount} Warning)`;
@@ -309,7 +315,7 @@ export function renderAssessmentModalUI(result, {
           <div class="alert-loc">${escapeHtml(alert.leg)} · ${escapeHtml(alert.featureName || alert.checkName)}</div>
           <div class="alert-desc">${escapeHtml(alert.explanation || alert.desc)}</div>
           <div style="display:flex; justify-content:flex-end; margin-top:2px;">
-            <button class="btn btn-sm fly-to-btn" style="padding:2px 8px; font-size:9px;">Fly to Hazard</button>
+            <button class="btn btn-sm fly-to-btn" style="padding:2px 8px; font-size:9px;">Show on chart</button>
           </div>
         `;
 
@@ -329,16 +335,16 @@ export function renderAssessmentModalUI(result, {
   syncDebriefFormUI(debriefAcknowledgment, candidate);
 
   if (loadDefaultRubricBtn) {
-    loadDefaultRubricBtn.textContent = isGibraltarPreset ? 'Apply Points Rubric' : 'Apply STCW Rubric';
+    loadDefaultRubricBtn.textContent = isGibraltarPreset ? 'Use points rubric' : 'Use STCW rubric';
     loadDefaultRubricBtn.title = isGibraltarPreset
-      ? 'Apply 85-point scenario chart-planning rubric'
-      : 'Apply standard STCW Model Course 1.27 100-point rubric';
+      ? 'Score with this scenario\'s 85-point rubric'
+      : 'Score with the standard STCW Model Course 1.27 rubric (100 points)';
   }
 
   // MODE A: Raw spatial validation
   if (result.mode === 'raw') {
-    if (rubricStatusTitle) rubricStatusTitle.textContent = 'Instructor Grading Rubric (None Loaded)';
-    if (rubricStatusSubtitle) rubricStatusSubtitle.textContent = 'Raw spatial findings are displayed directly without an invented score or grade.';
+    if (rubricStatusTitle) rubricStatusTitle.textContent = 'No rubric: no score';
+    if (rubricStatusSubtitle) rubricStatusSubtitle.textContent = 'Only the safety checks are shown. Use a rubric to give a score.';
     if (loadDefaultRubricBtn) loadDefaultRubricBtn.style.display = 'inline-flex';
     if (unloadRubricBtn) unloadRubricBtn.style.display = 'none';
     if (exportRubricBtn) exportRubricBtn.style.display = 'none';
@@ -356,9 +362,9 @@ export function renderAssessmentModalUI(result, {
           ${escapeHtml(result.gradeDescription)} To assign a formal grade, apply the instructor rubric or load a rubric JSON file.
         </div>
         <div style="display:flex; justify-content:center; gap:16px; font-size:11px;">
-          <div>Checks Passed: <strong style="color:var(--text-primary); font-family:var(--font-mono);">${passedChecks} / ${totalChecks}</strong></div>
-          <div>Critical Hazards: <strong style="color:${criticalCount > 0 ? 'var(--danger)' : 'var(--success)'}; font-family:var(--font-mono);">${criticalCount}</strong></div>
-          <div>Navigational Warnings: <strong style="color:${warningCount > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-family:var(--font-mono);">${warningCount}</strong></div>
+          <div>Checks passed: <strong style="color:var(--text-primary); font-family:var(--font-mono);">${passedChecks} / ${totalChecks}</strong></div>
+          <div>Dangers: <strong style="color:${criticalCount > 0 ? 'var(--danger)' : 'var(--success)'}; font-family:var(--font-mono);">${criticalCount}</strong></div>
+          <div>Warnings: <strong style="color:${warningCount > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-family:var(--font-mono);">${warningCount}</strong></div>
         </div>
       `;
     }
@@ -366,8 +372,8 @@ export function renderAssessmentModalUI(result, {
   }
 
   // MODE B: Rubric Evaluated (Rendered strictly from AssessmentResult)
-  if (rubricStatusTitle) rubricStatusTitle.textContent = `Active Rubric: ${result.rubricTitle}`;
-  if (rubricStatusSubtitle) rubricStatusSubtitle.textContent = result.rubricDescription || 'Assessing candidate passage against instructor criteria.';
+  if (rubricStatusTitle) rubricStatusTitle.textContent = `Rubric: ${result.rubricTitle}`;
+  if (rubricStatusSubtitle) rubricStatusSubtitle.textContent = result.rubricDescription || 'Score worked out from the criteria below.';
   if (loadDefaultRubricBtn) loadDefaultRubricBtn.style.display = 'none';
   if (unloadRubricBtn) unloadRubricBtn.style.display = 'inline-flex';
   if (exportRubricBtn) exportRubricBtn.style.display = 'inline-flex';
@@ -375,13 +381,13 @@ export function renderAssessmentModalUI(result, {
 
   if (result.mode === 'points_awarded') {
     const excludedBlock = result.excludedItemNote
-      ? `<div style="font-size:10.5px; color:var(--accent); background:var(--accent-bg); border:1px solid var(--accent); border-radius:4px; padding:6px 10px; max-width:620px; margin:8px auto 0 auto; font-weight:600;">Scope Exclusion Notice: ${escapeHtml(result.excludedItemNote)}</div>`
+      ? `<div style="font-size:10.5px; color:var(--accent); background:var(--accent-bg); border:1px solid var(--accent); border-radius:4px; padding:6px 10px; max-width:620px; margin:8px auto 0 auto; font-weight:600;">Not scored here: ${escapeHtml(result.excludedItemNote)}</div>`
       : '';
 
     if (scoreSection) {
       scoreSection.innerHTML = `
         <div style="display:inline-block; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:800; font-family:var(--font-mono); letter-spacing:0.04em; background-color:var(--accent-bg); border:1px solid var(--accent); color:var(--accent); margin-bottom:8px;">
-          PRACTICAL RUBRIC: ${escapeHtml(result.rubricId)} (APPRAISAL &amp; PLANNING ONLY)
+          RUBRIC: ${escapeHtml(result.rubricId)}
         </div>
         <div class="score-circle ${result.passed ? '' : 'fail'}" id="scoreCircle">
           <span class="score-num" id="assessmentScoreNum">${result.score}</span>
@@ -394,7 +400,7 @@ export function renderAssessmentModalUI(result, {
           ${escapeHtml(result.vesselName)} · ${escapeHtml(result.scenarioTitle)}
         </div>
         <div style="font-size:11px; color:var(--text-secondary); max-width:600px; margin:6px auto 0 auto;">
-          <strong>Assessor Debrief:</strong> ${escapeHtml(result.gradeDescription)}
+          <strong>Debrief:</strong> ${escapeHtml(result.gradeDescription)}
         </div>
         ${excludedBlock}
       `;
@@ -409,10 +415,10 @@ export function renderAssessmentModalUI(result, {
           <table class="check-matrix-table">
             <thead>
               <tr>
-                <th>Assessment Criterion</th>
-                <th>Measured Route Value</th>
-                <th>Scoring Thresholds</th>
-                <th style="width:90px; text-align:right;">Awarded</th>
+                <th>Criterion</th>
+                <th>Trainee's route</th>
+                <th>How points are given</th>
+                <th style="width:90px; text-align:right;">Points</th>
               </tr>
             </thead>
             <tbody>
@@ -451,7 +457,7 @@ export function renderAssessmentModalUI(result, {
         ${escapeHtml(result.vesselName)} · ${escapeHtml(result.scenarioTitle)}
       </div>
       <div style="font-size:11px; color:var(--text-secondary); max-width:580px; margin:6px auto 0 auto;">
-        <strong>Assessor Debrief:</strong> ${escapeHtml(result.gradeDescription)}
+        <strong>Debrief:</strong> ${escapeHtml(result.gradeDescription)}
       </div>
     `;
   }
@@ -465,10 +471,10 @@ export function renderAssessmentModalUI(result, {
         <table class="check-matrix-table">
           <thead>
             <tr>
-              <th>Rubric Criteria</th>
-              <th style="width:70px; text-align:center;">Critical</th>
-              <th style="width:70px; text-align:center;">Warning</th>
-              <th style="width:80px; text-align:right;">Deduction</th>
+              <th>Criterion</th>
+              <th style="width:70px; text-align:center;">Dangers</th>
+              <th style="width:70px; text-align:center;">Warnings</th>
+              <th style="width:80px; text-align:right;">Points off</th>
             </tr>
           </thead>
           <tbody>
@@ -618,15 +624,26 @@ export function renderPrintableReportModalUI(reportData) {
           <tr style="background:#f1f5f9;">
             <th style="padding:4px; border:1px solid #cbd5e1; text-align:left;">Check</th>
             <th style="padding:4px; border:1px solid #cbd5e1; text-align:center;">Status</th>
-            <th style="padding:4px; border:1px solid #cbd5e1; text-align:left;">Assessment Remarks</th>
+            <th style="padding:4px; border:1px solid #cbd5e1; text-align:left;">Remarks</th>
           </tr>
         </thead>
         <tbody>
     `;
 
-    result.checksSummary.matrix.forEach((c) => {
+    // The trainee's printout leaves out the rubric's findings (answer key and points), like the score
+    const traineeCopy = reportData.includeScore === false;
+    const shownAlerts = (result.safetyAlerts || []).filter((a) => !(traineeCopy && isRubricFinding(a)));
+
+    result.checksSummary.matrix.forEach((row) => {
+      let c = row;
+      if (traineeCopy) {
+        const own = shownAlerts.filter((a) => a.checkNumber === row.number);
+        const crit = own.filter((a) => a.severity === 'CRITICAL').length;
+        const warn = own.filter((a) => a.severity === 'WARNING').length;
+        c = { ...row, findingsCount: own.length, status: crit > 0 ? 'FAILED' : (warn > 0 ? 'WARNING' : 'PASSED') };
+      }
       const statusColor = c.status === 'PASSED' ? '#16a34a' : (c.status === 'FAILED' ? '#dc2626' : '#d97706');
-      const remark = c.findingsCount === 0 ? 'Satisfies maritime hydrographic criteria' : `${c.findingsCount} finding(s) logged`;
+      const remark = c.findingsCount === 0 ? 'No problems found' : `${c.findingsCount} finding(s) logged`;
       matrixHtml += `
         <tr>
           <td style="padding:4px; border:1px solid #cbd5e1; font-weight:600;">${c.number}. ${escapeHtml(c.name)}</td>
@@ -638,20 +655,20 @@ export function renderPrintableReportModalUI(reportData) {
 
     matrixHtml += '</tbody></table>';
 
-    const criticals = result.safetyAlerts.filter((a) => a.severity === 'CRITICAL');
-    const warnings = result.safetyAlerts.filter((a) => a.severity === 'WARNING');
+    const criticals = shownAlerts.filter((a) => a.severity === 'CRITICAL');
+    const warnings = shownAlerts.filter((a) => a.severity === 'WARNING');
 
     // Plain document styling: the coloured PASSED/FAILED column already flags the result.
     const noteHead = (text) => `<div style="color:#0f172a; font-weight:700; margin-top:6px; text-transform:uppercase;">${text}</div>`;
     const noteLine = (a) => `<div style="font-size:10px; color:#334155;">• <strong>${escapeHtml(a.title)}</strong> (${escapeHtml(a.leg)}): ${escapeHtml(a.explanation || a.desc)}</div>`;
 
     if (criticals.length > 0) {
-      matrixHtml += noteHead('Outstanding hazards:') + criticals.map(noteLine).join('');
+      matrixHtml += noteHead('Dangers:') + criticals.map(noteLine).join('');
     } else if (warnings.length > 0) {
-      matrixHtml += noteHead('Navigational cautions:') + warnings.map(noteLine).join('');
+      matrixHtml += noteHead('Warnings:') + warnings.map(noteLine).join('');
     } else {
-      matrixHtml += noteHead('All checks satisfactory:') + `
-        <div style="font-size:10px; color:#334155;">Track fully cleared against charted landmasses, bathymetric depth areas, isolated wrecks, TSS regulations, and scenario boundaries.</div>
+      matrixHtml += noteHead('All checks passed:') + `
+        <div style="font-size:10px; color:#334155;">The route keeps clear of land, shallow water, rocks and wrecks, follows the traffic lanes and stays within the exercise limits.</div>
       `;
     }
 
@@ -664,8 +681,8 @@ export function renderPrintableReportModalUI(reportData) {
         : '';
       matrixHtml += `
         <div style="margin-top:10px; padding:6px; background:#f8fafc; border:1px solid #94a3b8; border-radius:4px;">
-          <strong>INSTRUCTOR RUBRIC EVALUATION:</strong> ${escapeHtml(result.rubricTitle)} (${escapeHtml(scoreDisplay)})
-          <div>Assessor Assessment Grade: <strong>${escapeHtml(result.gradeTitle)}</strong> · Elapsed Planning Time: <strong>${escapeHtml(formatElapsedDuration(result.elapsedSecs))}</strong></div>
+          <strong>RUBRIC SCORE:</strong> ${escapeHtml(result.rubricTitle)} (${escapeHtml(scoreDisplay)})
+          <div>Grade: <strong>${escapeHtml(result.gradeTitle)}</strong> · Planning time: <strong>${escapeHtml(formatElapsedDuration(result.elapsedSecs))}</strong></div>
           ${excludedHtml}
         </div>
       `;
@@ -679,8 +696,8 @@ export function renderPrintableReportModalUI(reportData) {
     if (debriefAcknowledgment && reportData.includeScore !== false) {
       debriefBlock.style.display = 'block';
       debriefBlock.innerHTML = `
-        <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#0f172a;">Exercise Debriefing Acknowledgment</h3>
-        <div><strong>Status:</strong> ${debriefAcknowledgment.acknowledged ? 'Acknowledged by Trainee &amp; Assessor' : 'Recorded (Pending Checkbox)'} · <strong>Timestamp:</strong> ${escapeHtml(debriefAcknowledgment.timestamp)}</div>
+        <h3 style="font-size:12px; font-weight:700; text-transform:uppercase; margin-bottom:6px; color:#0f172a;">Debrief sign-off</h3>
+        <div><strong>Status:</strong> ${debriefAcknowledgment.acknowledged ? 'Signed off by trainee and instructor' : 'Saved, not signed off'} · <strong>Timestamp:</strong> ${escapeHtml(debriefAcknowledgment.timestamp)}</div>
         <div><strong>Trainee:</strong> ${escapeHtml(debriefAcknowledgment.traineeName || 'Not specified')} · <strong>Assessor:</strong> ${escapeHtml(debriefAcknowledgment.assessorName || 'Not specified')}</div>
         ${debriefAcknowledgment.notes ? `<div style="margin-top:4px;"><strong>Debriefing Remarks:</strong> ${escapeHtml(debriefAcknowledgment.notes)}</div>` : ''}
       `;

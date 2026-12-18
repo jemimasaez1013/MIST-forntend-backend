@@ -499,10 +499,10 @@ export async function openCreator() {
       c.value === NO_CHART
         ? "No chart drawn · place the route anywhere on the map"
         : String(c.value).startsWith("lib:")
-          ? "From your JSON Library"
+          ? "From your Library"
           : "Built-in chart",
   }));
-  rubrics = rubricList.map((r) => ({ ...r, sub: String(r.value).startsWith("lib:") ? "From your JSON Library" : "Built-in rubric" }));
+  rubrics = rubricList.map((r) => ({ ...r, sub: String(r.value).startsWith("lib:") ? "From your Library" : "Built-in rubric" }));
   $("createChart").value = charts[0]?.value || "";
   $("createRubric").value = rubrics[0]?.value || "";
   renderChoices("createChartChoices", "createChart", charts, previewChart);
@@ -537,7 +537,7 @@ export function closeCreator({ savedId = null, savedTitle = "" } = {}) {
  *   getMap(), listCharts() -> [{value,label}], listRubrics() -> [{value,label}],
  *   getChart(value) -> FeatureCollection, getRubric(value) -> rubric,
  *   previewChart(chart), save(pkg, fileName) -> library item,
- *   onOpen(), onClose({ savedId, savedTitle }), canOpen() -> boolean (instructor PIN entered)
+ *   onOpen(), onClose({ savedId, savedTitle }), canOpen() -> boolean (instructor password entered)
  */
 export function wireScenarioCreator(callbacks = {}) {
   cb = callbacks;

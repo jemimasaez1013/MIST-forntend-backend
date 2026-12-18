@@ -24,7 +24,7 @@ export function setNavMarkerToolCallbacks(callbacks = {}) {
 }
 
 export function activateNavMarkerTool(map) {
-  if (!ensureRouteEditable('place tactical nav markers')) {
+  if (!ensureRouteEditable('place nav markers')) {
     if (typeof navMarkerToolCallbacks.resetToSelectTool === 'function') {
       navMarkerToolCallbacks.resetToSelectTool();
     }
@@ -35,7 +35,7 @@ export function activateNavMarkerTool(map) {
 }
 
 export function handleNavMarkerClick(coord) {
-  if (!ensureRouteEditable('place tactical nav markers')) return;
+  if (!ensureRouteEditable('place nav markers')) return;
   State.pendingMarkerCoord = coord;
   const labelEl = document.getElementById('markerLabelInput');
   if (labelEl) labelEl.value = '';
@@ -44,7 +44,7 @@ export function handleNavMarkerClick(coord) {
 }
 
 export function confirmSaveNavMarker() {
-  if (!ensureRouteEditable('save tactical nav markers')) return;
+  if (!ensureRouteEditable('save nav markers')) return;
   if (!State.pendingMarkerCoord) return;
   pushUndoSnapshot();
   const typeEl = document.getElementById('markerTypeSelect');
@@ -68,7 +68,7 @@ export function confirmSaveNavMarker() {
   if (typeof navMarkerToolCallbacks.resetToSelectTool === 'function') {
     navMarkerToolCallbacks.resetToSelectTool();
   }
-  showToast(`Placed Tactical Nav Marker: "${markerName}"`, 'info');
+  showToast(`Marker placed: "${markerName}"`, 'info');
 }
 
 export function cancelNavMarker() {
@@ -83,7 +83,7 @@ export function cancelNavMarker() {
 }
 
 export function deleteNavMarker(id, name) {
-  if (!ensureRouteEditable('remove tactical nav markers')) return false;
+  if (!ensureRouteEditable('remove nav markers')) return false;
   pushUndoSnapshot();
   if (id) {
     State.navMarkers = State.navMarkers.filter(m => m.properties.id !== id);

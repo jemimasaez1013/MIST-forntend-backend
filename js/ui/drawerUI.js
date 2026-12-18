@@ -390,7 +390,7 @@ export function wireChartInspectorEvents({ onInspectorStateChange } = {}) {
     resetLayersBtn.addEventListener('click', () => {
       resetAllLayerVisibility();
       renderChartInspectorModal();
-      showToast('All chart layers restored to visible.', 'info', 2000);
+      showToast('All chart layers are shown again.', 'info', 2000);
     });
   }
 
@@ -398,7 +398,7 @@ export function wireChartInspectorEvents({ onInspectorStateChange } = {}) {
     coordGoBtn.addEventListener('click', () => {
       const parsed = parseInspectCoordinate(latInput.value, lonInput.value);
       if (!parsed.ok) {
-        showToast('Enter valid latitude and longitude (DD, DDM, or DMS).', 'warning');
+        showToast('Type a latitude and longitude, e.g. 36° 03.0\' N and 005° 23.0\' W.', 'warning');
         return;
       }
       if (flyToChartCoordinate(parsed.lon, parsed.lat, { minZoom: 13.5, duration: 700, showPopup: true })) {

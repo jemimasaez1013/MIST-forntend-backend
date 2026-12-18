@@ -136,7 +136,7 @@
                   <path d="m8 7 4 4 4-4"></path>
                 </svg>
                 <span>UKC calculator…</span>
-                <span id="ukcStatusIndicator" class="ukc-mode-tag">[Req]</span>
+                <span id="ukcStatusIndicator" class="ukc-mode-tag">Required</span>
               </button>
             </div>
           </div>
@@ -152,13 +152,13 @@
           <div class="left-toolbar-scroll">
             <div class="tool-group" data-group="navigation">
               <div class="tool-group-list">
-                <button type="button" class="tool-btn active" id="toolSelect" data-mode="select" data-tooltip="Select / Pan (Esc)">
+                <button type="button" class="tool-btn active" id="toolSelect" data-mode="select" data-tooltip="Select / move the chart (Esc)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"></path>
                   </svg>
-                  <span class="tool-label">Select / Pan</span>
+                  <span class="tool-label">Select / move chart</span>
                 </button>
-                <button type="button" class="tool-btn" id="fitRouteBtn" data-tooltip="Center Chart (F)">
+                <button type="button" class="tool-btn" id="fitRouteBtn" data-tooltip="Show the whole route (F)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
                     <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
@@ -166,7 +166,7 @@
                     <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
                     <circle cx="12" cy="12" r="2"></circle>
                   </svg>
-                  <span class="tool-label">Center Chart</span>
+                  <span class="tool-label">Show whole route</span>
                 </button>
               </div>
             </div>
@@ -202,12 +202,12 @@
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 17h7M15 17h7"></path><circle cx="12" cy="17" r="3"></circle><path d="M12 3v7M8.5 6.5h7"></path></svg>
                   <span class="tool-label">Insert Waypoint</span>
                 </button>
-                <button type="button" class="tool-btn" id="toolEditWp" data-mode="edit-wp" data-tooltip="Edit / Select Waypoint (E)">
+                <button type="button" class="tool-btn" id="toolEditWp" data-mode="edit-wp" data-tooltip="Move a waypoint: click or drag it (E)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 20h9"></path>
                     <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                   </svg>
-                  <span class="tool-label">Edit / Select Waypoint</span>
+                  <span class="tool-label">Move waypoint</span>
                 </button>
                 <button type="button" class="tool-btn" id="toolDeleteWp" data-mode="delete-wp" data-tooltip="Delete Waypoint (Del)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -226,21 +226,21 @@
 
             <div class="tool-set" id="toolSetMeasure" data-set="measure" role="tabpanel" aria-labelledby="toolSetMeasureTab" hidden>
               <div class="tool-group-list">
-                <button type="button" class="tool-btn" id="toolMeasureDist" data-mode="measure-dist" data-tooltip="Distance Measurement (M)">
+                <button type="button" class="tool-btn" id="toolMeasureDist" data-mode="measure-dist" data-tooltip="Measure distance (M)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 6H3v12h18V6z"></path>
                     <path d="M7 6v4"></path>
                     <path d="M12 6v6"></path>
                     <path d="M17 6v4"></path>
                   </svg>
-                  <span class="tool-label">Distance Measurement</span>
+                  <span class="tool-label">Measure distance</span>
                 </button>
-                <button type="button" class="tool-btn" id="toolMeasureBrg" data-mode="measure-brg" data-tooltip="Bearing Measurement (B)">
+                <button type="button" class="tool-btn" id="toolMeasureBrg" data-mode="measure-brg" data-tooltip="Measure bearing (B)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="9"></circle>
                     <polygon points="15.5 8.5 13 13 8.5 15.5 11 11 15.5 8.5"></polygon>
                   </svg>
-                  <span class="tool-label">Bearing Measurement</span>
+                  <span class="tool-label">Measure bearing</span>
                 </button>
                 <button type="button" class="tool-btn" id="toolPiLine" data-mode="pi-line" data-tooltip="Parallel Index Line (X)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -258,14 +258,14 @@
                   </svg>
                   <span class="tool-label">No-Go Area</span>
                 </button>
-                <button type="button" class="tool-btn" id="toolMarker" data-mode="marker" data-tooltip="Tactical Nav Marker (P)">
+                <button type="button" class="tool-btn" id="toolMarker" data-mode="marker" data-tooltip="Place a nav marker: wheel-over, abort point, VTS… (P)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
                     <circle cx="12" cy="10" r="3"></circle>
                   </svg>
-                  <span class="tool-label">Tactical Nav Marker</span>
+                  <span class="tool-label">Nav marker</span>
                 </button>
-                <button type="button" class="tool-btn" id="toolCoordInspect" data-mode="coord-inspect" data-tooltip="Coordinate Inspection (C)">
+                <button type="button" class="tool-btn" id="toolCoordInspect" data-mode="coord-inspect" data-tooltip="Read a position: click the chart (C)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="9"></circle>
                     <line x1="12" y1="2" x2="12" y2="6"></line>
@@ -273,15 +273,15 @@
                     <line x1="2" y1="12" x2="6" y2="12"></line>
                     <line x1="18" y1="12" x2="22" y2="12"></line>
                   </svg>
-                  <span class="tool-label">Coordinate Inspection</span>
+                  <span class="tool-label">Read position</span>
                 </button>
-                <button type="button" class="tool-btn" id="toolFeatureInspect" data-mode="inspect-feature" data-tooltip="Chart Feature Inspection (K)">
+                <button type="button" class="tool-btn" id="toolFeatureInspect" data-mode="inspect-feature" data-tooltip="Identify a chart object: depth, wreck, buoy, lane… (K)">
                   <svg class="tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="7"></circle>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     <circle cx="11" cy="11" r="2" fill="currentColor"></circle>
                   </svg>
-                  <span class="tool-label">Chart Feature Inspection</span>
+                  <span class="tool-label">Identify chart object</span>
                 </button>
               </div>
             </div>
@@ -447,7 +447,7 @@
               </table>
             </div>
 
-            <p class="schedule-hint">Click a row to select it on the chart. Positions accept DD, DDM or DMS.</p>
+            <p class="schedule-hint">Click a row to find the waypoint on the chart. Type positions like 36° 03.0' N, 36 03 00 N or 36.05.</p>
 
             <div id="selectedWpInfoPanel" class="wp-inspector-panel"></div>
           </div>
@@ -480,7 +480,7 @@
               <h3 class="assess-card-title">Submit your route</h3>
               <p class="submit-note">Submitting locks your route. Your instructor reviews the results.</p>
               <div class="submit-actions">
-                <button type="button" id="submitAssessmentBtn" class="btn btn-primary">Submit Assessment</button>
+                <button type="button" id="submitAssessmentBtn" class="btn btn-primary">Submit route</button>
               </div>
             </section>
 
@@ -536,7 +536,7 @@
                 <path d="M12 3v8"></path>
                 <path d="m8 7 4 4 4-4"></path>
               </svg>
-              <span>UKC &amp; Safety Depth / XTE Setup</span>
+              <span>UKC calculator: how the safety depth is worked out</span>
             </div>
             <button class="modal-close" id="ukcCloseBtn">&times;</button>
           </div>
@@ -545,72 +545,72 @@
             <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-panel-subtle); padding:8px 12px; border-radius:4px; border:1px solid var(--border-color);">
               <label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; cursor:pointer;">
                 <input type="checkbox" id="ukcModalEnforceCheckbox" checked />
-                <span>Require UKC Calculation in Practical Assessment Evaluation</span>
+                <span>Safety depth must come from the UKC calculation</span>
               </label>
-              <span id="ukcModalPolicyText" style="font-size:11px; color:var(--accent); font-weight:700;">Mandatory Policy</span>
+              <span id="ukcModalPolicyText" style="font-size:11px; color:var(--accent); font-weight:700;">Required</span>
             </div>
 
             <!-- Mathematical Formulation Banner -->
             <div class="formula-display" style="border-color:var(--accent); background:var(--accent-bg);">
               <div style="font-weight:700; color:var(--text-primary); font-size:11px; text-transform:uppercase; letter-spacing:0.04em;">
-                IHO &amp; IMO Standard Safety Depth Equation:
+                Safety depth formula:
               </div>
               <div style="font-size:13px; font-weight:700; color:var(--accent);">
-                Safety Depth = Static Draft + Gross UKC Margin + Squat + CATZOC Allowance &minus; Height of Tide
+                Safety depth = Draft + UKC margin + Squat + Chart accuracy (CATZOC) &minus; Height of tide
               </div>
             </div>
 
             <!-- Configurable Input Parameters -->
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
               <div class="form-field">
-                <label style="font-size:11px; font-weight:600;">Static Vessel Draft (m):</label>
+                <label style="font-size:11px; font-weight:600;">Draft (m):</label>
                 <input type="number" id="ukcDraftInput" value="7.5" step="0.1" min="1" max="25" class="form-input font-mono" />
               </div>
 
               <div class="form-field">
-                <label style="font-size:11px; font-weight:600;">Gross UKC Policy:</label>
+                <label style="font-size:11px; font-weight:600;">UKC margin:</label>
                 <select id="ukcPolicyTypeSelect" class="form-input" style="font-size:11px;">
-                  <option value="percent">Percentage of Draft (15% Fairway / 10% Berth)</option>
-                  <option value="fixed">Fixed Minimum Clearance Margin</option>
+                  <option value="percent">Percent of draft (e.g. 15% fairway, 10% berth)</option>
+                  <option value="fixed">Fixed margin in metres</option>
                 </select>
               </div>
 
               <div class="form-field" id="ukcPercentField">
-                <label style="font-size:11px; font-weight:600;">Required UKC (%):</label>
+                <label style="font-size:11px; font-weight:600;">UKC (% of draft):</label>
                 <input type="number" id="ukcPercentInput" value="15" step="1" min="5" max="30" class="form-input font-mono" />
               </div>
 
               <div class="form-field" id="ukcFixedField" style="display:none;">
-                <label style="font-size:11px; font-weight:600;">Fixed UKC Margin (m):</label>
+                <label style="font-size:11px; font-weight:600;">UKC margin (m):</label>
                 <input type="number" id="ukcFixedInput" value="1.50" step="0.1" min="0.5" max="5.0" class="form-input font-mono" />
               </div>
 
               <div class="form-field">
-                <label style="font-size:11px; font-weight:600;">Estimated Hydrodynamic Squat (m):</label>
+                <label style="font-size:11px; font-weight:600;">Squat (m):</label>
                 <input type="number" id="ukcSquatInput" value="0.6" step="0.1" min="0" max="3" class="form-input font-mono" />
               </div>
 
               <div class="form-field">
-                <label style="font-size:11px; font-weight:600;">CATZOC Bathymetric Allowance (m):</label>
+                <label style="font-size:11px; font-weight:600;">Chart accuracy allowance, CATZOC (m):</label>
                 <select id="ukcCatzocSelect" class="form-input font-mono" style="font-size:11px;">
-                  <option value="0.50">CATZOC A1 (±0.50m - Full Seafloor Search)</option>
-                  <option value="1.00">CATZOC A2 (±1.00m - Controlled Bathymetry)</option>
-                  <option value="1.50">CATZOC B (±1.50m - Unsystematic Survey)</option>
+                  <option value="0.50">A1: ±0.5 m (best survey)</option>
+                  <option value="1.00">A2: ±1.0 m (good survey)</option>
+                  <option value="1.50">B: ±1.5 m (older or partial survey)</option>
                 </select>
               </div>
 
               <div class="form-field">
-                <label style="font-size:11px; font-weight:600;">Height of Tide (m) [LAT Datum]:</label>
+                <label style="font-size:11px; font-weight:600;">Height of tide above chart datum, LAT (m):</label>
                 <input type="number" id="ukcTideInput" value="0.0" step="0.1" min="-2" max="10" class="form-input font-mono" />
               </div>
 
               <div class="form-field">
-                <label style="font-size:11px; font-weight:600;">Default XTE Corridor Limit (NM):</label>
+                <label style="font-size:11px; font-weight:600;">Cross-track limit, XTE (NM):</label>
                 <input type="number" id="ukcDefaultXteInput" value="0.20" step="0.05" min="0.01" max="2.0" class="form-input font-mono" />
               </div>
 
               <div class="form-field" style="grid-column:span 2;">
-                <label style="font-size:11px; font-weight:600;">Applied Chart Safety Depth (m) <span style="font-weight:400; color:var(--text-muted);">(auto-filled by UKC equation or enter direct value)</span>:</label>
+                <label style="font-size:11px; font-weight:600;">Safety depth used on the chart (m) <span style="font-weight:400; color:var(--text-muted);">(filled in from the formula, or type a value)</span>:</label>
                 <input type="number" id="ukcManualDepthInput" value="9.8" step="0.1" min="1.0" max="40.0" class="form-input font-mono" />
               </div>
             </div>
@@ -618,49 +618,49 @@
             <!-- Calculation Breakdown -->
             <div class="formula-display">
               <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px; font-size:11px; text-transform:uppercase;">
-                STEP-BY-STEP CALCULATION BREAKDOWN
+                STEP BY STEP
               </div>
               <div class="formula-row">
-                <span>1. Static Summer Draft (T):</span>
+                <span>1. Draft:</span>
                 <span id="formulaDraftVal">7.50 m</span>
               </div>
               <div class="formula-row">
-                <span>2. Gross UKC Safety Margin:</span>
+                <span>2. UKC margin:</span>
                 <span id="formulaUkcMarginVal">+ 1.13 m</span>
               </div>
               <div class="formula-row">
-                <span>3. Estimated Shallow Water Squat (Sq):</span>
+                <span>3. Squat (shallow water):</span>
                 <span id="formulaSquatVal">+ 0.60 m</span>
               </div>
               <div class="formula-row">
-                <span>4. CATZOC Bathymetric Uncertainty (Z):</span>
+                <span>4. Chart accuracy (CATZOC):</span>
                 <span id="formulaCatzocVal">+ 0.50 m</span>
               </div>
               <div class="formula-row">
-                <span>5. Height of Tide Deduction (H_tide):</span>
+                <span>5. Height of tide (taken off):</span>
                 <span id="formulaTideVal">&minus; 0.00 m</span>
               </div>
               <div class="formula-row formula-total">
-                <span>Required Minimum Safety Depth:</span>
+                <span>Safety depth:</span>
                 <span id="formulaResultVal">9.73 m (9.8 m)</span>
               </div>
             </div>
 
             <!-- Exact Assumptions Box -->
             <div style="background:var(--bg-panel-subtle); border:1px solid var(--border-color); border-radius:4px; padding:10px; font-size:11px; line-height:1.4; color:var(--text-secondary);">
-              <strong>Assumptions &amp; Formulation Notes:</strong>
+              <strong>Notes:</strong>
               <ul style="margin-left:16px; margin-top:4px;">
-                <li><em>Draft:</em> Measured at summer load water line (even keel, zero heel).</li>
-                <li><em>Squat Formulation:</em> Squat &approx; (Cb &times; V&sup2;) / 50 for confined waters (Cb &approx; 0.75, V = 12 kts &rarr; 0.60m).</li>
-                <li><em>CATZOC:</em> Zone of Confidence A1 survey specification ensures full bathymetric feature detection.</li>
-                <li><em>Tide Datum:</em> Conservative LAT baseline assumes zero tide window buffer.</li>
+                <li><em>Draft:</em> summer draft, ship upright and on even keel.</li>
+                <li><em>Squat:</em> about (Cb &times; V&sup2;) / 50 in confined water (Cb &approx; 0.75, V = 12 kn &rarr; 0.60 m).</li>
+                <li><em>CATZOC:</em> how accurate the chart's depths are. A1 is the best survey (&plusmn;0.5 m); B allows more error.</li>
+                <li><em>Tide:</em> 0 m means no tide is counted (depths at LAT), the safe choice.</li>
               </ul>
             </div>
           </div>
           <div class="modal-footer">
             <p class="ukc-locked-note" id="ukcLockedNote" hidden>Set by this exercise. You can read these values but not change them.</p>
             <button class="btn" id="ukcCancelBtn">Cancel</button>
-            <button class="btn btn-primary" id="ukcApplyBtn">Apply to Chart &amp; Scenario</button>
+            <button class="btn btn-primary" id="ukcApplyBtn">Apply</button>
           </div>
         </div>
       </div>
@@ -669,13 +669,13 @@
       <div class="modal-overlay" id="markerModal">
         <div class="modal-box" style="max-width:400px;">
           <div class="modal-header">
-            <div class="modal-title">Drop Navigational Marker</div>
+            <div class="modal-title">Place a nav marker</div>
             <button class="modal-close" id="markerCloseBtn">&times;</button>
           </div>
           <div class="modal-body">
-            <div style="font-size:12px; color:var(--text-secondary);">Select the tactical passage marker to drop at the clicked coordinate:</div>
+            <div style="font-size:12px; color:var(--text-secondary);">Choose what this marker shows on the chart:</div>
             <div style="display:flex; flex-direction:column; gap:6px;">
-              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Marker Type:</label>
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Marker:</label>
               <select id="markerTypeSelect" class="btn" style="text-align:left; padding:8px;">
                 <option value="NO-GO AREA">NO-GO AREA (Charted Hazard / Shoal Restriction)</option>
                 <option value="PRECAUTIONARY AREA">PRECAUTIONARY AREA (Traffic Convergence / Caution)</option>
@@ -690,13 +690,13 @@
               </select>
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
-              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Custom Label / Notes:</label>
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Label or note (optional):</label>
               <input type="text" id="markerLabelInput" class="input-pill" style="padding:8px;" placeholder="e.g. Call Harbour Control VHF Ch 12" />
             </div>
           </div>
           <div class="modal-footer">
             <button class="btn" id="markerCancelBtn">Cancel</button>
-            <button class="btn btn-primary" id="markerConfirmBtn">Place Marker</button>
+            <button class="btn btn-primary" id="markerConfirmBtn">Place marker</button>
           </div>
         </div>
       </div>
@@ -711,26 +711,26 @@
                 <line x1="12" y1="9" x2="12" y2="13"></line>
                 <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
-              <span>Designate No-Go Hazard Area</span>
+              <span>Name the no-go area</span>
             </div>
             <button class="modal-close" id="nogoCloseBtn">&times;</button>
           </div>
           <div class="modal-body">
             <div style="font-size:12px; color:var(--text-secondary);">
-              Polygon vertices recorded. Specify hazard title and navigational safety remarks:
+              Area drawn. Give it a name and say why ships must keep out.
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
-              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Hazard Area Name:</label>
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Name:</label>
               <input type="text" id="nogoNameInput" class="input-pill" style="padding:8px;" value="NO-GO HAZARD 1" />
             </div>
             <div style="display:flex; flex-direction:column; gap:6px;">
-              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Hazard Description / Reason:</label>
+              <label style="font-size:12px; font-weight:600; color:var(--text-primary);">Reason:</label>
               <input type="text" id="nogoDescInput" class="input-pill" style="padding:8px;" placeholder="e.g. Shallow coral pinnacle / Uncharted shoal / Foul ground" />
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn" id="nogoCancelBtn">Cancel Area</button>
-            <button class="btn btn-primary" id="nogoConfirmBtn" style="background-color:var(--danger); border-color:var(--danger);">Save No-Go Hazard</button>
+            <button class="btn" id="nogoCancelBtn">Cancel</button>
+            <button class="btn btn-primary" id="nogoConfirmBtn" style="background-color:var(--danger); border-color:var(--danger);">Save no-go area</button>
           </div>
         </div>
       </div>
@@ -745,7 +745,7 @@
                 <polyline points="2 17 12 22 22 17"></polyline>
                 <polyline points="2 12 12 17 22 12"></polyline>
               </svg>
-              <span>S-57 Chart Layers &amp; Object Inspector</span>
+              <span>Chart layers and objects</span>
             </div>
             <button class="modal-close" id="chartInspectorCloseBtn">&times;</button>
           </div>
@@ -754,32 +754,32 @@
 
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <span class="scenario-section-title">Chart Layers</span>
-                <button type="button" class="btn btn-sm" id="chartInspectorResetLayersBtn">Show All Layers</button>
+                <span class="scenario-section-title">Layers</span>
+                <button type="button" class="btn btn-sm" id="chartInspectorResetLayersBtn">Show all layers</button>
               </div>
               <div id="chartInspectorLayersList" class="inspector-layers-grid"></div>
             </div>
 
             <div style="border-top:1px solid var(--border-color); padding-top:10px;">
-              <div class="scenario-section-title" style="margin-bottom:6px;">Coordinate Inspection &amp; Jump</div>
+              <div class="scenario-section-title" style="margin-bottom:6px;">Go to a position</div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <input type="text" id="chartInspectorLatInput" class="form-input font-mono" style="flex:1; min-width:140px;" placeholder="Lat e.g. 36° 02.000' N" />
                 <input type="text" id="chartInspectorLonInput" class="form-input font-mono" style="flex:1; min-width:140px;" placeholder="Lon e.g. 005° 23.000' W" />
-                <button type="button" class="btn btn-primary btn-sm" id="chartInspectorCoordGoBtn">Inspect Coordinate</button>
+                <button type="button" class="btn btn-primary btn-sm" id="chartInspectorCoordGoBtn">Go</button>
               </div>
             </div>
 
             <div style="border-top:1px solid var(--border-color); padding-top:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-                <span class="scenario-section-title">Charted Objects &amp; Hazards (<span id="chartInspectorObjectCount">0</span>)</span>
-                <input type="text" id="chartInspectorSearch" class="form-input" style="width:210px; padding:4px 8px; font-size:11px;" placeholder="Search object, S-57 class, depth..." />
+                <span class="scenario-section-title">Chart objects (<span id="chartInspectorObjectCount">0</span>)</span>
+                <input type="text" id="chartInspectorSearch" class="form-input" style="width:210px; padding:4px 8px; font-size:11px;" placeholder="Search name, type or depth…" />
               </div>
               <div class="segmented-control" id="chartInspectorFilterControl" style="margin-bottom:8px; flex-wrap:wrap;">
                 <button type="button" class="active" data-cat="all">All</button>
                 <button type="button" data-cat="hazards">Wrecks &amp; Rocks</button>
                 <button type="button" data-cat="shoals">Depths &amp; Soundings</button>
-                <button type="button" data-cat="tss">TSS &amp; PRCARE</button>
-                <button type="button" data-cat="atons">AtoNs &amp; Refs</button>
+                <button type="button" data-cat="tss">Traffic lanes</button>
+                <button type="button" data-cat="atons">Lights &amp; buoys</button>
               </div>
               <div id="chartInspectorObjectsList" class="inspector-objects-list"></div>
             </div>
@@ -869,17 +869,17 @@
               </span>
               <p class="welcome-tagline">Plan the passage.<br />Keep the margins.<br />Submit on time.<small>Voyage planning trainer</small></p>
               <div class="welcome-brand-foot" id="welcomeBrandFoot">
-                <!-- Trainee / Instructor switch: Instructor opens Manage (PIN), Trainee goes back to sign-in -->
+                <!-- Trainee / Instructor switch: Instructor opens Manage (password), Trainee goes back to sign-in -->
                 <div class="welcome-mode" id="welcomeModeSwitch" role="radiogroup" aria-label="Who is using MIST">
                   <span class="welcome-mode-thumb" aria-hidden="true"></span>
                   <button type="button" role="radio" aria-checked="true" class="welcome-mode-opt" id="welcomeModeTrainee" title="Sign in and take an exercise">
                     <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Trainee
                   </button>
-                  <button type="button" role="radio" aria-checked="false" class="welcome-mode-opt" id="welcomeManageBtn" title="For instructors: results, trainees and scenarios (PIN required)">
+                  <button type="button" role="radio" aria-checked="false" class="welcome-mode-opt" id="welcomeManageBtn" title="For instructors: results, trainees and scenarios (password required)">
                     <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Instructor
                   </button>
                 </div>
-                <span class="welcome-mode-hint" id="welcomeModeHint">Instructors: results, trainees and scenarios (PIN)</span>
+                <span class="welcome-mode-hint" id="welcomeModeHint">Instructors: results, trainees and scenarios (password)</span>
               </div>
             </div>
 
@@ -897,16 +897,11 @@
                 <h2 class="welcome-label" id="welcomeUserTitle">Choose user</h2>
                 <!-- Two clear choices, the PC never guesses: "Choose user" (a user that exists)
                      or "New trainee" (register: name + Student ID). -->
+                <!-- December 11 layout: one box, then the "Add new trainee" link (no names are listed) -->
                 <div class="welcome-signin" id="welcomeSigninPanel">
-                  <p class="welcome-help welcome-lead">Used MIST before? Enter your Student ID.</p>
-                  <label class="welcome-sublabel" for="welcomeIdInput">Student ID</label>
-                  <input type="text" id="welcomeIdInput" class="form-input welcome-input font-mono" autocomplete="off" spellcheck="false" placeholder="e.g. MAR-2026-0142" aria-describedby="welcomeIdHelp" />
-                  <span class="welcome-help" id="welcomeIdHelp">The Student ID your school gave you.</span>
-                  <div class="welcome-or" aria-hidden="true"><span>or</span></div>
-                  <div class="welcome-switch-row">
-                    <span>New to MIST?</span>
-                    <button type="button" class="btn welcome-switch-btn" id="welcomeToCreateBtn">Register</button>
-                  </div>
+                  <p class="welcome-help" id="welcomeIdHelp">Type your Student ID, or add yourself as a new trainee.</p>
+                  <input type="text" id="welcomeIdInput" class="form-input welcome-input" autocomplete="off" spellcheck="false" placeholder="Student ID" aria-label="Student ID" aria-describedby="welcomeIdHelp" />
+                  <button type="button" class="welcome-newuser" id="welcomeToCreateBtn">Add new trainee</button>
                 </div>
                 <div class="welcome-signin" id="welcomeCreatePanel" hidden>
                   <p class="welcome-help welcome-lead">First time using MIST? Enter your details. You only do this once.</p>
@@ -950,26 +945,15 @@
                 <h2 class="welcome-title">Manage</h2>
                 <span class="create-for">Instructor</span>
               </div>
-              <!-- Instructor PIN: set once on this computer, asked every time Manage is opened -->
+              <!-- Instructor password: the same on every PC (set with npm run set-instructor-password), asked every time Manage is opened -->
               <form id="managePinGate" class="manage-pin" autocomplete="off" novalidate>
                 <svg class="manage-pin-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                <p class="manage-pin-title" id="managePinTitle">Enter the instructor PIN</p>
-                <p class="manage-pin-hint" id="managePinHint">Results, retries and trainee records are for instructors only.</p>
-                <input type="text" id="managePinRecovery" class="form-input welcome-input manage-pin-input manage-pin-code" autocomplete="off" spellcheck="false" maxlength="20" placeholder="Recovery code (XXXX-XXXX-XXXX)" aria-label="Recovery code" hidden />
-                <input type="password" id="managePinInput" class="form-input welcome-input manage-pin-input" inputmode="numeric" maxlength="12" placeholder="PIN" aria-label="Instructor PIN" />
-                <input type="password" id="managePinConfirm" class="form-input welcome-input manage-pin-input" inputmode="numeric" maxlength="12" placeholder="Type the PIN again" aria-label="Type the PIN again" hidden />
+                <p class="manage-pin-title" id="managePinTitle">Enter the instructor password</p>
+                <p class="manage-pin-hint" id="managePinHint">Results, retries, trainee records, scenarios and the Library are for instructors only.</p>
+                <input type="password" id="managePinInput" class="form-input welcome-input manage-pin-input" autocomplete="off" maxlength="128" placeholder="Password" aria-label="Instructor password" />
                 <div class="welcome-error" id="managePinError" role="alert" hidden></div>
                 <button type="submit" class="btn btn-primary" id="managePinBtn">Unlock</button>
-                <button type="button" class="link-btn manage-pin-forgot" id="managePinForgotBtn">Forgot PIN?</button>
               </form>
-              <!-- Shown once after a PIN is saved: the only way to reset a forgotten PIN -->
-              <div id="managePinCodePanel" class="manage-pin" hidden>
-                <svg class="manage-pin-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-                <p class="manage-pin-title">Write down your recovery code</p>
-                <p class="manage-pin-hint">If you forget the PIN, this code sets a new one. It is shown only now. Keep it away from trainees.</p>
-                <output id="managePinCode" class="manage-pin-codebox font-mono"></output>
-                <button type="button" class="btn btn-primary" id="managePinCodeDoneBtn">I wrote it down</button>
-              </div>
               <div id="manageContent" class="manage-content" hidden>
               <div class="manage-tabs" role="tablist" aria-label="What to manage">
                 <button type="button" role="tab" class="manage-tab" data-tab="results" aria-selected="true">Results <span class="manage-count" id="manageResultCount"></span></button>
@@ -989,7 +973,7 @@
                 <button type="button" class="btn manage-import-btn" id="manageImportBtn" title="Add the results saved on another PC: choose the mist.db file from that PC's MIST data folder">Import from another PC…</button>
                 <input type="file" id="manageImportFile" accept=".db" hidden />
                 <button type="button" class="btn btn-primary manage-import-btn" id="manageCreateBtn" hidden>+ Create scenario</button>
-                <button type="button" class="btn manage-import-btn" id="manageLibraryBtn" title="Scenarios, rubrics, charts, trash and backups saved on this PC">JSON Library</button>
+                <button type="button" class="btn manage-import-btn" id="manageLibraryBtn" title="Scenarios, rubrics, charts, trash and backups saved on this PC">Library</button>
               </div>
               <ul id="manageList" class="welcome-list manage-list" aria-live="polite"></ul>
               <p class="manage-note" id="manageNote"></p>
@@ -1111,13 +1095,13 @@
                 <div class="create-label">Review</div>
                 <dl class="create-review" id="createReview"></dl>
                 <div class="create-template-row">
-                  <button type="button" class="link-btn" id="downloadTemplateScenarioBtn" title="Download the ESTI-MAR 0065 scenario as a .json template">
+                  <button type="button" class="link-btn" id="downloadTemplateScenarioBtn" title="Download an example scenario file (ESTI-MAR 0065) to copy from">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  Download a template scenario (.json)
+                  Download an example scenario file
                 </button>
                 </div>
               </section>
@@ -1152,7 +1136,7 @@
                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
                 <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
               </svg>
-              <span>JSON Library &amp; Backups</span>
+              <span>Library and backups</span>
             </div>
             <button class="modal-close" id="libraryCloseBtn">&times;</button>
           </div>
@@ -1170,13 +1154,13 @@
             <!-- Instructor: chart used in this session (moved here from the student Assessment tab) -->
             <details class="advanced-chart-details">
               <summary class="advanced-chart-summary">
-                <span>Chart for this session</span>
-                <span class="advanced-chart-meta"><span id="scenChartSourceName">Base Chart: Marinduque / Tayabas Bay</span> <span id="scenChartFeatureCount" class="font-mono">(0 features)</span></span>
+                <span>Chart on screen now</span>
+                <span class="advanced-chart-meta"><span id="scenChartSourceName">Base Chart: Marinduque / Tayabas Bay</span> <span id="scenChartFeatureCount" class="font-mono">(0 chart objects)</span></span>
               </summary>
               <div class="advanced-chart-body">
-                <p class="assess-note" style="margin:0;">Scenarios normally include their chart. Load a separate GeoJSON chart here only to replace the chart used in this session.</p>
+                <p class="assess-note" style="margin:0;">Each scenario comes with its own chart. Upload a chart here only to replace the chart on screen now.</p>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm" id="scenImportChartBtn" title="Upload a separate S-57-derived GeoJSON chart file">
+                  <button type="button" class="btn btn-sm" id="scenImportChartBtn" title="A chart file (.geojson) made from an S-57 ENC">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                       <polyline points="17 8 12 3 7 8"></polyline>
@@ -1184,7 +1168,7 @@
                     </svg>
                     <span>Upload chart (.geojson)</span>
                   </button>
-                  <button type="button" class="btn btn-sm" id="scenClearChartBtn" style="display:none;" title="Revert to the default Marinduque / Tayabas Bay base chart">
+                  <button type="button" class="btn btn-sm" id="scenClearChartBtn" style="display:none;" title="Go back to the Marinduque / Tayabas Bay chart">
                     Reset base chart
                   </button>
                   <input type="file" id="chartFileInput" accept=".json,.geojson" style="display:none;" />
@@ -1194,7 +1178,7 @@
             <input type="file" id="libraryFileInput" accept=".json" style="display:none;" />
           </div>
           <div class="modal-footer">
-            <span style="flex:1; font-size:10.5px; color:var(--text-muted);">Library files live in <span class="font-mono">data/library/</span> on the computer running MIST.</span>
+            <span style="flex:1; font-size:10.5px; color:var(--text-muted);">Library files are kept in the MIST data folder (<span class="font-mono">data/library</span>).</span>
             <button type="button" class="btn btn-primary" id="libraryDoneBtn">Close</button>
           </div>
         </div>
@@ -1210,30 +1194,30 @@
                 <line x1="12" y1="9" x2="12" y2="13"></line>
                 <line x1="12" y1="17" x2="12.01" y2="17"></line>
               </svg>
-              <span>Confirm Passage Plan Submission</span>
+              <span>Submit your route?</span>
             </div>
             <button class="modal-close" id="submitConfirmCloseBtn">&times;</button>
           </div>
           <div class="modal-body" style="gap:12px;">
             <div style="font-size:12px; color:var(--text-primary); line-height:1.5;">
-              Submitting will execute the <strong>9-Point Turf.js Spatial Assessment Engine</strong> and generate your Practical Assessment Results.
+              After you submit, your route is <strong>locked</strong> and checked. You can't change it, and your instructor reviews the result.
             </div>
 
             <div style="background:var(--bg-panel-subtle); border:1px solid var(--border-color); border-radius:6px; padding:10px; display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:11px;">
-              <div>Plotted Waypoints: <strong id="submitConfirmWpCount">0</strong></div>
-              <div>Total Distance: <strong id="submitConfirmDist">0.00 NM</strong></div>
-              <div>Estimated Transit Time: <strong id="submitConfirmTime">00h 00m</strong></div>
-              <div>Safety Alerts: <strong id="submitConfirmAlerts">0 detected</strong></div>
+              <div>Waypoints: <strong id="submitConfirmWpCount">0</strong></div>
+              <div>Distance: <strong id="submitConfirmDist">0.00 NM</strong></div>
+              <div>Time on passage: <strong id="submitConfirmTime">00h 00m</strong></div>
+              <div>Route check: <strong id="submitConfirmAlerts">0 dangers</strong></div>
             </div>
 
             <div style="font-size:11px; color:var(--text-muted);">
-              Confirm your planned route satisfies bathymetric safety depth, clears charted wrecks/rocks, conforms with COLREGs Rule 10, and reports at mandatory gates.
+              Before you submit, check that your route stays deeper than your safety depth, keeps clear of rocks and wrecks, follows the traffic lanes (COLREGs Rule 10) and passes every required waypoint.
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn" id="submitConfirmCancelBtn">Return to Planning</button>
+            <button class="btn" id="submitConfirmCancelBtn">Keep planning</button>
             <button class="btn btn-primary" id="submitConfirmExecuteBtn" style="background-color:var(--accent); border-color:var(--accent);">
-              Confirm &amp; Evaluate
+              Submit and lock
             </button>
           </div>
         </div>
@@ -1248,7 +1232,7 @@
                 <circle cx="12" cy="8" r="7"></circle>
                 <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
               </svg>
-              <span>Practical Assessment Results &amp; Spatial Debrief</span>
+              <span>Results and debrief</span>
             </div>
             <button class="modal-close" id="assessmentCloseBtn">&times;</button>
           </div>
@@ -1262,19 +1246,19 @@
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
-                  9-Point Spatial Hydrographic Validation Matrix
+                  Route safety checks
                 </span>
-                <span style="font-size:10px; font-family:var(--font-mono); color:var(--text-muted);" id="matrixPassedRatio">9 Checks Evaluated</span>
+                <span style="font-size:10px; font-family:var(--font-mono); color:var(--text-muted);" id="matrixPassedRatio">9 checks</span>
               </div>
               <div style="overflow-x:auto;">
                 <table class="check-matrix-table" id="assessmentMatrixTable">
                   <thead>
                     <tr>
                       <th style="width:24px; text-align:center;">#</th>
-                      <th style="width:200px;">Validation Check</th>
+                      <th style="width:200px;">Check</th>
                       <th style="width:80px; text-align:center;">Status</th>
-                      <th style="width:65px; text-align:center;">Findings</th>
-                      <th>Hydrographic Observation / Standard</th>
+                      <th style="width:65px; text-align:center;">Found</th>
+                      <th>Result</th>
                     </tr>
                   </thead>
                   <tbody id="assessmentMatrixTbody">
@@ -1293,7 +1277,7 @@
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
-                  Itemized Spatial Findings &amp; Hazard Details
+                  What was found on the route
                 </span>
                 <span style="font-size:10px; color:var(--text-muted);" id="assessmentFindingsCountLabel">0 findings</span>
               </div>
@@ -1306,69 +1290,69 @@
             <div class="rubric-box">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
-                  <div style="font-size:11px; font-weight:700; color:var(--text-primary);" id="rubricStatusTitle">Instructor Grading Rubric</div>
-                  <div style="font-size:10px; color:var(--text-muted);" id="rubricStatusSubtitle">No rubric loaded — displaying objective spatial findings without invented grade.</div>
+                  <div style="font-size:11px; font-weight:700; color:var(--text-primary);" id="rubricStatusTitle">Rubric (marking)</div>
+                  <div style="font-size:10px; color:var(--text-muted);" id="rubricStatusSubtitle">No rubric: only the safety checks are shown, without a score.</div>
                 </div>
                 <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                  <button class="btn btn-sm" id="loadDefaultRubricBtn" title="Apply standard STCW Model Course 1.27 100-point rubric">
-                    Apply STCW Rubric
+                  <button class="btn btn-sm" id="loadDefaultRubricBtn" title="Score with the standard STCW Model Course 1.27 rubric (100 points)">
+                    Use STCW rubric
                   </button>
-                  <button class="btn btn-sm" id="importRubricBtn" title="Load custom Instructor Rubric JSON file">
-                    Import Rubric (.json)
+                  <button class="btn btn-sm" id="importRubricBtn" title="Score with a rubric file from your computer">
+                    Load rubric file…
                   </button>
-                  <button class="btn btn-sm" id="unloadRubricBtn" style="display:none;" title="Unload rubric and view raw findings">
-                    Unload Rubric
+                  <button class="btn btn-sm" id="unloadRubricBtn" style="display:none;" title="Remove the rubric and show the safety checks only">
+                    Remove rubric
                   </button>
-                  <button class="btn btn-sm" id="exportRubricBtn" style="display:none;" title="Export current rubric as JSON">
-                    Export Rubric
+                  <button class="btn btn-sm" id="exportRubricBtn" style="display:none;" title="Save this rubric as a file">
+                    Save rubric file
                   </button>
                 </div>
               </div>
               <input type="file" id="rubricFileInput" accept=".json" style="display:none;" />
             </div>
 
-            <!-- Exercise Debriefing Acknowledgment -->
+            <!-- Debrief sign-off -->
             <div class="rubric-box" id="debriefAcknowledgmentSection" style="background:var(--bg-panel-subtle);">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                 <span style="font-size:11px; font-weight:700; color:var(--text-primary); text-transform:uppercase; letter-spacing:0.04em;">
-                  Exercise Debriefing Acknowledgment
+                  Debrief sign-off
                 </span>
                 <span id="debriefAckStatus" style="font-size:10px; font-family:var(--font-mono); color:var(--text-muted); font-weight:700;">
-                  PENDING ACKNOWLEDGMENT
+                  Not signed off yet
                 </span>
               </div>
               <div class="form-grid" style="margin-bottom:8px;">
                 <div class="form-field">
-                  <label>Trainee / Candidate Name:</label>
-                  <input type="text" id="debriefTraineeInput" class="form-input" placeholder="e.g. Cdt. / 2/O Candidate Name" />
+                  <label>Trainee name:</label>
+                  <input type="text" id="debriefTraineeInput" class="form-input" placeholder="e.g. Cdt. Juan Dela Cruz" />
                 </div>
                 <div class="form-field">
-                  <label>Assessor / Instructor Name:</label>
-                  <input type="text" id="debriefAssessorInput" class="form-input" placeholder="e.g. Capt. Instructor Name" />
+                  <label>Instructor name:</label>
+                  <input type="text" id="debriefAssessorInput" class="form-input" placeholder="e.g. Capt. Maria Santos" />
                 </div>
                 <div class="form-field" style="grid-column:span 2;">
-                  <label>Debriefing Remarks &amp; Corrective Notes:</label>
-                  <textarea id="debriefNotesInput" class="form-input" rows="2" style="resize:vertical;" placeholder="Summarize chart appraisal strengths, TSS alignment observations, and remedial guidance..."></textarea>
+                  <label>Debrief notes:</label>
+                  <textarea id="debriefNotesInput" class="form-input" rows="2" style="resize:vertical;" placeholder="What went well, what to improve, what to practise next…"></textarea>
                 </div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <label style="display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary); cursor:pointer;">
                   <input type="checkbox" id="debriefAckCheckbox" />
-                  <span>Trainee &amp; Assessor acknowledge the practical assessment outcome and chart-planning debriefing.</span>
+                  <span>The trainee and instructor have gone through the result and the debrief together.</span>
                 </label>
-                <button type="button" class="btn btn-sm btn-primary" id="debriefSaveBtn">Record Acknowledgment</button>
+                <button type="button" class="btn btn-sm btn-primary" id="debriefSaveBtn">Save sign-off</button>
               </div>
             </div>
           </div>
           <div class="modal-footer" style="justify-content:space-between;">
             <div style="display:flex; gap:6px;">
-              <button class="btn" id="assessmentReturnBtn" title="Close results and return to chart planning workspace">
-                Return to Workspace
+              <button class="btn" id="assessmentReturnBtn" title="Close the results">
+                Close
               </button>
             </div>
             <div style="display:flex; gap:6px;">
               <button class="btn" id="assessmentExportCsvBtn" title="Waypoint table as CSV, opens in Excel">Export .CSV</button>
-              <button class="btn btn-primary" id="assessmentPrintBtn">View Printable Report (PDF)</button>
+              <button class="btn btn-primary" id="assessmentPrintBtn">Passage plan (PDF)</button>
             </div>
           </div>
         </div>
@@ -1468,7 +1452,7 @@
               </div>
             </div>
 
-            <!-- Assessment Score & Exercise Debriefing Acknowledgment (when recorded) -->
+            <!-- Assessment Score & Debrief sign-off (when recorded) -->
             <div id="reportDebriefBlock" style="display:none; margin-bottom:20px; font-size:11px; line-height:1.5; background:#f8fafc; border:1px solid #94a3b8; padding:10px 12px; border-radius:4px;">
             </div>
 

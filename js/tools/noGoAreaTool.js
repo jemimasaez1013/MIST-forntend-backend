@@ -33,7 +33,7 @@ export function setNoGoToolCallbacks(callbacks = {}) {
 }
 
 export function activateNoGoTool(map) {
-  if (!ensureRouteEditable('draw No-Go areas')) {
+  if (!ensureRouteEditable('draw no-go areas')) {
     if (typeof noGoToolCallbacks.resetToSelectTool === 'function') {
       noGoToolCallbacks.resetToSelectTool();
     }
@@ -60,7 +60,7 @@ export function handleNoGoClick(coord, clickPoint = null) {
       return;
     }
   }
-  if (!ensureRouteEditable('draw No-Go areas')) return;
+  if (!ensureRouteEditable('draw no-go areas')) return;
   if (verts.length > 0) {
     const prev = verts[verts.length - 1];
     if (map && clickPoint) {
@@ -74,7 +74,7 @@ export function handleNoGoClick(coord, clickPoint = null) {
   }
   State.currentNoGoVertices.push(coord);
   renderInProgressNoGo(State.currentNoGoVertices);
-  showToast(`Vertex ${State.currentNoGoVertices.length} added. Double-click or press Enter to close.`, 'info', 1800);
+  showToast(`Corner ${State.currentNoGoVertices.length} placed. Double-click or press Enter to finish the area.`, 'info', 1800);
 }
 
 export function handleNoGoMouseMove(coord) {
@@ -83,7 +83,7 @@ export function handleNoGoMouseMove(coord) {
 }
 
 export function finishNoGoArea() {
-  if (!ensureRouteEditable('create No-Go areas')) return;
+  if (!ensureRouteEditable('create no-go areas')) return;
   const deduped = [];
   State.currentNoGoVertices.forEach((v) => {
     const prev = deduped[deduped.length - 1];
@@ -92,7 +92,7 @@ export function finishNoGoArea() {
     }
   });
   if (deduped.length < 3) {
-    showToast('A No-Go hazard area requires at least 3 distinct vertices', 'warning');
+    showToast('A no-go area needs at least 3 corners.', 'warning');
     State.currentNoGoVertices = [];
     renderNoGoAreas();
     return;
@@ -109,7 +109,7 @@ export function finishNoGoArea() {
 }
 
 export function confirmSaveNoGo() {
-  if (!ensureRouteEditable('save No-Go areas')) return;
+  if (!ensureRouteEditable('save no-go areas')) return;
   if (!State.pendingNoGoVertices || State.pendingNoGoVertices.length < 3) return;
 
   pushUndoSnapshot();
@@ -142,7 +142,7 @@ export function confirmSaveNoGo() {
   if (typeof noGoToolCallbacks.resetToSelectTool === 'function') {
     noGoToolCallbacks.resetToSelectTool();
   }
-  showToast(`Created restricted No-Go Area: "${name}"`, 'danger');
+  showToast(`No-go area saved: "${name}"`, 'danger');
 
   if (State.waypoints.length >= 2 && typeof noGoToolCallbacks.triggerSafetyCheck === 'function') {
     noGoToolCallbacks.triggerSafetyCheck(false);
@@ -161,12 +161,12 @@ export function cancelNoGoArea() {
 }
 
 export function deleteNoGoArea(id) {
-  if (!ensureRouteEditable('delete No-Go areas')) return false;
+  if (!ensureRouteEditable('delete no-go areas')) return false;
   pushUndoSnapshot();
   State.noGoAreas = State.noGoAreas.filter(ng => ng.id !== id);
   renderNoGoAreas();
   saveActiveSession(State);
-  showToast('No-Go hazard area deleted', 'info');
+  showToast('No-go area deleted.', 'info');
   if (State.waypoints.length >= 2 && typeof noGoToolCallbacks.triggerSafetyCheck === 'function') {
     noGoToolCallbacks.triggerSafetyCheck(false);
   }

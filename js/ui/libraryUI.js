@@ -1,6 +1,6 @@
 /**
  * js/ui/libraryUI.js
- * "JSON Library & Backups" modal (#libraryModal).
+ * "Library and backups" modal (#libraryModal).
  *   Scenarios / Rubrics / Charts: list, upload, load into MIST, replace (update), download,
  *   save the current one, delete (to trash).
  *   Trash: restore deleted items.
@@ -13,6 +13,14 @@ import { downloadTextFileUI } from "./assessmentUI.js";
 import { LIBRARY_KIND_LABELS, LIBRARY_MAX_BYTES } from "../libraryValidation.js";
 
 const TABS = ["scenarios", "rubrics", "charts", "trash", "backups"];
+
+// Attempt status as instructors read it in Backups
+const STATUS_LABEL = {
+  idle: "Not started",
+  in_progress: "In progress",
+  submitted: "Submitted",
+  expired_submitted: "Submitted (time up)",
+};
 
 let activeTab = "scenarios";
 let callbacks = {};
@@ -119,7 +127,7 @@ function renderToolbar() {
     return;
   }
   const label = LIBRARY_KIND_LABELS[activeTab];
-  const uploadLabel = activeTab === "charts" ? "Upload chart (.geojson or ENC .000 / .zip)" : `Upload ${label} (.json)`;
+  const uploadLabel = activeTab === "charts" ? "Upload chart (ENC .000 / .zip or .geojson)" : `Upload ${label.toLowerCase()} file`;
   const uploadTitle = activeTab === "charts"
     ? "A GeoJSON chart, or an official S-57 ENC: the .000 cell or the .zip as downloaded (e.g. free NOAA ENCs from charts.noaa.gov)"
     : "";
@@ -140,7 +148,7 @@ function rowHtml(item, { trash = false } = {}) {
   const actions = trash
     ? `<button type="button" class="btn btn-sm" data-lib-action="restore" data-trash-id="${escapeHtml(item.trashId)}">Restore</button>`
     : `${item.valid ? `<button type="button" class="btn btn-primary btn-sm" data-lib-action="load" data-id="${escapeHtml(item.id)}">Load</button>` : ""}
-       <button type="button" class="btn btn-sm" data-lib-action="replace" data-id="${escapeHtml(item.id)}" title="Replace this item with a new .json file (the old version is kept in data/library/.versions)">Update</button>
+       <button type="button" class="btn btn-sm" data-lib-action="replace" data-id="${escapeHtml(item.id)}" title="Replace it with a new file. The old version is kept.">Replace</button>
        <button type="button" class="btn btn-sm" data-lib-action="download" data-id="${escapeHtml(item.id)}">Download</button>
        <button type="button" class="btn btn-sm" style="color:var(--danger);" data-lib-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>`;
   return `
@@ -166,7 +174,7 @@ async function renderList() {
     list.innerHTML = items.length
       ? items.map((it) => rowHtml(it, { trash: activeTab === "trash" })).join("")
       : `<div class="library-empty">${
-          activeTab === "trash" ? "Trash is empty." : `No ${escapeHtml(activeTab)} yet. Upload a .json file to add one.`
+          activeTab === "trash" ? "Trash is empty." : `No ${escapeHtml(activeTab)} yet. Upload a file to add one.`
         }</div>`;
   } catch (err) {
     list.innerHTML = `<div class="library-empty" style="color:var(--danger);">${escapeHtml(err.message)}</div>`;
@@ -195,7 +203,7 @@ async function renderBackups() {
       <tr>
         <td class="font-mono">${escapeHtml(it.scenarioId)}</td>
         <td>${escapeHtml(it.traineeName || "—")}${it.studentId ? ` <span class="font-mono" style="color:var(--text-muted);">(${escapeHtml(it.studentId)})</span>` : ""}</td>
-        <td>${escapeHtml(it.status)}</td>
+        <td>${escapeHtml(STATUS_LABEL[it.status] || it.status)}</td>
         <td class="font-mono">${escapeHtml(fmtDate(it.savedAtMs))}</td>
         <td><button type="button" class="btn btn-sm" data-lib-action="download-backup" data-key="${escapeHtml(it.key)}">Download</button></td>
       </tr>`
@@ -204,33 +212,33 @@ async function renderBackups() {
 
   list.innerHTML = `
     <div class="library-backup-card">
-      <div class="scenario-section-title">This browser (IndexedDB)</div>
+      <div class="scenario-section-title">Attempts saved on this PC</div>
       <div style="font-size:11px; color:var(--text-secondary);">
-        ${local ? `${escapeHtml(String(local.records))} saved session(s) · storage: <strong>${escapeHtml(local.mode)}</strong>${
+        ${local ? `${escapeHtml(String(local.records))} saved attempt(s)${local.mode === "IndexedDB" ? "" : ` · <strong>${escapeHtml(local.mode)}</strong>`}${
           local.note ? ` · ${escapeHtml(local.note)}` : ""
         }` : "Unavailable"}
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center;">
-        <button type="button" class="btn btn-primary btn-sm" data-lib-action="export-sessions">Export all sessions (.json)</button>
-        <button type="button" class="btn btn-sm" data-lib-action="import-sessions">Import sessions from .json</button>
+        <button type="button" class="btn btn-primary btn-sm" data-lib-action="export-sessions">Save all attempts to a file</button>
+        <button type="button" class="btn btn-sm" data-lib-action="import-sessions">Load attempts from a file</button>
         <label style="font-size:10.5px; color:var(--text-secondary); display:flex; gap:4px; align-items:center;">
-          <input type="checkbox" id="libraryImportOverwrite" /> replace unsubmitted local attempts
+          <input type="checkbox" id="libraryImportOverwrite" /> also replace unfinished attempts on this PC
         </label>
       </div>
     </div>
     <div class="library-backup-card">
-      <div class="scenario-section-title">Server backup (SQLite · data/mist.db)</div>
+      <div class="scenario-section-title">Backup copy (data/mist.db)</div>
       <div style="font-size:11px; color:var(--text-secondary);">
         ${
           serverError
             ? `<span style="color:var(--danger);">${escapeHtml(serverError)}</span>`
             : server?.enabled
-              ? `${escapeHtml(String(server.sessions))} session(s), ${escapeHtml(String(server.historyEntries))} history entries`
-              : `<span style="color:var(--warning);">Disabled: ${escapeHtml(server?.reason || "unknown")}</span>`
+              ? `${escapeHtml(String(server.sessions))} attempt(s), ${escapeHtml(String(server.historyEntries))} earlier version(s) kept`
+              : `<span style="color:var(--warning);">Backup is off: ${escapeHtml(server?.reason || "unknown reason")}</span>`
         }
         ${
           bridge
-            ? ` · last sent: ${escapeHtml(fmtDate(bridge.lastSavedAtMs))}${bridge.pendingCount ? ` · ${escapeHtml(String(bridge.pendingCount))} waiting` : ""}${
+            ? ` · last backup: ${escapeHtml(fmtDate(bridge.lastSavedAtMs))}${bridge.pendingCount ? ` · ${escapeHtml(String(bridge.pendingCount))} waiting` : ""}${
                 bridge.lastError ? ` · <span style="color:var(--warning);">${escapeHtml(bridge.lastError)}</span>` : ""
               }`
             : ""
@@ -240,11 +248,11 @@ async function renderBackups() {
         rows
           ? `<div style="overflow:auto; max-height:220px; margin-top:8px;">
               <table class="library-table">
-                <thead><tr><th>Scenario</th><th>Trainee</th><th>Status</th><th>Saved</th><th></th></tr></thead>
+                <thead><tr><th>Exercise</th><th>Trainee</th><th>Status</th><th>Saved</th><th></th></tr></thead>
                 <tbody>${rows}</tbody>
               </table>
             </div>`
-          : serverError ? "" : `<div class="library-empty">No server backups yet. They appear after the first autosave.</div>`
+          : serverError ? "" : `<div class="library-empty">No backups yet. They appear after a trainee starts an exercise.</div>`
       }
     </div>`;
 }
@@ -297,7 +305,7 @@ async function importEncCharts(file, replaceId) {
       `${n("UWTROC") + n("WRECKS") + n("OBSTRN")} dangers, ${n("TSSLPT")} traffic lanes`
     );
   }
-  setStatus(`Imported ${added.join("; ")}. Base edition only: NOAA update files are not applied. For training, not navigation.`, "success");
+  setStatus(`Added ${added.join("; ")}. Base edition only (NOAA updates not applied). For training, not navigation.`, "success");
   toast(results.length === 1 ? `Added ENC chart "${results[0].chart.name}" to the library.` : `Added ${results.length} ENC charts to the library.`, "success");
 }
 
@@ -318,7 +326,7 @@ async function handleFileChosen(file) {
       const res = callbacks.importSessionBackup?.(content, { overwriteInProgress: overwrite });
       if (res) {
         setStatus(
-          `Imported ${res.imported} session(s)${res.skipped.length ? `, skipped ${res.skipped.length} (${[...new Set(res.skipped.map((s) => s.reason))].join(", ")})` : ""}.`,
+          `Loaded ${res.imported} attempt(s)${res.skipped.length ? `. ${res.skipped.length} skipped (already here, newer here, or not a valid MIST attempt)` : ""}.`,
           res.imported ? "success" : "error"
         );
       }
@@ -381,7 +389,7 @@ async function handleAction(btn) {
         break;
       }
       case "delete": {
-        if (!window.confirm("Move this item to the library trash? You can restore it from the Trash tab.")) return;
+        if (!window.confirm("Move this to the Trash? You can restore it from the Trash tab.")) return;
         const res = await libraryApi.remove(kind, id);
         toast(`Moved "${res.title}" to trash.`, "info");
         await renderList();
@@ -398,7 +406,7 @@ async function handleAction(btn) {
         if (!doc) return;
         const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
         downloadTextFileUI(JSON.stringify(doc, null, 2), "application/json", `mist-sessions-backup-${stamp}.json`);
-        setStatus(`Exported ${doc.records.length} session(s).`, "success");
+        setStatus(`Saved ${doc.records.length} attempt(s) to a file.`, "success");
         break;
       }
       case "import-sessions":
@@ -426,7 +434,7 @@ async function handleAction(btn) {
 // ---------------------------------------------------------------------------
 
 /**
- * Instructors only: refused unless callbacks.canOpen() says the instructor PIN was entered (rubrics are
+ * Instructors only: refused unless callbacks.canOpen() says the instructor password was entered (rubrics are
  * answer keys and Backups holds every trainee's attempts). `aboveWelcome` stacks it over the welcome
  * screen, where Manage opens it.
  */
@@ -454,7 +462,7 @@ export function isLibraryOpen() {
 
 /**
  * @param {object} cbs
- *   canOpen() -> boolean                      instructor PIN entered (the library is instructor-only)
+ *   canOpen() -> boolean                      instructor password entered (the library is instructor-only)
  *   onClose()                                 the modal was closed
  *   onLoad(kind, content, title) -> boolean   apply an item to the app
  *   getCurrent(kind) -> { content, fileName } | { reason }
