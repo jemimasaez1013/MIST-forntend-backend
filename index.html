@@ -943,6 +943,12 @@
                 <button type="button" class="link-btn" id="manageBackBtn">&larr; Back</button>
                 <h2 class="welcome-title">Manage</h2>
                 <span class="create-for">Instructor</span>
+                <!-- tabs sit on the same line as the title (shown once Manage is unlocked) -->
+                <div class="manage-tabs" role="tablist" aria-label="What to manage">
+                  <button type="button" role="tab" class="manage-tab" data-tab="results" aria-selected="true">Results <span class="manage-count" id="manageResultCount"></span></button>
+                  <button type="button" role="tab" class="manage-tab" data-tab="trainees" aria-selected="false">Trainees <span class="manage-count" id="manageTraineeCount"></span></button>
+                  <button type="button" role="tab" class="manage-tab" data-tab="scenarios" aria-selected="false">Scenarios <span class="manage-count" id="manageScenarioCount"></span></button>
+                </div>
               </div>
               <!-- Instructor password: the same on every PC (set with npm run set-instructor-password), asked every time Manage is opened -->
               <form id="managePinGate" class="manage-pin" autocomplete="off" novalidate>
@@ -954,11 +960,6 @@
                 <button type="submit" class="btn btn-primary" id="managePinBtn">Unlock</button>
               </form>
               <div id="manageContent" class="manage-content" hidden>
-              <div class="manage-tabs" role="tablist" aria-label="What to manage">
-                <button type="button" role="tab" class="manage-tab" data-tab="results" aria-selected="true">Results <span class="manage-count" id="manageResultCount"></span></button>
-                <button type="button" role="tab" class="manage-tab" data-tab="trainees" aria-selected="false">Trainees <span class="manage-count" id="manageTraineeCount"></span></button>
-                <button type="button" role="tab" class="manage-tab" data-tab="scenarios" aria-selected="false">Scenarios <span class="manage-count" id="manageScenarioCount"></span></button>
-              </div>
               <div class="manage-tools">
                 <input type="search" id="manageSearch" class="form-input welcome-input" autocomplete="off" placeholder="Search…" aria-controls="manageList" />
                 <select id="manageStatusFilter" class="form-input manage-filter" aria-label="Which results to show">

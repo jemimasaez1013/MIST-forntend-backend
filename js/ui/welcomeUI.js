@@ -273,11 +273,23 @@ function fmtDateTime(ms) {
 
 // Status pill text and colour for an attempt in the Results table
 const RESULT_STATUS = {
-  passed: { cls: "is-pass", text: (r) => `${r.scoreText} · Passed` },
-  failed: { cls: "is-fail", text: (r) => `${r.scoreText} · Not yet competent` },
-  running: { cls: "is-running", text: (r) => (r.minutesLeft ? `In progress · ${r.minutesLeft} min` : "In progress") },
-  timeup: { cls: "is-timeup", text: () => "Time up · not submitted" },
+  passed: { cls: "is-pass", text: (r) => `${r.scoreText} · Passed`, result: () => "Passed" },
+  failed: { cls: "is-fail", text: (r) => `${r.scoreText} · Not yet competent`, result: () => "Not yet competent" },
+  running: { cls: "is-running", text: (r) => (r.minutesLeft ? `In progress · ${r.minutesLeft} min` : "In progress"),
+    result: (r) => (r.minutesLeft ? `In progress, ${r.minutesLeft} min left` : "In progress") },
+  timeup: { cls: "is-timeup", text: () => "Time up · not submitted", result: () => "Time up, not submitted" },
 };
+
+/** The small ⋯ menu at the end of a row (items carry the same classes the list click handler reads). */
+function rowMenu(label, items) {
+  if (!items.length) return `<span class="manage-actions"></span>`;
+  return `<span class="manage-actions"><details class="row-menu">
+    <summary class="row-menu-btn" aria-label="${escapeHtml(label)}" title="More">⋯</summary>
+    <span class="row-menu-list" role="menu">${items
+      .map(([cls, text]) => `<button type="button" role="menuitem" class="row-menu-item ${cls}">${escapeHtml(text)}</button>`)
+      .join("")}</span>
+  </details></span>`;
+}
 
 function attemptsOf(u) {
   const k = userKey(u);
@@ -323,7 +335,7 @@ function manageRows() {
 }
 
 const MANAGE_HEADS = {
-  results: ["Trainee", "Exercise", "Status", ""],
+  results: ["Trainee", "Exercise", "Score", "Result", ""],
   trainees: ["Trainee", "Last active", "Attempts", ""],
   scenarios: ["Exercise", "Source", "Details", ""],
 };
@@ -448,15 +460,18 @@ function rowHtml(r) {
     if (confirming === r.key) return confirmRowHtml(r, x.submitted ? "Yes, allow retry" : "Yes, restart", "manage-retry-yes");
     const st = RESULT_STATUS[x.status] || RESULT_STATUS.running;
     const when = x.submittedAtMs ? `submitted ${fmtDateTime(x.submittedAtMs)}` : x.startedAtMs ? `started ${fmtDateTime(x.startedAtMs)}` : "";
-    return `<li class="welcome-list-item manage-row${picked.has(r.key) ? " is-picked" : ""}" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(x.slot)}">
+    const open = x.submitted ? ` data-open="1" tabindex="0" title="${escapeHtml(`Click to see ${r.title}'s results`)}"` : "";
+    const items = [
+      ...(x.submitted ? [["manage-open", "View results"]] : []),
+      ["manage-retry", x.submitted ? "Allow retry" : "Restart attempt"],
+    ];
+    return `<li class="welcome-list-item manage-row${picked.has(r.key) ? " is-picked" : ""}" data-key="${escapeHtml(r.key)}" data-slot="${escapeHtml(x.slot)}"${open}>
       ${pickCell(r)}
       ${cell(x.traineeName || "No trainee", x.traineeId)}
       ${cell(x.exerciseCode, when, x.exerciseTitle)}
-      <span class="manage-cell"><span class="manage-pill ${st.cls}">${escapeHtml(st.text(x))}</span></span>
-      <span class="manage-actions">
-        ${x.submitted ? `<button type="button" class="manage-act is-primary manage-open" aria-label="${escapeHtml(`View results for ${r.title}`)}">View results</button>` : ""}
-        <button type="button" class="manage-act manage-retry" aria-label="${escapeHtml(`Allow ${r.title} to retry`)}">Allow retry</button>
-      </span>
+      <span class="manage-cell manage-score">${x.submitted ? escapeHtml(x.scoreText) : "—"}</span>
+      <span class="manage-cell"><span class="manage-result ${st.cls}">${escapeHtml(st.result(x))}</span></span>
+      ${rowMenu(`Actions for ${r.title}`, items)}
     </li>`;
   }
   if (confirming === r.key) return confirmRowHtml(r, r.action, "is-danger");
@@ -468,7 +483,7 @@ function rowHtml(r) {
       ${cell(u.name, u.id || "No ID")}
       ${cell(u.savedAtMs ? fmtDateTime(u.savedAtMs) : "—")}
       ${cell(n ? `${n} attempt${n === 1 ? "" : "s"}` : "None")}
-      <span class="manage-actions"><button type="button" class="manage-act is-danger manage-delete" aria-label="${escapeHtml(`Remove ${u.name}`)}">Remove</button></span>
+      ${rowMenu(`Actions for ${u.name}`, [["manage-delete is-danger", "Remove from sign-in list"]])}
     </li>`;
   }
   const ex = r.ex;
@@ -482,11 +497,7 @@ function rowHtml(r) {
     ${cell(code, name, ex.title)}
     ${cell(source)}
     ${cell(details)}
-    <span class="manage-actions">${
-      r.deletable
-        ? `<button type="button" class="manage-act is-danger manage-delete" aria-label="${escapeHtml(`Delete ${ex.title}`)}">Delete</button>`
-        : `<span class="manage-locked" title="Built-in exercises can't be deleted">Can't delete</span>`
-    }</span>
+    ${rowMenu(`Actions for ${ex.title}`, r.deletable ? [["manage-delete is-danger", "Delete"]] : [])}
   </li>`;
 }
 
@@ -503,10 +514,10 @@ function renderManage() {
   if (createBtn) createBtn.hidden = manageTab !== "scenarios" || typeof cb.onCreateScenario !== "function";
   $("manageNote").textContent =
     manageTab === "results"
-      ? "Press View results to see a trainee's route, score and debrief. Press Allow retry to let a trainee take the exercise again (the old attempt is kept in Library → Backups). Trainees can't see their scores."
+      ? "Click a row to see the route, score and debrief. Use ⋯ to allow a retry. Tick rows to act on several. Trainees can't see their scores."
       : manageTab === "trainees"
-        ? "Press Remove to hide a trainee from the sign-in list. Their results are kept, and they come back if they sign in again."
-        : "Press + Create scenario to make a new exercise. A deleted scenario goes to the Library trash, where you can restore it. Built-in exercises can't be deleted.";
+        ? "Removing a trainee only hides them from sign-in; their results are kept. Tick rows to act on several."
+        : "Deleted scenarios go to the Library trash, where you can restore them. Built-in exercises can't be deleted.";
   const q = $("manageSearch").value.trim().toLowerCase();
   const rows = manageRows().filter((r) => !q || r.search.toLowerCase().includes(q));
   const list = $("manageList");
@@ -1090,9 +1101,31 @@ export function wireWelcome(callbacks = {}) {
       runBulk();
     }
   });
+  $("manageList").addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+    $("manageList").querySelectorAll("details.row-menu[open]").forEach((o) => o !== d && (o.open = false));
+    const list = $("manageList").getBoundingClientRect();
+    d.classList.toggle("drop-up", d.getBoundingClientRect().bottom + 110 > list.bottom);
+  }, true);
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll("#manageList details.row-menu[open]").forEach((d) => {
+      if (!d.contains(e.target) || e.target.closest(".row-menu-item")) d.open = false;
+    });
+  });
+  $("manageList").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.target.matches("input, button, summary")) return;
+    const li = e.target.closest('.welcome-list-item[data-open="1"]');
+    if (li) openResult(li.dataset.slot);
+  });
   $("manageList").addEventListener("click", (e) => {
     const li = e.target.closest(".welcome-list-item");
     if (!li) return;
+    // a click on the row itself (not a tick box, menu or button) opens that result
+    if (li.dataset.open === "1" && !e.target.closest("input, label, button, details, .manage-actions")) {
+      openResult(li.dataset.slot);
+      return;
+    }
     if (e.target.closest(".manage-open")) {
       openResult(li.dataset.slot);
     } else if (e.target.closest(".manage-retry")) {
