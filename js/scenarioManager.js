@@ -1217,7 +1217,11 @@ export function clearScenario() {
 
   const map = getMap();
   if (map) {
-    map.flyTo({ center: [122.0, 12.5], zoom: 5, duration: 700 });
+    // Behind the welcome window (blurred over the map) an animation redraws the whole screen
+    // every frame and makes the picker feel stuck: jump there, as exercises do.
+    const welcomeOpen = typeof document !== 'undefined' && document.body?.classList.contains('welcome-open');
+    if (welcomeOpen) map.jumpTo({ center: [122.0, 12.5], zoom: 5 });
+    else map.flyTo({ center: [122.0, 12.5], zoom: 5, duration: 700 });
   }
   showToast('Back to free plotting. Submitted attempts are kept.', 'info', 3000);
 }

@@ -1015,15 +1015,49 @@ export function normalizeChartGeoJson(fc) {
 }
 
 let lastArrowChartData = null;
+// Choosing an exercise puts a fresh copy of the chart in State.chartData every time, so the
+// object check above misses even when nothing changed. The arrows and contours are kept by a
+// fingerprint of the chart's features instead: same content -> nothing rebuilt or re-sent.
+let chartSymbolsShown = null; // fingerprint of the chart whose arrows/contours are on the map
+const chartSymbolsCache = new Map(); // fingerprint -> { arrows, contours } (a few charts at most)
 
-/** Recomputes TSS direction arrows when the chart data object changes. */
+/** FNV-1a hash of the chart's features (an edited chart gets a new fingerprint). */
+function chartFingerprint(chartData) {
+  let text;
+  try {
+    text = JSON.stringify(chartData?.features || []);
+  } catch {
+    return null;
+  }
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${text.length}:${(h >>> 0).toString(16)}`;
+}
+
+/** Recomputes TSS direction arrows (and the chart's depth contours) when the chart changes. */
 export function refreshTssArrows() {
   if (!map || !map.getSource("tss-arrows-source")) return;
   if (lastArrowChartData === State.chartData) return;
   lastArrowChartData = State.chartData;
-  map.getSource("tss-arrows-source").setData(computeTssArrowFeatures(State.chartData));
-  if (map.getSource("depth-contours-source")) {
-    map.getSource("depth-contours-source").setData(computeDepthContourLines(State.chartData));
+  const fp = chartFingerprint(State.chartData);
+  if (fp === null || fp !== chartSymbolsShown) {
+    let symbols = fp !== null ? chartSymbolsCache.get(fp) : null;
+    if (!symbols) {
+      symbols = {
+        arrows: computeTssArrowFeatures(State.chartData),
+        contours: computeDepthContourLines(State.chartData),
+      };
+      if (fp !== null) {
+        if (chartSymbolsCache.size >= 4) chartSymbolsCache.delete(chartSymbolsCache.keys().next().value);
+        chartSymbolsCache.set(fp, symbols);
+      }
+    }
+    map.getSource("tss-arrows-source").setData(symbols.arrows);
+    map.getSource("depth-contours-source")?.setData(symbols.contours);
+    chartSymbolsShown = fp;
   }
   refreshWorldBathymetry();
 }
@@ -1037,6 +1071,9 @@ export function refreshTssArrows() {
 const WORLD_BATHYMETRY_URL = "js/data/world-bathymetry.geojson";
 let worldBathymetry = null; // loaded once
 let worldBathymetryLoading = null;
+// The masked bands depend only on the chart's outline box (see chartBoxKey), so they are kept by it.
+const maskedBathymetryCache = new Map(); // chart box key -> masked bands (a few charts at most)
+let maskedBathymetryShown = undefined; // the box key on the map now
 
 function refreshWorldBathymetry() {
   if (!map || !map.getSource("world-bathymetry-source")) return;
@@ -1054,17 +1091,48 @@ function refreshWorldBathymetry() {
     }
     return;
   }
-  map.getSource("world-bathymetry-source").setData(maskWorldBathymetry(worldBathymetry, State.chartData));
+  const key = chartBoxKey(State.chartData);
+  if (maskedBathymetryShown !== key) {
+    let masked = maskedBathymetryCache.get(key);
+    if (!masked) {
+      masked = maskWorldBathymetry(worldBathymetry, State.chartData);
+      if (maskedBathymetryCache.size >= 4) maskedBathymetryCache.delete(maskedBathymetryCache.keys().next().value);
+      maskedBathymetryCache.set(key, masked);
+    }
+    maskedBathymetryShown = key;
+    map.getSource("world-bathymetry-source").setData(masked);
+  }
   refreshWorldDepthContours();
 }
 
-// World contour lines take ~0.5 s to build: only in Free plotting, once per chart.
-let worldContoursFor = undefined;
+// World contour lines take ~0.2-0.5 s to build: only in Free plotting, and once per chart area.
+// They depend only on the chart's outline box, and the chart is a fresh copy every time Free
+// plotting is chosen, so they are kept by that box (switching back and forth reuses them).
+const worldContoursCache = new Map(); // chart box key -> contour lines (a few charts at most)
+let worldContoursShown = undefined; // the box key on the map now
+
+function chartBoxKey(chartData) {
+  if (!chartData?.features?.length) return "none";
+  try {
+    return turf.bbox(chartData).map((n) => n.toFixed(5)).join(",");
+  } catch {
+    return "none";
+  }
+}
+
 function refreshWorldDepthContours() {
   if (!map || !worldBathymetry || !map.getSource("world-depth-contours-source")) return;
-  if (State.currentScenario?.isLoaded || worldContoursFor === State.chartData) return;
-  worldContoursFor = State.chartData;
-  map.getSource("world-depth-contours-source").setData(worldDepthContourLines(worldBathymetry, State.chartData));
+  if (State.currentScenario?.isLoaded) return;
+  const key = chartBoxKey(State.chartData);
+  if (worldContoursShown === key) return;
+  let lines = worldContoursCache.get(key);
+  if (!lines) {
+    lines = worldDepthContourLines(worldBathymetry, State.chartData);
+    if (worldContoursCache.size >= 4) worldContoursCache.delete(worldContoursCache.keys().next().value);
+    worldContoursCache.set(key, lines);
+  }
+  worldContoursShown = key;
+  map.getSource("world-depth-contours-source").setData(lines);
 }
 
 // ---------------------------------------------------------------------------
@@ -1155,6 +1223,7 @@ export function previewChartData(fc) {
     map.getSource("chart-source").setData(data);
     map.getSource("tss-arrows-source")?.setData(computeTssArrowFeatures(data));
     map.getSource("depth-contours-source")?.setData(computeDepthContourLines(data));
+    chartSymbolsShown = null; // the map shows the preview's arrows/contours now
     if (!previewHidden) {
       previewHidden = new Map();
       for (const layer of map.getStyle().layers) {
@@ -1178,6 +1247,9 @@ export function previewChartData(fc) {
 export function setupChartSourcesAndLayers() {
   const dayPal = getChartThemeColors("day");
   State.chartData = normalizeChartGeoJson(State.chartData);
+  // new sources start empty or freshly computed: nothing cached is on the map yet
+  maskedBathymetryShown = undefined;
+  worldContoursShown = undefined;
   map.addSource("chart-source", {
     type: "geojson",
     data: State.chartData,
@@ -1405,6 +1477,7 @@ export function setupChartSourcesAndLayers() {
     data: computeTssArrowFeatures(State.chartData),
   });
   lastArrowChartData = State.chartData;
+  chartSymbolsShown = null; // computed directly above, not through refreshTssArrows
   map.addLayer({
     id: "tss-arrows",
     type: "symbol",

@@ -274,6 +274,12 @@ async function selectExercise(key, { delay = PREVIEW_DELAY_MS } = {}) {
   const cap = $("welcomePreviewTitle");
   if (cap) cap.textContent = ex?.title || "";
   const token = ++previewToken;
+  // Free plotting has nothing to preview (no route, area or briefing) and drawing the whole base
+  // chart zoomed out briefly freezes the screen: it goes on the map when Start is pressed.
+  if (key === "free" && delay > 0) {
+    $("welcomeScreen")?.classList.remove("is-loading");
+    return;
+  }
   if (key !== loadedExercise) $("welcomeScreen")?.classList.add("is-loading");
   // let the tick paint first; a newer click replaces this one
   await new Promise((r) => setTimeout(r, delay));
