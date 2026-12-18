@@ -648,8 +648,11 @@ export function applyScenario(scenario, resetRoute = false, options = {}) {
 export function loadAttemptForCurrentTrainee() {
   const onScreen = State.currentScenario;
   if (!onScreen?.isLoaded) return;
-  // The exercise on screen may be another trainee's saved copy (e.g. with an older time limit)
+  // The exercise on screen may be another trainee's saved copy (e.g. with an older time limit),
+  // and so may the rubric: a new attempt gets the exercise's rubric as it is now
   const definition = currentExerciseDefinition(onScreen.scenarioId) || onScreen;
+  const rubricNow = currentExerciseRubric(onScreen.scenarioId);
+  if (rubricNow) State.rubric = rubricNow;
   applyScenario(scenarioForTrainee(definition), true, { preserveChart: true, preserveRubric: true, skipFlyTo: true });
 }
 
@@ -667,8 +670,21 @@ function scenarioForTrainee(definition) {
 // The exercise as the instructor has it now (not a saved attempt's copy), by scenario ID.
 const exerciseDefinitions = new Map();
 
-function rememberExerciseDefinition(scenario) {
-  if (scenario?.isLoaded && scenario.scenarioId) exerciseDefinitions.set(scenario.scenarioId, JSON.parse(JSON.stringify(scenario)));
+const exerciseRubrics = new Map();
+
+function rememberExerciseDefinition(scenario, rubric) {
+  if (!scenario?.isLoaded || !scenario.scenarioId) return;
+  exerciseDefinitions.set(scenario.scenarioId, JSON.parse(JSON.stringify(scenario)));
+  if (rubric) exerciseRubrics.set(scenario.scenarioId, JSON.parse(JSON.stringify(rubric)));
+}
+
+/** The exercise's rubric as the instructor has it now (not a saved attempt's copy), or null. */
+function currentExerciseRubric(scenarioId) {
+  if (scenarioId && scenarioId === ESTI_MAR_0065_TEMPLATE_SCENARIO.scenarioId) {
+    return JSON.parse(JSON.stringify(ESTI_MAR_0065_RUBRIC));
+  }
+  const r = exerciseRubrics.get(scenarioId);
+  return r ? JSON.parse(JSON.stringify(r)) : null;
 }
 
 function currentExerciseDefinition(scenarioId) {
@@ -1261,7 +1277,7 @@ export function applyLocalScenarioPackage(parsed, sourceName = 'scenario.json') 
     preserveChart = true;
   }
 
-  rememberExerciseDefinition(scenario);
+  rememberExerciseDefinition(scenario, rubric);
   applyScenario(scenarioForTrainee(scenario), true, {
     preserveChart,
     preserveRubric: true,

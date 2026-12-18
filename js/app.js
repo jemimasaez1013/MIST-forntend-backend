@@ -63,7 +63,6 @@ import {
 } from './chartEngine.js';
 
 import {
-  loadLatestRecoverableSession,
   saveActiveSession,
   loadActiveChart,
   listSessionRecords,
@@ -1384,40 +1383,16 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Read before any applyScenario() call, which clears the saved chart for built-in charts.
     const savedChart = loadActiveChart();
-    const recovered = loadLatestRecoverableSession();
-    const hasRecoverableContent = Boolean(
-      recovered && (
-        recovered.isSubmitted ||
-        recovered.startedAtMs ||
-        recovered.scenario?.isLoaded ||
-        (Array.isArray(recovered.waypoints) && recovered.waypoints.length > 0) ||
-        (Array.isArray(recovered.noGoAreas) && recovered.noGoAreas.length > 0) ||
-        (Array.isArray(recovered.navMarkers) && recovered.navMarkers.length > 0) ||
-        (Array.isArray(recovered.parallelIndexLines) && recovered.parallelIndexLines.length > 0)
-      )
-    );
-
-    if (hasRecoverableContent) {
-      if (!recovered.scenario?.isLoaded) {
-        applyScenario(EMPTY_SCENARIO, false, { preserveAutosave: true, skipRecordLookup: true });
-      }
-      restoreSessionRecord(recovered);
-      if (isRouteLocked(State)) {
-        applySubmissionLockUI(true);
-        showToast('Your submitted route is back on the chart (locked).', 'info', 3000);
-      } else if (State.waypoints.length > 0) {
-        showToast(`Your route is back: ${State.waypoints.length} waypoint(s) from last time.`, 'info', 2600);
-      }
-    } else {
-      applyScenario(State.currentScenario, false, { preserveAutosave: true });
-      renderRoute();
-      renderNoGoAreas();
-      renderNavMarkers();
-      renderParallelIndexLines();
-      renderPassageTable();
-      renderSelectedWaypointPanel();
-      populateScenarioModal(State.currentScenario || EMPTY_SCENARIO);
-    }
+    // MIST opens clean: nobody's attempt is put back on screen (on a shared computer it would be the
+    // last trainee's). Each trainee's own attempt comes back when they sign in and choose the exercise.
+    applyScenario(EMPTY_SCENARIO, false, { preserveAutosave: true, skipRecordLookup: true });
+    renderRoute();
+    renderNoGoAreas();
+    renderNavMarkers();
+    renderParallelIndexLines();
+    renderPassageTable();
+    renderSelectedWaypointPanel();
+    populateScenarioModal(EMPTY_SCENARIO);
 
     // A remembered chart comes back only where it belongs: a scenario's own embedded chart with that
     // scenario, an uploaded chart only in Free plotting (an exercise always uses its own chart)

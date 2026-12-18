@@ -870,6 +870,27 @@ runTest('11. Separate attempts per trainee; results for the instructor only; old
   assert.equal(benRec.waypoints.length, 1);
   assert.equal(attemptSlot(scenId, ana) === attemptSlot(scenId, ben), false);
 
+  // A new trainee gets the exercise's current rubric, never the copy from the attempt on screen
+  // (e.g. a rubric saved with an attempt on an older version of the exercise)
+  signIn(ana);
+  const anaRubricName = State.rubric.criteria[0].name;
+  State.rubric.criteria[0].name = 'OLD NAME (an earlier version of the exercise)';
+  const dan = { traineeName: 'Dan Uy', studentId: 'S-4' };
+  signIn(dan);
+  assert.equal(State.rubric.criteria[0].name, ESTI_MAR_0065_RUBRIC.criteria[0].name, 'a new attempt uses the current rubric');
+  signIn(ana);
+  assert.equal(State.rubric.criteria[0].name, anaRubricName, "Ana's own attempt keeps the rubric it was scored with");
+
+  // Opening MIST puts nobody's attempt back on screen: each attempt comes back only when its
+  // trainee signs in and picks the exercise
+  const appSrc = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(!appSrc.includes('restoreSessionRecord(recovered)'), 'start-up does not reopen the last attempt');
+  resetInMemoryState(); // MIST just opened: nothing on screen
+  State.candidate.traineeName = ben.traineeName;
+  State.candidate.studentId = ben.studentId;
+  loadEstiMar0065Preset(); // Ben signs in and picks the exercise
+  assert.equal(State.waypoints.length, 1, "Ben's unfinished route comes back after he signs in");
+
   // Retry of a submitted attempt: Ana starts again unlocked; Ben's attempt is untouched
   assert.equal(clearTraineeAttempt(scenId, ana), true);
   signIn(ben);
