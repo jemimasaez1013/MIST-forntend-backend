@@ -18,7 +18,9 @@ import {
   computeChartFingerprint,
   getAuthoritativeSafetyConfig,
   showToast,
-  escapeHtml
+  escapeHtml,
+  formatMaritimeLat,
+  formatMaritimeLon
 } from './state.js';
 
 import { getMap } from './chartEngine.js';
@@ -665,6 +667,91 @@ export function exportRTZ() {
   showToast('Route exported as .RTZ for ECDIS and bridge simulators', 'success');
 }
 
+/** One CSV cell: quoted when needed; text that Excel would run as a formula is made plain text. */
+function csvCell(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  let s = String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * The passage plan's waypoint table as CSV, which Excel, LibreOffice and Google Sheets open
+ * directly. A few heading lines (exercise, vessel, departure, totals), a blank line, then one
+ * row per waypoint: position (as on the chart and in decimal degrees), the leg leaving it
+ * (course, distance, speed, time, XTE), ETA and the turn. UTF-8 with a byte-order mark so Excel
+ * shows the degree signs; Windows line endings.
+ */
+export function buildCsvPayload() {
+  const locked = isRouteLocked(State) && State.session?.submittedRouteSnapshot?.waypoints;
+  const waypoints = locked ? State.session.submittedRouteSnapshot.waypoints : State.waypoints;
+  if (!waypoints || waypoints.length === 0) return null;
+
+  const inScenario = Boolean(State.currentScenario?.isLoaded);
+  const vesselName = inScenario && State.vessel?.name ? State.vessel.name : 'MIST TRAINING VESSEL';
+  const passage = computePassage(waypoints, State.currentScenario?.departureTime, State.vessel?.serviceSpeed);
+  const r = (v, digits) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(Number(v).toFixed(digits)) : null);
+  const hm = (mins) => `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
+  const dep = `${String(passage.departureHour).padStart(2, '0')}:${String(passage.departureMin).padStart(2, '0')}`;
+  const safety = getAuthoritativeSafetyConfig(State);
+  const trainee = State.candidate || {};
+
+  const lines = [
+    ['Passage plan', inScenario ? State.currentScenario?.title || State.currentScenario?.scenarioId || '' : 'Free plotting'],
+    ['Vessel', vesselName],
+    ...(inScenario && State.vessel?.draft ? [['Draft (m)', r(State.vessel.draft, 1)]] : []),
+    ...(trainee.traineeName ? [['Trainee', `${trainee.traineeName}${trainee.studentId ? ` (${trainee.studentId})` : ''}`]] : []),
+    ...(Number.isFinite(Number(safety?.safetyDepth)) ? [['Safety depth (m)', r(safety.safetyDepth, 1)]] : []),
+    ['Departure', dep],
+    ['Total distance (NM)', r(passage.totalDistNM, 2)],
+    ['Total time (h:mm)', hm(passage.totalMinutes)],
+    ['Final ETA', passage.finalEtaText],
+    ['Status', locked ? 'Submitted' : 'Draft'],
+    ['Note', 'Training plan - not for navigation'],
+    [],
+    ['WP', 'Name', 'Latitude', 'Longitude', 'Lat (decimal)', 'Lon (decimal)', 'Course to next (°T)',
+      'Distance to next (NM)', 'Speed (kn)', 'Leg time (h:mm)', 'ETA', 'Turn (°)', 'Turn to',
+      'XTE port (NM)', 'XTE stbd (NM)'],
+    ...passage.rows.map((row, i) => {
+      const wp = waypoints[i];
+      const last = i === waypoints.length - 1;
+      return [
+        i + 1,
+        wp.name || `WP ${String(i + 1).padStart(2, '0')}`,
+        formatMaritimeLat(Number(wp.lat)),
+        formatMaritimeLon(Number(wp.lon)),
+        r(wp.lat, 6),
+        r(wp.lon, 6),
+        row.courseDeg !== null ? r(row.courseDeg, 1) : null,
+        row.distanceNM !== null ? r(row.distanceNM, 2) : null,
+        last ? null : r(row.speedKts, 1),
+        last ? null : hm(row.legMinutes),
+        row.etaText,
+        row.turnAngleDeg !== null && row.turnDir ? r(row.turnAngleDeg, 1) : null,
+        row.turnDir || null,
+        last ? null : r(wp.xtePort, 3),
+        last ? null : r(wp.xteStbd, 3),
+      ];
+    }),
+  ];
+  const csv = '﻿' + lines.map((cells) => cells.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const filename = inScenario
+    ? `passage_plan_${vesselName.toLowerCase().replace(/[^a-z0-9]/g, '_')}.csv`
+    : 'passage_plan_free_plotting.csv';
+  return { csv, filename };
+}
+
+export function exportCSV() {
+  const payload = buildCsvPayload();
+  if (!payload) {
+    showToast('Cannot export empty route. Add waypoints first.', 'warning');
+    return;
+  }
+  downloadTextFileUI(payload.csv, 'text/csv;charset=utf-8', payload.filename);
+  showToast('Waypoint table exported as .CSV (opens in Excel)', 'success');
+}
+
 export function buildPrintableReportData(resultOverride = null) {
   const result = resultOverride || buildCurrentAssessmentResult();
   const snapshot = isRouteLocked(State) ? State.session?.submittedRouteSnapshot : null;
@@ -746,6 +833,7 @@ export function wireExportAndAssessmentEvents() {
     onConfirmSubmit: () => submitAssessment({ autoExpired: false }),
     onExportGpx: exportGPX,
     onExportRtz: exportRTZ,
+    onExportCsv: exportCSV,
     onOpenReport: () => openPrintableReport(),
     onOpenSubmitConfirm: openSubmitConfirmModal,
     onViewResults: openResultsForInstructor,

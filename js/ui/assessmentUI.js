@@ -713,6 +713,7 @@ export function wireAssessmentUIEvents({
   onConfirmSubmit,
   onExportGpx,
   onExportRtz,
+  onExportCsv,
   onOpenReport,
   onOpenSubmitConfirm,
   onViewResults,
@@ -751,6 +752,11 @@ export function wireAssessmentUIEvents({
   for (const id of ['exportRtzBtn', 'assessmentExportRtzBtn']) {
     document.getElementById(id)?.addEventListener('click', () => {
       if (typeof onExportRtz === 'function') onExportRtz();
+    });
+  }
+  for (const id of ['exportCsvBtn', 'assessmentExportCsvBtn']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      if (typeof onExportCsv === 'function') onExportCsv();
     });
   }
   if (exportReportBtn) {

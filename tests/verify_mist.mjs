@@ -80,7 +80,8 @@ import {
   hasInstructorResultsAccess,
   openResultsForInstructor,
   buildPrintableReportData,
-  buildRtzPayload
+  buildRtzPayload,
+  buildCsvPayload
 } from '../js/assessmentManager.js';
 import {
   restoreSessionRecord,
@@ -1130,6 +1131,50 @@ runTest('16. Passage appraisal: saved with the attempt, locked on submit, option
   assert.equal(score(filled(5), custom).awarded, 10);
   assert.equal(score(filled(2), custom).awarded, 4);
   assert.equal(score(filled(1), custom).awarded, 0);
+});
+
+// 17. CSV / Excel export: heading lines, one row per waypoint with the leg leaving it,
+// quoting, formula-safe text, and the byte-order mark Excel needs for the degree sign
+runTest('17. CSV export: waypoint table for Excel, legs, quoting, formula-safe names', () => {
+  assert.equal(buildCsvPayload(), null, 'no route, no file');
+  State.currentScenario = { ...State.currentScenario, isLoaded: true, scenarioId: 'TEST-01', title: 'Test, "quoted" passage', departureTime: '08:30' };
+  State.vessel = { ...State.vessel, name: 'M/V TEST', draft: 7, serviceSpeed: 8 };
+  State.candidate = { traineeName: 'Juan Dela Cruz', studentId: 'MAR-0142' };
+  State.waypoints = [
+    { id: 'c0', name: '=HYPERLINK("x")', lat: 37.787, lon: -122.364, speed: 6, xtePort: 0.05, xteStbd: 0.04 },
+    { id: 'c1', name: 'WP 02', lat: 37.8022, lon: -122.3591, speed: 8, xtePort: 0.03, xteStbd: 0.03 },
+    { id: 'c2', name: 'WP 03', lat: 37.7928, lon: -122.2892, speed: 8, xtePort: 0.1, xteStbd: 0.1 },
+  ];
+  const { csv, filename } = buildCsvPayload();
+  assert.equal(filename, 'passage_plan_m_v_test.csv');
+  assert.ok(csv.startsWith('\uFEFF'), 'byte-order mark for Excel');
+  const lines = csv.slice(1).split('\r\n');
+  assert.equal(lines[0], 'Passage plan,"Test, ""quoted"" passage"');
+  assert.ok(lines.includes('Trainee,Juan Dela Cruz (MAR-0142)'));
+  assert.ok(lines.includes('Departure,08:30'));
+  const head = lines.findIndex((l) => l.startsWith('WP,Name,'));
+  assert.ok(head > 0 && lines[head - 1] === '', 'a blank line before the table');
+  const rows = lines.slice(head + 1).filter(Boolean).map((l) => l.split(','));
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0][1], '"' + "'" + '=HYPERLINK(""x"")"', 'a name that looks like a formula stays text');
+  assert.equal(rows[0][4], '37.787');
+  assert.equal(rows[0][5], '-122.364');
+  assert.match(rows[0][2], /^37° 47\.220' N$/);
+  assert.equal(rows[0][8], '6', 'speed of the leg leaving WP 1');
+  assert.equal(rows[0][13], '0.05');
+  assert.equal(rows[0][10], '08:30', 'ETA at the first waypoint is the departure time');
+  assert.ok(Number(rows[0][6]) > 0 && Number(rows[0][7]) > 0, 'course and distance of the first leg');
+  assert.equal(rows[1][12], 'STBD');
+  const last = rows[2];
+  assert.equal(last[6], '', 'no course after the last waypoint');
+  assert.equal(last[8], '');
+  assert.equal(last[14], '');
+  const total = Number(lines.find((l) => l.startsWith('Total distance')).split(',')[1]);
+  assert.ok(Math.abs(total - (Number(rows[0][7]) + Number(rows[1][7]))) < 0.02);
+  State.currentScenario = { ...State.currentScenario, isLoaded: false };
+  const free = buildCsvPayload();
+  assert.equal(free.filename, 'passage_plan_free_plotting.csv');
+  assert.ok(free.csv.includes('Passage plan,Free plotting\r\n'));
 });
 
 console.log(`\nALL ${passedCount} VERIFICATION SUITES PASSED.`);
