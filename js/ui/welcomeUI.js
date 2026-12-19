@@ -119,11 +119,21 @@ function pickUser(li) {
   const id = li?.dataset.id;
   if (!id) return;
   if (li.classList.contains("selected") && normId($("welcomeIdInput").value) === normId(id)) return confirmTrainee();
+  const list = $("welcomeUserList");
+  // The whole list is showing: just move the tick, so the rows animate (a rebuilt list would only jump)
+  const narrowed = $("welcomeUserListHeading").textContent !== "Recent trainees";
   $("welcomeIdInput").value = id;
   setError("");
   updateNext();
-  renderUsers();
-  $("welcomeUserList").querySelector(".welcome-list-item.selected")?.focus();
+  if (narrowed) renderUsers();
+  else {
+    for (const row of list.querySelectorAll(".welcome-list-item")) {
+      const on = row === li;
+      row.classList.toggle("selected", on);
+      row.setAttribute("aria-selected", String(on));
+    }
+  }
+  list.querySelector(".welcome-list-item.selected")?.focus();
 }
 
 /** Step 1 shows either "Choose user" (Student ID only) or "New trainee" (name + Student ID). */

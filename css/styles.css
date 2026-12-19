@@ -5678,3 +5678,21 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
 .row-menu-item:hover { background: var(--bg-panel-subtle); }
 .row-menu-item.is-danger { color: #b42318; }
 .welcome-screen.is-managing .manage-view .manage-list .manage-row { padding-top: 10px; padding-bottom: 10px; }
+
+/* Picking a name in Recent trainees: the row tints, its avatar fills and the tick pops in */
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item {
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-avatar { transition: background-color 0.2s ease, color 0.2s ease; }
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-check {
+  visibility: visible;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item.selected .welcome-check { opacity: 1; transform: scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item,
+  .welcome-screen:not(.is-creating) #welcomeUserList .welcome-avatar,
+  .welcome-screen:not(.is-creating) #welcomeUserList .welcome-check { transition: none; }
+}
