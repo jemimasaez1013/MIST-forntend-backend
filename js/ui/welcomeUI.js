@@ -139,7 +139,7 @@ function pickUser(li) {
 function renderSignIn() {
   $("welcomeSigninPanel").hidden = isNewUser;
   $("welcomeCreatePanel").hidden = !isNewUser;
-  $("welcomeUserTitle").textContent = isNewUser ? "Add yourself as a new trainee" : "Type your Student ID";
+  $("welcomeUserTitle").textContent = isNewUser ? "Add yourself as a new trainee" : "Sign in";
   renderUsers();
   const next = $("welcomeNextBtn");
   if (next) next.innerHTML = isNewUser ? "Register &rarr;" : "Next &rarr;";
@@ -834,7 +834,7 @@ async function syncPinHint() {
   const hasPassword = await Promise.resolve(cb.hasInstructorPassword?.()).catch(() => true);
   hint.classList.toggle("is-warning", !hasPassword);
   hint.textContent = hasPassword
-    ? "Instructors: results, trainees and scenarios (password)"
+    ? "Password required"
     : "No instructor password in this copy of MIST yet.";
 }
 

@@ -855,7 +855,7 @@
                     <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Instructor
                   </button>
                 </div>
-                <span class="welcome-mode-hint" id="welcomeModeHint">Instructors: results, trainees and scenarios (password)</span>
+                <span class="welcome-mode-hint" id="welcomeModeHint">Password required</span>
               </div>
             </div>
 
@@ -870,13 +870,12 @@
 
               <!-- Step 1: choose or create the trainee -->
               <section class="welcome-section welcome-stage-user">
-                <h2 class="welcome-label" id="welcomeUserTitle">Type your Student ID</h2>
+                <h2 class="welcome-label" id="welcomeUserTitle">Sign in</h2>
                 <!-- Two clear choices, the PC never guesses: "Choose user" (a user that exists)
                      or "New trainee" (register: name + Student ID). -->
                 <!-- December 11 layout: one box, then the "Add new trainee" link (no names are listed) -->
                 <div class="welcome-signin" id="welcomeSigninPanel">
-                  <p class="welcome-help" id="welcomeIdHelp">Use the Student ID your school gave you, then press Next.</p>
-                  <input type="text" id="welcomeIdInput" class="form-input welcome-input" autocomplete="off" spellcheck="false" placeholder="Student ID" aria-label="Student ID" aria-describedby="welcomeIdHelp" />
+                  <input type="text" id="welcomeIdInput" class="form-input welcome-input" autocomplete="off" spellcheck="false" placeholder="Student ID" aria-label="Student ID" />
                   <!-- Trainees who used MIST on this PC: click your name to fill in your Student ID -->
                   <div class="welcome-list-heading" id="welcomeUserListHeading" hidden>Recent trainees</div>
                   <ul id="welcomeUserList" class="welcome-list" role="listbox" aria-labelledby="welcomeUserListHeading" hidden></ul>
