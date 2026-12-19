@@ -23,7 +23,6 @@ import {
 } from '../chartInspector.js';
 
 const TAB_CONTENT_IDS = {
-  appraisal: 'tabAppraisal',
   schedule: 'tabSchedule',
   safety: 'tabSafety',
   export: 'tabExport'

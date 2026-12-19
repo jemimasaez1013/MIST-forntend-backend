@@ -1038,7 +1038,7 @@ export function renderSafetyAlerts() {
         <span class="alert-title">${escapeHtml(alert.title)}</span>
         <span class="alert-badge ${sevClass}">${escapeHtml(SEVERITY_LABEL[alert.severity] || alert.severity)}</span>
       </div>
-      <div class="alert-loc">${escapeHtml(alert.leg)} · ${escapeHtml(alert.featureName || alert.checkName)}</div>
+      <div class="alert-loc">${alert.leg ? `<span class="alert-loc-leg">${escapeHtml(alert.leg)}</span><span class="alert-loc-what"> · ${escapeHtml(alert.featureName || alert.checkName)}</span>` : `<span class="alert-loc-what">${escapeHtml(alert.featureName || alert.checkName)}</span>`}</div>
       <div class="alert-desc">${escapeHtml(alert.desc || alert.explanation)}</div>
       <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; margin-top:2px;">
         ${(hasLeg || hasWp) ? `<button type="button" class="btn btn-sm inspect-target-btn" style="padding:2px 8px; font-size:10px;">${hasWp ? 'Edit waypoint' : 'Show leg'}</button>` : ''}

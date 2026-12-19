@@ -221,7 +221,6 @@ import {
   refreshManageAfterLibrary
 } from './ui/welcomeUI.js';
 import { wireScenarioCreator, openCreator } from './ui/scenarioCreatorUI.js';
-import { wireAppraisal, syncAppraisalUI } from './ui/appraisalUI.js';
 
 import {
   setAssessmentToolResetHandler,
@@ -305,7 +304,6 @@ export function switchDrawerTab(tabName = 'schedule') {
     onResize: getMapResizeCallback(),
     onTabChanged: (nextTab) => {
       State.activeTab = nextTab;
-      if (nextTab === 'appraisal') syncAppraisalUI();
       if (nextTab === 'safety' && State.waypoints?.length) runAutomatedSafetyCheck();
       syncSidebarPanelIndicators();
     }
@@ -826,12 +824,20 @@ export function startPlanningTimerAndPlot() {
 
   startAssessmentTimer({ forceStart: true });
   startCountdownTimer();
-  syncAppraisalUI(); // the appraisal opens with the exam
   populateScenarioModal(State.currentScenario);
   switchDrawerTab('schedule');
   minimizeWorkspace();
   setTool('create-route');
-  showToast('Exam started. Click the chart to add waypoints. Right-click or Esc to stop.', 'success', 3200);
+  // Going back to an exam already running is not a new start: say so, with the time it has left
+  const minsLeft = alreadyRunning && State.session.deadlineAtMs
+    ? Math.max(0, Math.round((State.session.deadlineAtMs - Date.now()) / 60000))
+    : null;
+  showToast(
+    alreadyRunning
+      ? `Back to your exam${minsLeft !== null ? ` (${minsLeft} min left)` : ''}. Click the chart to add waypoints. Right-click or Esc to stop.`
+      : 'Exam started. Click the chart to add waypoints. Right-click or Esc to stop.',
+    'success', 3200
+  );
 }
 
 // MAP ZOOM ACTIONS (respect scenario zoom limits and show the limit indicator)
@@ -1057,7 +1063,9 @@ function enterFromWelcome({ name, id }) {
     minimizeWorkspace(); // the practical opens with the chart clear; the Workspace stays minimised
   }
   if (State.waypoints?.length) runAutomatedSafetyCheck(); // Route Review shows the current route at once
-  showToast(`Welcome, ${name}.`, 'success', 2400);
+  // An exercise opens on its task screen, which already names the trainee: a welcome message there
+  // would sit on top of it. Free plotting has no task screen, so it gets the message.
+  if (!State.currentScenario?.isLoaded) showToast(`Welcome, ${name}.`, 'success', 2400);
   // The instructions are always the first thing after choosing an exercise: Start exam (new attempt),
   // Back to chart (attempt in progress) or Close (submitted). Free plotting has no briefing.
   if (State.currentScenario?.isLoaded) openBriefingScreen();
@@ -1526,9 +1534,6 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onResizeMap: getMapResizeCallback()
   });
-
-  // Appraisal tab (exercises only): leaving free plotting hides it, so fall back to Route plan
-  wireAppraisal({ onTabHidden: () => switchDrawerTab('schedule') });
 
   // Workspace panel floats over the map: drag, resize, dock, minimise (position remembered)
   initFloatingPanel();

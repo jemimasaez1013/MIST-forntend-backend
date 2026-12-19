@@ -60,7 +60,6 @@ import {
 } from '../js/persistenceManager.js';
 
 import { evaluateAssessment } from '../js/evaluationEngine.js';
-import { createEmptyAppraisal, normalizeAppraisal, appraisalFilledCount, APPRAISAL_SECTIONS } from '../js/appraisal.js';
 
 import {
   setSafetyCheckHandler,
@@ -154,7 +153,6 @@ function resetInMemoryState() {
   State.routeAdvisories = [];
   State.assessmentResult = null;
   State.debriefAcknowledgment = null;
-  State.appraisal = createEmptyAppraisal();
   State.rubric = null;
   State.isSubmitted = false;
   State.timerRunning = false;
@@ -1068,58 +1066,33 @@ runTest('14. Safety check with the browser turf bundle: no false land/shoal find
   }
 });
 
-// 15. Passage appraisal (Appraisal tab): only known sections are kept, it is saved and restored
-// with the attempt, frozen in the submission, cleared for a new attempt, and scored only by an
-// optional "appraisal_completed" rubric item
-runTest('15. Passage appraisal: saved with the attempt, locked on submit, optional rubric points', () => {
-  const total = APPRAISAL_SECTIONS.length;
-  assert.equal(total, 7);
-  const n = normalizeAppraisal({ sections: { charts: 'BA 45', hazards: '-', tides: 42, bogus: 'x' }, updatedAtMs: 'soon' });
-  assert.equal(n.sections.bogus, undefined, 'unknown sections are dropped');
-  assert.equal(n.sections.tides, '', 'non-text is dropped');
-  assert.equal(n.updatedAtMs, null);
-  assert.equal(appraisalFilledCount(n), 1, '"-" is not a filled section');
+// 15. No passage appraisal: the Appraisal tab, its report section and its rubric item are gone.
+// An attempt saved by an older version with appraisal notes still opens and submits.
+runTest('15. No Appraisal: no tab, no report section; old saved notes are ignored', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!/data-tab="appraisal"|id="tabAppraisal"|reportAppraisalSection/.test(html), 'no Appraisal tab or report section');
+  assert.ok(!existsSync(new URL('../js/appraisal.js', import.meta.url)), 'appraisal code removed');
 
   loadEstiMar0065Preset();
   const scenId = State.currentScenario.scenarioId;
   State.candidate.traineeName = 'Dee Santos';
   State.candidate.studentId = 'S-16';
   loadAttemptForCurrentTrainee();
-  assert.equal(appraisalFilledCount(State.appraisal), 0, 'a new attempt starts with an empty appraisal');
   startAssessmentTimer({ forceStart: true });
-  State.appraisal = normalizeAppraisal({ sections: { charts: 'BA 45, BA 142', hazards: 'Pearl Rock, Europa Point', tides: 'HW 10:00 1.0 m' } });
-  saveActiveSession(State);
-  const rec = loadSessionRecord(scenId, State.candidate);
-  assert.equal(rec.appraisal.sections.hazards, 'Pearl Rock, Europa Point');
-  State.appraisal = createEmptyAppraisal();
-  assert.equal(restoreSessionRecord(rec), true);
-  assert.equal(State.appraisal.sections.hazards, 'Pearl Rock, Europa Point', 'restored after a reload');
-
-  // Submitting freezes the appraisal in the snapshot, and the report prints it
   const s0 = State.currentScenario.passageBounds.startPoint;
   assert.equal(addWaypoint(s0.lat, s0.lon), true);
+  saveActiveSession(State);
+  const rec = loadSessionRecord(scenId, State.candidate);
+  assert.equal(rec.appraisal, undefined, 'nothing about an appraisal is saved');
+
+  // An older save with appraisal notes opens and submits as normal
+  const old = { ...JSON.parse(JSON.stringify(rec)), appraisal: { sections: { charts: 'BA 45' }, updatedAtMs: null } };
+  assert.equal(restoreSessionRecord(old), true);
+  assert.equal(State.appraisal, undefined);
   assert.equal(addWaypoint(36.03, -5.38), true);
   assert.equal(submitAssessment({ autoExpired: false }).ok, true);
-  assert.equal(State.session.submittedRouteSnapshot.appraisal.sections.charts, 'BA 45, BA 142');
-  assert.equal(buildPrintableReportData().appraisal.sections.tides, 'HW 10:00 1.0 m');
-  // The built-in rubric has no appraisal item: no score changes
-  assert.ok(!State.assessmentResult.criteriaResults.some((c) => /appraisal/i.test(c.checkId)));
-
-  // Optional rubric item: default tiers (all = full, at least half = half, else 0) and custom tiers
-  const rubric = { evaluationMode: 'points_awarded', maxScore: 10, criteria: [{ checkId: 'appraisal', name: 'Appraisal', maxPoints: 10, rule: { type: 'appraisal_completed' } }] };
-  const filled = (k) => normalizeAppraisal({ sections: Object.fromEntries(APPRAISAL_SECTIONS.slice(0, k).map((x) => [x.key, 'noted'])) });
-  const score = (ap, r = rubric) => evaluateAssessment({ scenario: State.currentScenario, rubric: r, waypoints: [], appraisal: ap }).criteriaResults[0];
-  assert.equal(score(createEmptyAppraisal()).awarded, 0);
-  assert.equal(score(createEmptyAppraisal()).status, 'INCOMPLETE');
-  assert.equal(score(filled(3)).awarded, 0);
-  assert.equal(score(filled(4)).awarded, 5);
-  assert.equal(score(filled(7)).awarded, 10);
-  assert.equal(score(filled(7)).measured, '7 of 7 appraisal sections filled in');
-  const custom = JSON.parse(JSON.stringify(rubric));
-  custom.criteria[0].rule.tiers = [{ minSections: 5, points: 10, status: 'PASS' }, { minSections: 2, points: 4, status: 'PARTIAL' }];
-  assert.equal(score(filled(5), custom).awarded, 10);
-  assert.equal(score(filled(2), custom).awarded, 4);
-  assert.equal(score(filled(1), custom).awarded, 0);
+  assert.equal(State.session.submittedRouteSnapshot.appraisal, undefined);
+  assert.equal(buildPrintableReportData().appraisal, undefined, 'the passage plan has no appraisal');
 });
 
 // 16. CSV / Excel export: heading lines, one row per waypoint with the leg leaving it,

@@ -5,7 +5,6 @@
  * IMO A.893(21) printable report modal, and client file downloads.
  */
 
-import { APPRAISAL_SECTIONS } from '../appraisal.js';
 
 /**
  * A finding made by the rubric (target bearings, courses, points): the answer key, for the instructor
@@ -156,14 +155,10 @@ export function openSubmitConfirmModalUI({
   if (timeEl) timeEl.textContent = `${h.toString().padStart(2, '0')}h ${m.toString().padStart(2, '0')}m`;
 
   if (alertsEl) {
-    alertsEl.innerHTML = `
-      <span style="color:${critCount > 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:700;">
-        ${critCount} danger${critCount === 1 ? '' : 's'}
-      </span>,
-      <span style="color:${warnCount > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight:700;">
-        ${warnCount} warning${warnCount === 1 ? '' : 's'}
-      </span>
-    `;
+    // (one line: a line break before the comma would show as a space, "0 dangers , 0 warnings")
+    alertsEl.innerHTML =
+      `<span style="color:${critCount > 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:700;">${critCount} danger${critCount === 1 ? '' : 's'}</span>, ` +
+      `<span style="color:${warnCount > 0 ? 'var(--warning)' : 'var(--text-muted)'}; font-weight:700;">${warnCount} warning${warnCount === 1 ? '' : 's'}</span>`;
   }
 
   document.getElementById('submitConfirmModal')?.classList.add('active');
@@ -515,8 +510,7 @@ export function renderPrintableReportModalUI(reportData) {
     vessel,
     scenarioId,
     candidate,
-    debriefAcknowledgment,
-    appraisal = null
+    debriefAcknowledgment
   } = reportData;
 
   const setText = (id, text) => {
@@ -576,22 +570,6 @@ export function renderPrintableReportModalUI(reportData) {
       `;
       tbody.appendChild(tr);
     });
-  }
-
-  // Passage appraisal: every section, "Not recorded" where the trainee left it empty
-  const apSection = document.getElementById('reportAppraisalSection');
-  const apBody = document.getElementById('reportAppraisalBody');
-  if (apSection && apBody) {
-    apSection.hidden = !appraisal;
-    apBody.innerHTML = appraisal
-      ? APPRAISAL_SECTIONS.map((s) => {
-          const text = String(appraisal.sections?.[s.key] || '').trim();
-          return `<tr>
-            <td style="padding:5px; border:1px solid #cbd5e1; font-weight:700; width:28%; vertical-align:top; background:#f8fafc;">${escapeHtml(s.label)}</td>
-            <td style="padding:5px; border:1px solid #cbd5e1; white-space:pre-wrap;${text ? '' : ' color:#94a3b8; font-style:italic;'}">${text ? escapeHtml(text) : 'Not recorded'}</td>
-          </tr>`;
-        }).join('')
-      : '';
   }
 
   // PI lines are optional: the section only appears in the report when the trainee plotted some
