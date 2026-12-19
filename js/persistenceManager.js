@@ -16,7 +16,7 @@ import {
   isRouteLocked,
   fnv1aHex,
 } from "./state.js";
-import { getSetting, setSetting } from "./storage/settingsStore.js";
+import { setSetting } from "./storage/settingsStore.js";
 
 const SCHEMA_VERSION = 2;
 const INDEX_KEY = "mist_assessment_index_v2";
@@ -398,38 +398,6 @@ function loadSlotRecord(scenarioId = "__FREE_PLOT__") {
   }
 
   return null;
-}
-
-export function loadLatestRecoverableSession() {
-  const storage = getSyncStorage();
-  if (!storage) return null;
-
-  try {
-    const rawIdx = storage.getItem(INDEX_KEY);
-    if (rawIdx) {
-      const idx = JSON.parse(rawIdx);
-      if (idx?.activeScenarioId) {
-        const active = loadSessionRecord(idx.activeScenarioId);
-        if (active) return active;
-      }
-      if (Array.isArray(idx?.scenarios)) {
-        for (let i = idx.scenarios.length - 1; i >= 0; i--) {
-          const rec = loadSessionRecord(idx.scenarios[i]);
-          if (rec) return rec;
-        }
-      }
-    }
-  } catch {
-    // Fallback to settings pointer / legacy free-plot check below
-  }
-
-  const pointer = getSetting("lastScenarioId");
-  if (pointer) {
-    const rec = loadSessionRecord(pointer);
-    if (rec) return rec;
-  }
-
-  return loadSessionRecord("__FREE_PLOT__");
 }
 
 /**

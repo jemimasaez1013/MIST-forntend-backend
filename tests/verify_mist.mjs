@@ -48,7 +48,6 @@ import {
 import {
   setStorageAdapter,
   loadSessionRecord,
-  loadLatestRecoverableSession,
   saveActiveSession,
   recordFinalizedSubmission,
   clearSessionStorage,
@@ -518,7 +517,7 @@ runTest('6. Persistence checksum, ::bak fallback on primary corruption & locked 
 
   // Simulate fresh browser reload recovering archived submitted session
   resetInMemoryState();
-  const latest = loadLatestRecoverableSession();
+  const latest = loadSessionRecord(scenKey);
   assert.ok(latest && latest.isSubmitted);
   assert.equal(restoreSessionRecord(latest), true);
   assert.equal(isRouteLocked(State), true);

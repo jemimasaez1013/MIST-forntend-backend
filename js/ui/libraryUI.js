@@ -461,10 +461,6 @@ export function closeLibraryModal() {
   callbacks.onClose?.();
 }
 
-export function isLibraryOpen() {
-  return Boolean(document.getElementById("libraryModal")?.classList.contains("active"));
-}
-
 /**
  * @param {object} cbs
  *   canOpen() -> boolean                      instructor password entered (the library is instructor-only)

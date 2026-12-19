@@ -106,14 +106,6 @@ export function setLeftSidebarCollapsed(collapsed, { onResize } = {}) {
   syncMapSizeOnSidebarTransition(onResize);
 }
 
-export function toggleLeftSidebar(options = {}) {
-  if (typeof document === 'undefined') return false;
-  const sidebar = document.getElementById('left-toolbar');
-  const nextCollapsed = !(sidebar && sidebar.classList.contains('collapsed'));
-  setLeftSidebarCollapsed(nextCollapsed, options);
-  return nextCollapsed;
-}
-
 export function setActiveToolButton(toolName) {
   if (typeof document === 'undefined') return;
   document.querySelectorAll('.tool-btn[data-mode]').forEach((btn) => {
@@ -210,13 +202,6 @@ export function holdToolbarOpen(hold) {
   toolbarHeldOpen = Boolean(hold);
   if (toolbarHeldOpen) autoHideApi.show();
   else autoHideApi.hideSoon();
-}
-
-/** Bring the dock out for a moment (e.g. after a tool was picked from the controller). */
-export function peekToolbar(ms = 1600) {
-  if (!autoHideApi) return;
-  autoHideApi.show();
-  autoHideApi.hideSoon(ms);
 }
 
 export function initToolbarAutoHide() {

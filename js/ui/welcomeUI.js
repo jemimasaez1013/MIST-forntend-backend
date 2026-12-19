@@ -999,10 +999,6 @@ export async function refreshExercises(selectKey = null) {
   else renderExercises();
 }
 
-export function isWelcomeOpen() {
-  return Boolean($("welcomeScreen") && !$("welcomeScreen").hidden);
-}
-
 export function hideWelcome() {
   const el = $("welcomeScreen");
   if (!el || el.hidden) return;

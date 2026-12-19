@@ -70,5 +70,3 @@ export function setSetting(key, value) {
     return false;
   }
 }
-
-export const SETTINGS_STORAGE_KEY = SETTINGS_KEY;

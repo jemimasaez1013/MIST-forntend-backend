@@ -284,11 +284,6 @@ const OFFLINE_BASE_AFTER_MS = 20000; // on screen and still no online map: start
 let baseMapLoaded = false;
 let offlineBaseMap = false;
 
-/** True when the map runs on the local offline base (no internet when MIST started). */
-export function isOfflineBaseMap() {
-  return offlineBaseMap;
-}
-
 /** Replaces the online base style with a local one, before the map has loaded. */
 function useOfflineBaseMap(reason) {
   if (!map || baseMapLoaded || offlineBaseMap) return;
@@ -2223,10 +2218,6 @@ export function setGridVisible(on) {
   updateGraticule();
 }
 
-export function isGridVisible() {
-  return gridVisible;
-}
-
 function gridStepMinutes(spanDeg, lines = 7) {
   const target = (spanDeg * 60) / lines; // about `lines` grid lines across
   return GRID_STEPS_MIN.find((s) => s >= target) || GRID_STEPS_MIN[GRID_STEPS_MIN.length - 1];
@@ -3199,15 +3190,6 @@ export function syncChartLabelsFilter() {
       ["has", "LABEL"],
     ],
   ]);
-}
-
-export function syncSoundingsVisibility() {
-  if (!map || !map.getLayer("soundings-labels")) return;
-  map.setLayoutProperty(
-    "soundings-labels",
-    "visibility",
-    isGroupShown("soundings") ? "visible" : "none",
-  );
 }
 
 export function syncChartLayersVisibility() {

@@ -755,11 +755,6 @@ export function setupInteractions() {
   });
 }
 
-export function openBriefingDrawer() {
-  populateScenarioModal(State.currentScenario || EMPTY_SCENARIO);
-  openBriefingScreen();
-}
-
 /**
  * Top bar View menu: display category, colours, layers and the UKC calculator. Choosing Display or
  * Colours keeps it open (to compare); Layers and UKC calculator close it; so do Esc and a click outside.

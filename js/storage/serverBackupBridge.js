@@ -23,7 +23,6 @@ const status = {
   lastError: null,
   pendingCount: 0,
 };
-const listeners = new Set();
 
 function keyOf(record) {
   return `${record.scenarioId}::${record.sessionId}`;
@@ -31,13 +30,6 @@ function keyOf(record) {
 
 function notify() {
   status.pendingCount = pending.size;
-  for (const fn of listeners) {
-    try {
-      fn({ ...status });
-    } catch {
-      /* ignore */
-    }
-  }
 }
 
 function schedule(delay) {
@@ -104,11 +96,6 @@ export function getBackupStatus() {
   return { ...status, pendingCount: pending.size };
 }
 
-export function onBackupStatusChange(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
 export async function fetchServerBackupList() {
   const res = await fetch(`${API}/sessions`, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`Backup list failed (HTTP ${res.status})`);
@@ -119,12 +106,6 @@ export async function fetchServerBackupRecord(key) {
   const res = await fetch(`${API}/sessions/${encodeURIComponent(key)}`);
   if (!res.ok) throw new Error(`Backup fetch failed (HTTP ${res.status})`);
   return (await res.json()).record;
-}
-
-export async function fetchServerBackupStatus() {
-  const res = await fetch(`${API}/status`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
 }
 
 /** Installs window.mistDesktopBridge unless something else (e.g. a future native bridge) did. */

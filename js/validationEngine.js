@@ -157,11 +157,6 @@ function harbourZoneAround(point) {
   return turf.circle([point.lon, point.lat], radius, { units: 'nauticalmiles', steps: 32 });
 }
 
-/** The berth area around a berth start (startPoint.berthRadiusNM), or null. */
-export function berthZoneOf(scenario) {
-  return harbourZoneAround(scenario?.passageBounds?.startPoint);
-}
-
 /** The harbour areas around the departure and arrival berths (berth to berth), possibly empty. */
 export function berthZonesOf(scenario) {
   const bounds = scenario?.passageBounds || {};

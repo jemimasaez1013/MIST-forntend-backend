@@ -445,11 +445,6 @@ export function s57ToMistChart(input, { fileName = "" } = {}) {
   };
 }
 
-/** True for a file MIST can import as an ENC: an S-57 base cell (.000) or a zip containing one. */
-export function isEncFileName(name = "") {
-  return /\.(000|zip)$/i.test(String(name));
-}
-
 /**
  * Converts an uploaded ENC file (a .000 cell, or a NOAA .zip with one or more cells) to MIST charts.
  * Returns [{ chart, summary, fileName }], one per cell.

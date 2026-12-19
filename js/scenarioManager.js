@@ -689,25 +689,6 @@ function currentExerciseDefinition(scenarioId) {
   return def ? JSON.parse(JSON.stringify(def)) : null;
 }
 
-export function startFreshAttempt() {
-  const scenarioId = State.currentScenario?.scenarioId || '__FREE_PLOT__';
-  clearSessionStorage(scenarioId, State.candidate);
-  State.isSubmitted = false;
-  State.session = createInitialSessionState();
-  State.assessmentResult = null;
-  State.debriefAcknowledgment = null;
-  State.timerRunning = false;
-  if (typeof scenarioUiHooks.onSubmissionReset === 'function') {
-    scenarioUiHooks.onSubmissionReset();
-  }
-  applyScenario(State.currentScenario || EMPTY_SCENARIO, true, {
-    preserveChart: true,
-    preserveRubric: true,
-    skipRecordLookup: true
-  });
-  showToast('New attempt started.', 'info', 2600);
-}
-
 /** A berth's harbour-area radius (NM) from a package point, kept only when it is a sensible number. */
 function berthRadiusOf(point) {
   const r = Number(point?.berthRadiusNM);

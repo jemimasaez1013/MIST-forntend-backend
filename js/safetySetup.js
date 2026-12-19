@@ -23,8 +23,6 @@ export function setSafetySetupHandler(fn) {
   safetySetupCheckHandler = fn;
 }
 
-export const setUkcSafetyCheckHandler = setSafetySetupHandler;
-
 /**
  * Pure IHO/IMO Safety Depth calculation from authoritative UKC parameters.
  */

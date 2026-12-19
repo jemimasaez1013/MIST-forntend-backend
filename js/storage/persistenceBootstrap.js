@@ -30,11 +30,6 @@ export function getStorageInfo() {
   return { ...storageInfo };
 }
 
-/** Resolves when every pending IndexedDB write has been committed. */
-export async function flushLocalStore() {
-  if (activeStore) await activeStore.flush();
-}
-
 function migrateFromLocalStorage(store) {
   let moved = 0;
   let ls;
