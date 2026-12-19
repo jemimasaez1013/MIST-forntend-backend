@@ -5088,3 +5088,10 @@ body.gamepad-nav #left-toolbar .gamepad-focus {
   .welcome-screen:not(.is-creating) #welcomeUserList .welcome-list-item,
   .welcome-screen:not(.is-creating) #welcomeUserList .welcome-avatar { transition: none; }
 }
+
+/* Sign-in step: the trainee list takes the free room and shrinks first on a short window, so the
+   footer (Step 1 of 2, Next) keeps its place and margin instead of the card scrolling */
+.welcome-screen:not(.is-creating):not(.is-managing) #welcomeMainView[data-stage="user"] { flex: 1 1 auto; min-height: 0; }
+.welcome-screen:not(.is-creating) #welcomeMainView[data-stage="user"] .welcome-section.welcome-stage-user,
+.welcome-screen:not(.is-creating) #welcomeMainView[data-stage="user"] #welcomeSigninPanel { flex: 1 1 auto; min-height: 0; }
+.welcome-screen:not(.is-creating) #welcomeUserList { flex: 0 1 auto; min-height: 112px; max-height: 330px; }
