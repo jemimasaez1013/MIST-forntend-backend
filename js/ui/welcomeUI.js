@@ -923,7 +923,7 @@ function confirmTrainee() {
     }
     const known = findById(id);
     if (!known) {
-      setError("No trainee has that Student ID. Check the number, or press \"First time using MIST?\" if you are new.");
+      setError("No trainee has that Student ID. Check the number, or press \"New trainee\" if you are new.");
       return $("welcomeIdInput").focus();
     }
     ({ name, id } = known);
