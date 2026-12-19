@@ -1198,6 +1198,10 @@ await runAsyncTest('17. Instructor password: the same on every PC (shipped file)
   assert.ok(!html.includes('id="toolLibrary"'), 'no JSON Library button in the toolbar');
   assert.ok(!html.includes('id="welcomeCreateBtn"'), 'no Create scenario on the trainee exercise step');
   assert.ok(!html.includes('managePinConfirm') && !html.includes('managePinRecovery'), 'no per-PC setup or recovery');
+  // Sign-in shows the Recent trainees list under the Student ID box (click a name to fill in the ID)
+  const signin = html.slice(html.indexOf('id="welcomeSigninPanel"'), html.indexOf('id="welcomeCreatePanel"'));
+  assert.ok(signin.includes('id="welcomeUserList"') && signin.includes('Recent trainees'), 'Recent trainees list on the sign-in step');
+  assert.ok(readFileSync(new URL('../js/ui/welcomeUI.js', import.meta.url), 'utf8').includes('function renderUsers()'), 'the list is drawn');
   const manage = html.slice(html.indexOf('id="welcomeManageView"'), html.indexOf('id="welcomeCreateView"'));
   assert.ok(manage.includes('id="manageLibraryBtn"') && manage.includes('id="manageCreateBtn"'), 'both are in Manage');
   const lib = readFileSync(new URL('../js/ui/libraryUI.js', import.meta.url), 'utf8');

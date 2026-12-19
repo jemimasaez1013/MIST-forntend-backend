@@ -59,11 +59,79 @@ function findById(id) {
   return users.filter((u) => normId(u.id) === k).sort((a, b) => (b.savedAtMs || 0) - (a.savedAtMs || 0))[0] || null;
 }
 
+function initials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/** Each trainee keeps the same avatar colour, so faces are quick to find. */
+function avatarTone(u) {
+  let h = 0;
+  for (const ch of `${u.name}|${u.id || ""}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 5;
+}
+
+/**
+ * "Recent trainees" under the Student ID box: newest first. Typing narrows it to matching names or
+ * IDs; once the box holds a known ID the whole list shows again, with that trainee ticked.
+ */
+function renderUsers() {
+  const list = $("welcomeUserList");
+  const heading = $("welcomeUserListHeading");
+  if (!list || !heading) return;
+  const typed = $("welcomeIdInput").value.trim();
+  const chosen = findById(typed);
+  const q = chosen ? "" : typed.toLowerCase();
+  const empty = !usersLoaded || users.length === 0;
+  list.hidden = heading.hidden = empty;
+  if (empty) {
+    list.innerHTML = "";
+    return;
+  }
+  heading.textContent = q ? "Matching trainees" : "Recent trainees";
+  const shown = users
+    .filter((u) => !q || u.name.toLowerCase().includes(q) || (u.id || "").toLowerCase().includes(q))
+    .sort((a, b) => (b.savedAtMs || 0) - (a.savedAtMs || 0));
+  if (shown.length === 0) {
+    list.innerHTML = '<li class="welcome-list-empty">No trainee with that name or Student ID.</li>';
+    return;
+  }
+  list.innerHTML = shown
+    .map((u) => {
+      const sel = Boolean(chosen && userKey(chosen) === userKey(u));
+      const sub = [u.id ? `ID ${u.id}` : "", u.savedAtMs ? `Last session ${fmtDate(u.savedAtMs)}` : ""].filter(Boolean);
+      return `<li role="option" tabindex="-1" class="welcome-list-item${sel ? " selected" : ""}" aria-selected="${sel}" data-id="${escapeHtml(u.id || "")}">
+        <span class="welcome-avatar tone-${avatarTone(u)}" aria-hidden="true">${escapeHtml(initials(u.name))}</span>
+        <span class="welcome-item-text">
+          <span class="welcome-item-main" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</span>
+          <span class="welcome-item-sub">${sub.map((p) => `<span>${escapeHtml(p)}</span>`).join('<span class="welcome-sep" aria-hidden="true"> · </span>')}</span>
+        </span>
+        <span class="welcome-check" aria-hidden="true">&#10003;</span>
+      </li>`;
+    })
+    .join("");
+}
+
+/** Clicking a name fills in that trainee's Student ID; Next, or clicking the ticked name again, signs them in. */
+function pickUser(li) {
+  const id = li?.dataset.id;
+  if (!id) return;
+  if (li.classList.contains("selected") && normId($("welcomeIdInput").value) === normId(id)) return confirmTrainee();
+  $("welcomeIdInput").value = id;
+  setError("");
+  updateNext();
+  renderUsers();
+  $("welcomeUserList").querySelector(".welcome-list-item.selected")?.focus();
+}
+
 /** Step 1 shows either "Choose user" (Student ID only) or "New trainee" (name + Student ID). */
 function renderSignIn() {
   $("welcomeSigninPanel").hidden = isNewUser;
   $("welcomeCreatePanel").hidden = !isNewUser;
   $("welcomeUserTitle").textContent = isNewUser ? "Add yourself as a new trainee" : "Type your Student ID";
+  renderUsers();
   const next = $("welcomeNextBtn");
   if (next) next.innerHTML = isNewUser ? "Register &rarr;" : "Next &rarr;";
   updateNext();
@@ -1026,6 +1094,7 @@ export function wireWelcome(callbacks = {}) {
     $(box).addEventListener("input", () => {
       setError("");
       updateNext();
+      if (box === "welcomeIdInput") renderUsers();
     });
   }
   const enterConfirms = (e) => {
@@ -1066,6 +1135,7 @@ export function wireWelcome(callbacks = {}) {
     });
   };
   listKeys($("welcomeExerciseList"), (li) => selectExercise(li.dataset.key));
+  listKeys($("welcomeUserList"), pickUser);
   $("welcomeNextBtn").addEventListener("click", confirmTrainee);
   $("welcomeBackBtn").addEventListener("click", () => setStage("user"));
   $("welcomeChangeUserBtn").addEventListener("click", () => setStage("user"));
