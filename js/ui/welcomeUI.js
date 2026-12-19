@@ -75,7 +75,7 @@ function avatarTone(u) {
 
 /**
  * "Recent trainees" under the Student ID box: newest first. Typing narrows it to matching names or
- * IDs; once the box holds a known ID the whole list shows again, with that trainee ticked.
+ * IDs; once the box holds a known ID the whole list shows again, with that trainee highlighted.
  */
 function renderUsers() {
   const list = $("welcomeUserList");
@@ -108,19 +108,18 @@ function renderUsers() {
           <span class="welcome-item-main" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</span>
           <span class="welcome-item-sub">${sub.map((p) => `<span>${escapeHtml(p)}</span>`).join('<span class="welcome-sep" aria-hidden="true"> · </span>')}</span>
         </span>
-        <span class="welcome-check" aria-hidden="true">&#10003;</span>
       </li>`;
     })
     .join("");
 }
 
-/** Clicking a name fills in that trainee's Student ID; Next, or clicking the ticked name again, signs them in. */
+/** Clicking a name fills in that trainee's Student ID; Next, or clicking the picked name again, signs them in. */
 function pickUser(li) {
   const id = li?.dataset.id;
   if (!id) return;
   if (li.classList.contains("selected") && normId($("welcomeIdInput").value) === normId(id)) return confirmTrainee();
   const list = $("welcomeUserList");
-  // The whole list is showing: just move the tick, so the rows animate (a rebuilt list would only jump)
+  // The whole list is showing: just move the highlight, so the rows animate (a rebuilt list would only jump)
   const narrowed = $("welcomeUserListHeading").textContent !== "Recent trainees";
   $("welcomeIdInput").value = id;
   setError("");
